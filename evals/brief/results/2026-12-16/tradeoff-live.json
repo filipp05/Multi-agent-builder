@@ -1,0 +1,41 @@
+{
+  "model": "gpt-6-astra",
+  "before_status": "constraints_unresolved",
+  "after_status": "constraints_unresolved",
+  "before_limits": [
+    985000,
+    147600.000001
+  ],
+  "after_limits": [
+    0,
+    0
+  ],
+  "chosen": {
+    "id": "8f6756e788ba50ea7d6a",
+    "patch": {
+      "budget_minor": 6963000,
+      "deadline": "2026-11-02"
+    },
+    "choices": {
+      "floor-req": "floor-s1-oak",
+      "paint-req": "paint",
+      "prep-req": "primer-s2"
+    },
+    "total_minor": 6963000,
+    "finish_at": "2026-11-02T17:00:00+03:00",
+    "audit_status": "incomplete",
+    "findings": [
+      {
+        "code": "UNVERIFIED_FINISH",
+        "severity": "warning",
+        "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+      },
+      {
+        "code": "UNDISCLOSED_PREPARATION_KIT",
+        "severity": "warning",
+        "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+      }
+    ]
+  },
+  "after_audit": "incomplete"
+}
