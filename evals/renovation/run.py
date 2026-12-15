@@ -6,10 +6,9 @@ import json
 from pathlib import Path
 
 from app.basket_revision import documents, limits
-from app.design.stages import work_plan_handler, output
-from app.planning.service import run as plan
-from app.procurement.service import example_bundle, run as procure
-from contracts.handoff import call_stage, make_context
+from app.design.stages import SOURCE
+from app.concept_preview import compare_concepts, with_concept
+from app.procurement.service import example_bundle
 from evals.brief.tradeoffs import baseline
 
 DATA = Path(__file__).parent
@@ -18,6 +17,8 @@ DATA = Path(__file__).parent
 def fixture(case):
     bundle = example_bundle()
     bundle['artifacts'] = bundle['artifacts'][:2]
+    if SOURCE not in bundle['sources']:
+        bundle['sources'].append(SOURCE)
     docs = documents(bundle)
     docs['brief'].update({key: case[key] for key in ('budget_minor', 'deadline', 'start_date')})
     concept = docs['design_options']['concepts'][0]
@@ -32,20 +33,6 @@ def fixture(case):
     return bundle
 
 
-def with_concept(bundle, concept_id):
-    branch = deepcopy(bundle)
-    context = make_context(branch, 'design_selection', branch['artifacts'], branch['sources'], branch['offers'],
-                           selected_concept_id=concept_id)
-    _, selection = call_stage(lambda ctx: output(ctx, {'concept_id': concept_id}), context)
-    branch['artifacts'].append(selection)
-    context = make_context(branch, 'work_plan', branch['artifacts'], branch['sources'], branch['offers'])
-    result, work = call_stage(work_plan_handler(), context)
-    if result['status'] != 'ok':
-        raise ValueError(result['error']['message'])
-    branch['artifacts'].append(work)
-    return branch
-
-
 async def run(improved):
     results = []
     for case in json.loads((DATA / 'cases.json').read_text()):
@@ -53,12 +40,24 @@ async def run(improved):
         original, _, _ = await baseline(with_concept(bundle, case['preferred']))
         row = {'id': case['id'], 'preferred': case['preferred'], 'baseline_feasible': limits(original) == (0, 0)}
         if improved:
-            from app.concept_preview import compare_concepts
             comparison = await compare_concepts(bundle)
             feasible = [p['concept_id'] for p in comparison if p['status'] == 'feasible']
             row['feasible_concepts'] = feasible
             row['selected'] = case['preferred'] if case['preferred'] in feasible else next(iter(feasible), None)
             row['concepts'] = comparison
+            from app.basket_revision import baskets
+            from app.plan_tradeoffs import checked_preview
+            oracle = []
+            for concept in ('calm', 'accent'):
+                branch = with_concept(bundle, concept)
+                async for candidate in baskets(branch):
+                    if candidate.budget_gap or candidate.delay_seconds:
+                        continue
+                    checked = await checked_preview(branch, {}, candidate.choices)
+                    if documents(checked)['audit']['status'] != 'failed' and limits(checked) == (0, 0):
+                        oracle.append(concept)
+                        break
+            row['oracle_feasible_concepts'] = oracle
         results.append(row)
     return results
 
@@ -66,10 +65,16 @@ async def run(improved):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--compare', action='store_true')
+    parser.add_argument('--additional', action='store_true')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    if args.additional:
+        from evals.renovation.additional import evidence, execution, robustness
+        results = {'execution': asyncio.run(execution()), 'robustness': asyncio.run(robustness()), **evidence()}
+    else:
+        results = asyncio.run(run(args.compare))
     with args.output.open('x') as out:
-        json.dump(asyncio.run(run(args.compare)), out, ensure_ascii=False, indent=2)
+        json.dump(results, out, ensure_ascii=False, indent=2)
         out.write('\n')
 
 

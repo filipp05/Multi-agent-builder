@@ -13,6 +13,8 @@ from app.brief.presentation import present
 from app.brief.types import CommandMeta
 from app.providers.bedrock import BedrockModel
 from app.pipeline import Pipeline
+from app.execution import ExecutionStore, router as execution_router
+from app.project_evidence import router as evidence_router
 from app.procurement import api as oleg
 from app.planning.api import configure as configure_karina
 
@@ -24,6 +26,7 @@ class PlanCommand(BaseModel):
     concept_id:str|None=Field(default=None,max_length=100)
     expected_run:str|None=Field(default=None,max_length=100)
     resume_resolution: bool = False
+    use_preview: bool = False
 
 
 class TradeoffCommand(CommandMeta):
@@ -50,12 +53,15 @@ def create_app(*, data_dir=None,model=None,allowed_hosts=None):
     async def lifespan(app):
         async with original(app):
             app.state.pipeline=Pipeline(app.state.repo,model,data/'plans.sqlite3')
+            app.state.execution = ExecutionStore(app.state.pipeline.store.path)
             try:yield
             finally:await app.state.pipeline.close()
     app.router.lifespan_context=lifespan
     app.state.oleg_model=model
     app.mount('/oleg/static',StaticFiles(directory=oleg.BASE/'static'),name='oleg-static')
     app.include_router(oleg.router)
+    app.include_router(execution_router)
+    app.include_router(evidence_router)
     configure_karina(app,model)
     app.mount('/mvp/static',StaticFiles(directory=BASE/'static'),name='mvp-static')
     @app.get('/plan')
@@ -73,7 +79,8 @@ def create_app(*, data_dir=None,model=None,allowed_hosts=None):
     @app.post('/api/projects/{pid}/plan',status_code=202)
     async def start(pid:str,body:PlanCommand):
         return await app.state.pipeline.start(pid,body.action_id,body.expected_version,body.concept_id,
-                                              body.expected_run,resume_resolution=body.resume_resolution)
+                                              body.expected_run,resume_resolution=body.resume_resolution,
+                                              use_preview=body.use_preview)
     @app.post('/api/projects/{pid}/plan/resolve')
     async def resolve(pid: str, body: TradeoffCommand):
         state = await app.state.pipeline.stage_tradeoff(

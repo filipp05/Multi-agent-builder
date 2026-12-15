@@ -22,9 +22,10 @@ def _handler(kind, build, new_id):
     return handle
 
 
-def schedule_handler(*, new_id=lambda: str(uuid4())):
+def schedule_handler(*, fixed_slots=(), preferred_starts=None, crew_available_at=None, new_id=lambda: str(uuid4())):
     def build(context):
-        payload, assumptions, _ = build_schedule(context)
+        payload, assumptions, _ = build_schedule(context, fixed_slots=fixed_slots, preferred_starts=preferred_starts,
+                                                  crew_available_at=crew_available_at)
         sources = {s for a in context['input_artifacts'] for s in a['source_ids']}
         return payload, assumptions, sources
     return _handler('schedule', build, new_id)

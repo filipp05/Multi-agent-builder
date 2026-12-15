@@ -42,14 +42,16 @@ class Basket:
     delay_seconds: float
 
 
-async def baskets(bundle, *, skip=()):
+async def baskets(bundle, *, skip=(), locked=None):
     """Price compatible options and estimate finish dates using the frozen catalogue."""
     rates = load('rates.json')
     _, upstream, _, context = service.contexts_from(bundle, rates)
     candidates = agents.candidates(context, rates)
+    locked = locked or {}
     keys = sorted(candidates)
     options = [[x['offer_id'] for x in candidates[key]
-                if x['available_on'] is not None and x['delivery_minor'] is not None] for key in keys]
+                if x['available_on'] is not None and x['delivery_minor'] is not None
+                and (key not in locked or x['offer_id'] == locked[key])] for key in keys]
     total = 1
     for values in options:
         total *= len(values)
