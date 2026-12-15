@@ -1,0 +1,42 @@
+[
+  {
+    "id": "ordinary",
+    "preferred": "calm",
+    "baseline_feasible": true
+  },
+  {
+    "id": "accent-affordable",
+    "preferred": "accent",
+    "baseline_feasible": true
+  },
+  {
+    "id": "tight-budget",
+    "preferred": "accent",
+    "baseline_feasible": false
+  },
+  {
+    "id": "tight-deadline",
+    "preferred": "accent",
+    "baseline_feasible": false
+  },
+  {
+    "id": "cannot-afford",
+    "preferred": "calm",
+    "baseline_feasible": false
+  },
+  {
+    "id": "cannot-finish",
+    "preferred": "calm",
+    "baseline_feasible": false
+  },
+  {
+    "id": "late-start",
+    "preferred": "accent",
+    "baseline_feasible": false
+  },
+  {
+    "id": "no-confirmed-delivery",
+    "preferred": "calm",
+    "baseline_feasible": false
+  }
+]

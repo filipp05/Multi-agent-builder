@@ -1,0 +1,24 @@
+{
+  "model": "gpt-6-astra",
+  "scope": "Live interpretation, with deterministic fixture for the earlier plan stages",
+  "results": [
+    {
+      "case": "confirmed",
+      "status": "candidate",
+      "target": "floor-req",
+      "available_on": "2026-11-02",
+      "quote": "2 ноября 2026 года"
+    },
+    {
+      "case": "unconfirmed",
+      "status": "needs_confirmation"
+    },
+    {
+      "case": "old_and_new",
+      "status": "candidate",
+      "target": "floor-req",
+      "available_on": "2026-11-03",
+      "quote": "переносим на 03.11.2026"
+    }
+  ]
+}

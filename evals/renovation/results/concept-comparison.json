@@ -1,0 +1,310 @@
+[
+  {
+    "id": "ordinary",
+    "preferred": "calm",
+    "baseline_feasible": true,
+    "feasible_concepts": [
+      "calm",
+      "accent"
+    ],
+    "selected": "calm",
+    "concepts": [
+      {
+        "concept_id": "calm",
+        "status": "feasible",
+        "total_minor": 6985000,
+        "finish_at": "2026-10-28T17:00:00+03:00",
+        "choices": {
+          "floor-req": "floor-s1-oak",
+          "paint-req": "paint",
+          "prep-req": "primer"
+        },
+        "budget_gap_minor": 0,
+        "audit_status": "incomplete",
+        "deadline_met": true
+      },
+      {
+        "concept_id": "accent",
+        "status": "feasible",
+        "total_minor": 7161000,
+        "finish_at": "2026-10-29T13:00:00+03:00",
+        "choices": {
+          "floor-req": "floor-s1-oak",
+          "paint-req": "paint",
+          "prep-req": "primer"
+        },
+        "budget_gap_minor": 0,
+        "audit_status": "incomplete",
+        "deadline_met": true
+      }
+    ],
+    "oracle_feasible_concepts": [
+      "calm",
+      "accent"
+    ]
+  },
+  {
+    "id": "accent-affordable",
+    "preferred": "accent",
+    "baseline_feasible": true,
+    "feasible_concepts": [
+      "calm",
+      "accent"
+    ],
+    "selected": "accent",
+    "concepts": [
+      {
+        "concept_id": "calm",
+        "status": "feasible",
+        "total_minor": 6985000,
+        "finish_at": "2026-10-28T17:00:00+03:00",
+        "choices": {
+          "floor-req": "floor-s1-oak",
+          "paint-req": "paint",
+          "prep-req": "primer"
+        },
+        "budget_gap_minor": 0,
+        "audit_status": "incomplete",
+        "deadline_met": true
+      },
+      {
+        "concept_id": "accent",
+        "status": "feasible",
+        "total_minor": 7161000,
+        "finish_at": "2026-10-29T13:00:00+03:00",
+        "choices": {
+          "floor-req": "floor-s1-oak",
+          "paint-req": "paint",
+          "prep-req": "primer"
+        },
+        "budget_gap_minor": 0,
+        "audit_status": "incomplete",
+        "deadline_met": true
+      }
+    ],
+    "oracle_feasible_concepts": [
+      "calm",
+      "accent"
+    ]
+  },
+  {
+    "id": "tight-budget",
+    "preferred": "accent",
+    "baseline_feasible": false,
+    "feasible_concepts": [
+      "calm"
+    ],
+    "selected": "calm",
+    "concepts": [
+      {
+        "concept_id": "calm",
+        "status": "feasible",
+        "total_minor": 6985000,
+        "finish_at": "2026-10-28T17:00:00+03:00",
+        "choices": {
+          "floor-req": "floor-s1-oak",
+          "paint-req": "paint",
+          "prep-req": "primer"
+        },
+        "budget_gap_minor": 0,
+        "audit_status": "incomplete",
+        "deadline_met": true
+      },
+      {
+        "concept_id": "accent",
+        "status": "requires_change",
+        "total_minor": 7161000,
+        "finish_at": "2026-10-29T13:00:00+03:00",
+        "choices": {
+          "floor-req": "floor-s1-oak",
+          "paint-req": "paint",
+          "prep-req": "primer"
+        },
+        "budget_gap_minor": 61000,
+        "audit_status": "incomplete",
+        "deadline_met": true
+      }
+    ],
+    "oracle_feasible_concepts": [
+      "calm"
+    ]
+  },
+  {
+    "id": "tight-deadline",
+    "preferred": "accent",
+    "baseline_feasible": false,
+    "feasible_concepts": [
+      "calm"
+    ],
+    "selected": "calm",
+    "concepts": [
+      {
+        "concept_id": "calm",
+        "status": "feasible",
+        "total_minor": 6985000,
+        "finish_at": "2026-10-28T17:00:00+03:00",
+        "choices": {
+          "floor-req": "floor-s1-oak",
+          "paint-req": "paint",
+          "prep-req": "primer"
+        },
+        "budget_gap_minor": 0,
+        "audit_status": "incomplete",
+        "deadline_met": true
+      },
+      {
+        "concept_id": "accent",
+        "status": "requires_change",
+        "total_minor": 7161000,
+        "finish_at": "2026-10-29T13:00:00+03:00",
+        "choices": {
+          "floor-req": "floor-s1-oak",
+          "paint-req": "paint",
+          "prep-req": "primer"
+        },
+        "budget_gap_minor": 0,
+        "audit_status": "incomplete",
+        "deadline_met": false
+      }
+    ],
+    "oracle_feasible_concepts": [
+      "calm"
+    ]
+  },
+  {
+    "id": "cannot-afford",
+    "preferred": "calm",
+    "baseline_feasible": false,
+    "feasible_concepts": [],
+    "selected": null,
+    "concepts": [
+      {
+        "concept_id": "calm",
+        "status": "requires_change",
+        "total_minor": 6985000,
+        "finish_at": "2026-10-28T17:00:00+03:00",
+        "choices": {
+          "floor-req": "floor-s1-oak",
+          "paint-req": "paint",
+          "prep-req": "primer"
+        },
+        "budget_gap_minor": 2985000,
+        "audit_status": "incomplete",
+        "deadline_met": true
+      },
+      {
+        "concept_id": "accent",
+        "status": "requires_change",
+        "total_minor": 7161000,
+        "finish_at": "2026-10-29T13:00:00+03:00",
+        "choices": {
+          "floor-req": "floor-s1-oak",
+          "paint-req": "paint",
+          "prep-req": "primer"
+        },
+        "budget_gap_minor": 3161000,
+        "audit_status": "incomplete",
+        "deadline_met": true
+      }
+    ],
+    "oracle_feasible_concepts": []
+  },
+  {
+    "id": "cannot-finish",
+    "preferred": "calm",
+    "baseline_feasible": false,
+    "feasible_concepts": [],
+    "selected": null,
+    "concepts": [
+      {
+        "concept_id": "calm",
+        "status": "requires_change",
+        "total_minor": 6985000,
+        "finish_at": "2026-10-28T17:00:00+03:00",
+        "choices": {
+          "floor-req": "floor-s1-oak",
+          "paint-req": "paint",
+          "prep-req": "primer"
+        },
+        "budget_gap_minor": 0,
+        "audit_status": "incomplete",
+        "deadline_met": false
+      },
+      {
+        "concept_id": "accent",
+        "status": "requires_change",
+        "total_minor": 7161000,
+        "finish_at": "2026-10-29T13:00:00+03:00",
+        "choices": {
+          "floor-req": "floor-s1-oak",
+          "paint-req": "paint",
+          "prep-req": "primer"
+        },
+        "budget_gap_minor": 0,
+        "audit_status": "incomplete",
+        "deadline_met": false
+      }
+    ],
+    "oracle_feasible_concepts": []
+  },
+  {
+    "id": "late-start",
+    "preferred": "accent",
+    "baseline_feasible": false,
+    "feasible_concepts": [
+      "calm"
+    ],
+    "selected": "calm",
+    "concepts": [
+      {
+        "concept_id": "calm",
+        "status": "feasible",
+        "total_minor": 6963000,
+        "finish_at": "2026-11-03T17:00:00+03:00",
+        "choices": {
+          "floor-req": "floor-s1-oak",
+          "paint-req": "paint",
+          "prep-req": "primer-s2"
+        },
+        "budget_gap_minor": 0,
+        "audit_status": "incomplete",
+        "deadline_met": true
+      },
+      {
+        "concept_id": "accent",
+        "status": "requires_change",
+        "total_minor": 7139000,
+        "finish_at": "2026-11-04T13:00:00+03:00",
+        "choices": {
+          "floor-req": "floor-s1-oak",
+          "paint-req": "paint",
+          "prep-req": "primer-s2"
+        },
+        "budget_gap_minor": 0,
+        "audit_status": "incomplete",
+        "deadline_met": false
+      }
+    ],
+    "oracle_feasible_concepts": [
+      "calm"
+    ]
+  },
+  {
+    "id": "no-confirmed-delivery",
+    "preferred": "calm",
+    "baseline_feasible": false,
+    "feasible_concepts": [],
+    "selected": null,
+    "concepts": [
+      {
+        "concept_id": "calm",
+        "status": "unavailable"
+      },
+      {
+        "concept_id": "accent",
+        "status": "unavailable"
+      }
+    ],
+    "oracle_feasible_concepts": []
+  }
+]
