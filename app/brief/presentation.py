@@ -9,8 +9,51 @@ EXTRA_LABELS={'start_date':'Дата начала','deadline':'Крайний с
  'calendar.work_weekdays':'Рабочие дни','calendar.day_start_hour':'Начало рабочего дня',
  'calendar.hours_per_day':'Часов в день','calendar.crew_count':'Бригад'}
 
+REVISION_IMPACT = {
+    'budget_minor': 'Смета и проверка бюджета',
+    'region': 'Закупки, цены и доставка',
+    'room.length_m': 'Объёмы работ, закупки, смета и график',
+    'room.width_m': 'Объёмы работ, закупки, смета и график',
+    'room.height_m': 'Площадь стен, расход краски, смета и график',
+    'room.openings_m2': 'Площадь стен, расход краски, смета и график',
+    'room.surface_condition': 'Технология, объёмы работ, смета и график',
+    'hard_preferences': 'Концепция и проверка ограничений',
+    'soft_preferences': 'Концепция',
+    'excluded_work': 'Объём работ и проверка плана',
+    'start_date': 'График работ и поставок',
+    'deadline': 'График и проверка срока',
+}
+
+
+def revision_changes(snapshot):
+    previous = snapshot.get('previous_confirmed_values')
+    if previous is None:
+        return []
+    draft = snapshot['draft']
+    labels = {**LABELS, **EXTRA_LABELS}
+    inputs = {item['id']: item for item in snapshot['inputs']}
+    changes = []
+    for field, value in draft['values'].items():
+        if field in draft['conflicts'] or (field in previous and previous[field] == value):
+            continue
+        before = previous.get(field)
+        impact = REVISION_IMPACT.get(field, 'График работ' if field.startswith('calendar.') else None)
+        origin = inputs.get(draft['origins'].get(field))
+        source = None
+        if origin:
+            source = 'Поле формы' if field in origin['fields'] else origin['text']
+        changes.append({
+            'field': field, 'label': labels.get(field, field), 'before': before, 'after': value,
+            'before_display': format_field_value(field, before) if field in previous else 'Не указано',
+            'after_display': format_field_value(field, value), 'impact': impact,
+            'source': source,
+        })
+    return changes
+
+
 def present(s):
-    result=dict(s)
+    result={key: value for key, value in s.items() if key != 'previous_confirmed_values'}
+    result['revision_changes'] = revision_changes(s)
     result['status_label']=STATUS_LABELS[s['status']]
     result['warnings']=['Электрику пока не можем реализовать. Она исключена из обрабатываемых работ; остальные требования сохраняются.'] if s['draft'].get('ignored_requests') else []
     result['review']=[{'field':key,'label':{**LABELS,**EXTRA_LABELS}.get(key,key),'value':value,

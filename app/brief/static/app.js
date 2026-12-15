@@ -10,7 +10,36 @@ function markActive(){for(const b of $('projects').querySelectorAll('button'))b.
 function input(){const form=new FormData($('brief-form')),fields={};for(const [k,v]of form){if(k==='text'||k==='work_day')continue;if(['hard_preferences','soft_preferences','excluded_work'].includes(k)){fields[k]=v.split('\n').map(x=>x.trim()).filter(Boolean);continue}if(!v)continue;if(k==='budget_rub'){const s=v.replace(',','.');if(!/^\d+(\.\d{1,2})?$/.test(s))throw Error('Введите бюджет в рублях, максимум два знака после запятой');const [whole,fraction='']=s.split('.');const n=BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));if(n>BigInt(Number.MAX_SAFE_INTEGER))throw Error('Бюджет слишком велик');fields.budget_minor=Number(n)}else fields[k]=v}const days=form.getAll('work_day').map(Number);if(days.length)fields['calendar.work_weekdays']=days;return {text:form.get('text'),fields};}
 
 function schedulePoll(){clearTimeout(timer);if(!current||!active(current.status)||editing)return;const g=generation,id=current.project_id;timer=setTimeout(async()=>{try{const next=await api('/api/projects/'+id);if(g===generation&&current?.project_id===id&&next.state_version>=current.state_version){$('error').textContent='';render(next);if(!active(next.status))await projects()}}catch(e){if(g===generation){$('error').textContent='Связь с сервером прервалась. Пробуем обновить статус…';schedulePoll()}}},1000)}
+function renderRevision(changes) {
+    $('revision-changes').hidden = !changes.length;
+    $('revision-list').replaceChildren();
+    for (const change of changes) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const label = document.createElement('span');
+        label.textContent = change.label;
+        const values = document.createElement('span');
+        values.textContent = change.before_display + ' → ' + change.after_display;
+        if (change.impact) {
+            const impact = document.createElement('small');
+            impact.textContent = change.impact;
+            values.append(document.createElement('br'), impact);
+        }
+        if (change.source) {
+            const source = document.createElement('details');
+            const title = document.createElement('summary');
+            title.textContent = 'Источник изменения';
+            const text = document.createElement('p');
+            text.textContent = change.source;
+            source.append(title, text);
+            values.append(source);
+        }
+        row.append(label, values);
+        $('revision-list').append(row);
+    }
+}
 function render(s){generation++;current=s;editing=false;remember(s.project_id);$('editor').hidden=true;$('save-edit').hidden=true;$('project').hidden=false;$('status').textContent=s.status_label;$('project-description').textContent=s.inputs[s.active_input_start||0]?.text||s.inputs[0]?.text||'Ваша комната';$('problem').textContent=[s.error?.message,...(s.warnings||[])].filter(Boolean).join(' ');$('completion').textContent=s.next_action;$('scope').textContent=s.scope_notice;$('next-step').hidden=s.status!=='confirmed';$('open-plan').href='/plan?project='+encodeURIComponent(s.project_id);
+renderRevision(s.revision_changes || []);
 $('review').replaceChildren();for(const row of s.review){const el=document.createElement('div');el.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=row.label;b.textContent=row.display_value;if(row.proposed)b.className='proposal';el.append(a,b);$('review').append(el)}
 $('answers').replaceChildren();if(s.status==='waiting_input'){for(const q of s.draft.questions){const label=document.createElement('label');label.textContent=q.message;const el=document.createElement('input');el.name=q.id;label.append(el);$('answers').append(label)}const b=document.createElement('button');b.textContent='Ответить на вопросы';$('answers').append(b)}
 $('confirm').hidden=s.status!=='ready_to_confirm';$('cancel').hidden=!active(s.status);$('retry').hidden=!['failed','cancelled','interrupted'].includes(s.status);$('edit').hidden=false;markActive();locking(busy);schedulePoll()}

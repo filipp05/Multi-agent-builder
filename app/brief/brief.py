@@ -20,6 +20,11 @@ if BRIEF_SCHEMA is None:
 LABELS = {'room.length_m':'Длина комнаты, м','room.width_m':'Ширина комнаты, м','room.height_m':'Высота комнаты, м',
  'room.openings_m2':'Общая площадь окон и дверей, м²','budget_minor':'Бюджет, руб.','region':'Город или регион',
  'start_date':'Дата начала (ГГГГ-ММ-ДД)','deadline':'Крайний срок (ГГГГ-ММ-ДД)'}
+QUESTION_IMPACT = {
+    'budget_minor': 'От лимита зависит, какие варианты укладываются в бюджет.',
+    'deadline': 'Крайний срок определяет, подходит ли график.',
+    'start_date': 'От даты начала зависит график работ и поставок.',
+}
 DEFAULTS = {'currency':'RUB','room.surface_condition':'unknown','hard_preferences':[],'soft_preferences':[], 'excluded_work':[],
  'calendar.timezone':'Europe/Moscow','calendar.work_weekdays':[0,1,2,3,4],'calendar.day_start_hour':9,'calendar.hours_per_day':8,'calendar.crew_count':1}
 
@@ -168,6 +173,15 @@ def format_field_value(path,value):
 def prepare_review(draft):
     draft=deepcopy(draft)
     questions=[]
+    for key, conflict in sorted(
+        draft['conflicts'].items(), key=lambda item: item[0] not in QUESTION_IMPACT
+    ):
+        label = LABELS.get(key, key).split(',')[0].split(' (')[0]
+        previous = format_field_value(key, conflict['previous'])
+        candidate = format_field_value(key, conflict['candidate'])
+        message = f'{label}: указаны {previous} и {candidate}. Какое значение верно?'
+        reason = QUESTION_IMPACT.get(key)
+        questions.append((key, f'{message} {reason}' if reason else message))
     for key,label in LABELS.items():
         if key not in draft['values']:
             message='Укажите: '+label
@@ -175,14 +189,18 @@ def prepare_review(draft):
             elif key.startswith('room.'):message+=' (можно с запятой, например 2,7)'
             elif key in ('start_date','deadline'):message+='; например 2026-12-01'
             questions.append((key,message))
-    for key,conflict in draft['conflicts'].items():
-        label=LABELS.get(key,key).split(',')[0].split(' (')[0]
-        questions.append((key,f"{label}: указаны {format_field_value(key,conflict['previous'])} и {format_field_value(key,conflict['candidate'])}. Какое значение верно?"))
+    structured_fields = {key for key, _ in questions}
+    semantic_messages = set()
     for ambiguity in draft['ambiguities']:
-        if isinstance(ambiguity,str):
-            questions.append(('clarification',ambiguity))
-        elif not (ambiguity['kind']=='value_conflict' and ambiguity['field_path'] in draft['conflicts']):
-            questions.append(('clarification',ambiguity['message']))
+        if isinstance(ambiguity, str):
+            message = ambiguity
+        else:
+            if ambiguity['kind'] == 'value_conflict' and ambiguity['field_path'] in structured_fields:
+                continue
+            message = ambiguity['message']
+        if message not in semantic_messages:
+            questions.append(('clarification', message))
+            semantic_messages.add(message)
     if not questions:
         try: validate_brief_payload(payload_from(draft))
         except ValueError as e: questions.append(('correction',str(e)+' — исправьте исходные данные.'))
