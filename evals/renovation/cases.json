@@ -1,0 +1,10 @@
+[
+  {"id":"ordinary","budget_minor":8000000,"deadline":"2026-10-30","start_date":"2026-10-26","preferred":"calm"},
+  {"id":"accent-affordable","budget_minor":8500000,"deadline":"2026-10-30","start_date":"2026-10-26","preferred":"accent"},
+  {"id":"tight-budget","budget_minor":7100000,"deadline":"2026-10-30","start_date":"2026-10-26","preferred":"accent"},
+  {"id":"tight-deadline","budget_minor":8500000,"deadline":"2026-10-28","start_date":"2026-10-26","preferred":"accent"},
+  {"id":"cannot-afford","budget_minor":4000000,"deadline":"2026-10-30","start_date":"2026-10-26","preferred":"calm"},
+  {"id":"cannot-finish","budget_minor":8500000,"deadline":"2026-10-26","start_date":"2026-10-26","preferred":"calm"},
+  {"id":"late-start","budget_minor":8000000,"deadline":"2026-11-03","start_date":"2026-10-30","preferred":"accent"},
+  {"id":"no-confirmed-delivery","budget_minor":8500000,"deadline":"2026-10-30","start_date":"2026-10-26","preferred":"calm","unknown_floor":true}
+]
