@@ -124,7 +124,7 @@ class Pipeline:
                 options=next((a for a in previous['bundle']['artifacts'] if a['kind']=='design_options'),None)
                 if not options or concept_id not in {c['id'] for c in options['payload']['concepts']}:
                     raise Conflict('Выберите существующую концепцию')
-                if previous.get('concept_previews'):
+                if not resolved and previous.get('concept_previews'):
                     state['concept_previews'] = previous['concept_previews']
                 if use_preview:
                     chosen = next((p for p in state.get('concept_previews', [])
@@ -244,6 +244,10 @@ class Pipeline:
                     state['concept_previews'] = await compare_concepts(state['bundle'])
                     state['model_log'].append({'agent':'дизайнер',**meta})
                     self.record(state,'choosing');return
+                if state.get('resolution'):
+                    # The brief's limits changed. Never reuse the previous gaps or deadline flags.
+                    state['concept_previews'] = await compare_concepts(state['bundle'])
+                    self.fresh(state)
                 ctx=self.context(state,'design_selection',state['selected_concept_id'])
                 _,selection=call_stage(lambda c:output(c,{'concept_id':c['selected_concept_id']}),ctx)
                 state['bundle']['artifacts'].append(selection)

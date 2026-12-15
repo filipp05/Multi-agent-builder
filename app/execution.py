@@ -15,6 +15,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.basket_revision import CatalogueLimit, baskets, documents
 from app.brief.model import ModelError, ModelRequest
 from app.brief.repository import Conflict
+from app.planning.audit import budget_warning
+from app.planning.common import InputError
 from app.planning.service import StageFailed, accepted, audit_existing
 from app.planning.schedule import WorkCalendar
 from app.planning.stages import schedule_handler
@@ -125,6 +127,13 @@ def record_event(bundle, state, event):
                           {row['target'] for row in events if row['kind'] == 'done'}), None)
         if not next_slot or next_slot['task_id'] != target or event.amount_minor is not None or event.available_on:
             raise ValueError('Можно подтвердить завершение следующей работы из действующего графика.')
+        offers = {active['choices'][req['id']] for req in docs['work_plan']['requirements']
+                  if target in req['task_ids']}
+        calendar = WorkCalendar(docs['brief']['calendar'], docs['brief']['start_date'])
+        start = datetime.fromisoformat(next_slot['start_at']).astimezone(calendar.zone).date()
+        if any(row['kind'] == 'delayed' and row['offer_id'] in offers
+               and date.fromisoformat(row['available_on']) > start for row in events):
+            raise Conflict('Работа начинается до новой даты поставки. Пересчитайте и подтвердите график.')
         data['slot'] = next_slot
     elif target not in active['choices']:
         raise ValueError('Материал отсутствует в расчёте.')
@@ -209,6 +218,11 @@ async def calculate(bundle, choices, fixed, paid, previous, keep_starts, *, dela
     total = forecast['total_minor']
     if total is None:
         return None
+    # The independent audit checks quoted prices. Only its budget warning
+    # changes when actual payments replace quoted material costs.
+    findings = [entry['message'] for entry in proof['findings'] if entry['code'] != 'BUDGET_EXCEEDED']
+    if total > ceiling:
+        findings.append(budget_warning(total - ceiling))
     earlier = {slot['task_id']: slot for slot in previous['items']}
     changed = [slot['task_id'] for slot in schedule['payload']['items'] if earlier.get(slot['task_id']) != slot]
     final = {'choices': choices, 'items': schedule['payload']['items'], 'finish_at': schedule['payload']['finish_at'],
@@ -216,7 +230,7 @@ async def calculate(bundle, choices, fixed, paid, previous, keep_starts, *, dela
              'budget_status': forecast['budget_status'], 'paid_minor': sum(payments.values()),
              'remaining_with_reserve_minor': total - sum(payments.values()), 'changed_tasks': changed,
              'changed_purchases': [key for key, value in choices.items() if previous['choices'].get(key) != value],
-             'audit_status': proof['status'], 'findings': [entry['message'] for entry in proof['findings']]}
+             'audit_status': proof['status'], 'findings': findings}
     if delays and set(choices.values()) & delays.keys():
         final['findings'].append('Дата задержки применена к позиции. Неизвестная доплата за раздельную доставку не учтена.')
     identity = [choices, final['items'], total]
@@ -248,6 +262,14 @@ async def forecast(bundle, state, *, search=True):
             candidates = [candidate async for candidate in baskets(delivery_snapshot(source, delays), locked=locked)]
         except CatalogueLimit:
             candidates = []
+            truncated = True
+        except InputError as error:
+            if not delays or error.code != 'LIMIT_REACHED':
+                raise
+            # A single delayed basket can exceed the scheduler's one-year
+            # horizon. Enumerate on the original dates, then reapply every
+            # recorded delay in safe_calculate before admitting an option.
+            candidates = [candidate async for candidate in baskets(source, locked=locked)]
             truncated = True
         candidates.sort(key=lambda c: (bool(c.budget_gap) + bool(c.delay_seconds), c.budget_gap,
                                        c.delay_seconds, c.total_minor, c.finish_at))
