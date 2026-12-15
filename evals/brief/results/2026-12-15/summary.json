@@ -1,0 +1,328 @@
+{
+  "a": {
+    "metadata": {
+      "commit": "aceeaa7fb20bcfcb21a94efbd11cd1d4ac78e71e",
+      "cli": "codex-cli 0.155.1",
+      "files": {
+        "app/brief/__init__.py": "dcbb1dda7b4055ea92d1199467b4869086c487e532d264321f48fa4ae2d63e0b",
+        "app/brief/api.py": "17301fcd78f12ccbf4729274fbf290db7a6a8209ba1f2e10fe2c1c5d40addee9",
+        "app/brief/brief.py": "fa02a15db821a8d74dfcae0f9b578e6d82474c9b17b8346e4847b38f553fc0b0",
+        "app/brief/model.py": "413f03887278a6e95cb72fea44a32551aef4d01535eafdcd130c460d98382d9b",
+        "app/brief/presentation.py": "35325c2021c703d5c501b004dd90e6cd98919698d2bfed54aebbab43d6e5ca92",
+        "app/brief/prompts/brief.txt": "7d2eea259acced8da5b82be67b897f10dd17c4e421d60efbbd59da91c0642758",
+        "app/brief/repository.py": "ba5fb532cae5eb249e4d58eecb69dacf2290f32ff574c9522d3a8e40152c7404",
+        "app/brief/schemas/extraction.schema.json": "accbfce412087fe751b2bf2190c41f3706f6664cf37b58b5df38db5d4f91ce51",
+        "app/brief/service.py": "729e304b3a60683b3c5c36ad44e0cf76358959b1c6d3f692cdfe64072520dc47",
+        "app/brief/stages.py": "44097c89f7975c9b9e3a7dbd0360030993840ea91b5ac642143b06dc74e845ec",
+        "app/brief/types.py": "e0191ea852b38b6eb365cb36d73f0f5aff771ee3e6d7caa6b3247970f9a0eb79",
+        "contracts/schemas/plan.schema.json": "54af3190bde7777806347d0e97faeb5f559f7f26bea6daf3c1c3920e5ef3722d",
+        "evals/brief/decisions.py": "d3a715d7a08793aff312c57596bff87457241105b55c4642cf773f19359aeb06"
+      },
+      "data_sha256": "d91e6645f980e89a91e24507b394cfce3bf17d0d53f9f3aee1918292832ba6bc",
+      "model": "gpt-6-astra",
+      "concurrency": 4,
+      "repeats": 3,
+      "family": null
+    },
+    "summary": {
+      "planned": 72,
+      "completed": 72,
+      "successful": 70,
+      "all_repeats_successful": 23,
+      "errors": {
+        "unsupported_scope": 6
+      },
+      "infrastructure_failures": 0,
+      "incorrect_fields": {},
+      "unsupported_confirmations": 0,
+      "first_priority": [
+        18,
+        27
+      ],
+      "revision_diff": [
+        0,
+        12
+      ],
+      "irrelevant_questions": 2,
+      "repeated_after_answer": 0,
+      "answer_turns": 39,
+      "model_calls": 123,
+      "p95_s": 12.384
+    }
+  },
+  "b": {
+    "metadata": {
+      "commit": "cd8a0cd4c0c3924f0c362a2f913b74b88d3cb34c",
+      "cli": "codex-cli 0.155.1",
+      "files": {
+        "app/brief/__init__.py": "dcbb1dda7b4055ea92d1199467b4869086c487e532d264321f48fa4ae2d63e0b",
+        "app/brief/api.py": "17301fcd78f12ccbf4729274fbf290db7a6a8209ba1f2e10fe2c1c5d40addee9",
+        "app/brief/brief.py": "2da4a462f62588a4c7db9a01a2395dcd5e9eec1faa01705804a0ee63851242dc",
+        "app/brief/model.py": "413f03887278a6e95cb72fea44a32551aef4d01535eafdcd130c460d98382d9b",
+        "app/brief/presentation.py": "52ea75bc02b3239749156135417317362c3fc4f37ddbd135beff43d0ab7b9b8d",
+        "app/brief/prompts/brief.txt": "7d2eea259acced8da5b82be67b897f10dd17c4e421d60efbbd59da91c0642758",
+        "app/brief/repository.py": "ba5fb532cae5eb249e4d58eecb69dacf2290f32ff574c9522d3a8e40152c7404",
+        "app/brief/schemas/extraction.schema.json": "accbfce412087fe751b2bf2190c41f3706f6664cf37b58b5df38db5d4f91ce51",
+        "app/brief/service.py": "7386971b5ed993f49963f9b556dc2d35e678795b0f0adb47a109eab58bd60968",
+        "app/brief/stages.py": "44097c89f7975c9b9e3a7dbd0360030993840ea91b5ac642143b06dc74e845ec",
+        "app/brief/types.py": "e0191ea852b38b6eb365cb36d73f0f5aff771ee3e6d7caa6b3247970f9a0eb79",
+        "contracts/schemas/plan.schema.json": "54af3190bde7777806347d0e97faeb5f559f7f26bea6daf3c1c3920e5ef3722d",
+        "evals/brief/decisions.py": "d3a715d7a08793aff312c57596bff87457241105b55c4642cf773f19359aeb06"
+      },
+      "data_sha256": "d91e6645f980e89a91e24507b394cfce3bf17d0d53f9f3aee1918292832ba6bc",
+      "model": "gpt-6-astra",
+      "concurrency": 4,
+      "repeats": 3,
+      "family": null
+    },
+    "summary": {
+      "planned": 72,
+      "completed": 72,
+      "successful": 70,
+      "all_repeats_successful": 23,
+      "errors": {
+        "unsupported_scope": 6
+      },
+      "infrastructure_failures": 0,
+      "incorrect_fields": {},
+      "unsupported_confirmations": 0,
+      "first_priority": [
+        27,
+        27
+      ],
+      "revision_diff": [
+        12,
+        12
+      ],
+      "irrelevant_questions": 2,
+      "repeated_after_answer": 0,
+      "answer_turns": 39,
+      "model_calls": 123,
+      "p95_s": 12.418
+    }
+  },
+  "c": {
+    "metadata": {
+      "commit": "a0efc586a0ebd7baa73c64aaa45f56b717d4eff0",
+      "cli": "codex-cli 0.155.1",
+      "files": {
+        "app/brief/__init__.py": "dcbb1dda7b4055ea92d1199467b4869086c487e532d264321f48fa4ae2d63e0b",
+        "app/brief/api.py": "17301fcd78f12ccbf4729274fbf290db7a6a8209ba1f2e10fe2c1c5d40addee9",
+        "app/brief/brief.py": "2da4a462f62588a4c7db9a01a2395dcd5e9eec1faa01705804a0ee63851242dc",
+        "app/brief/model.py": "413f03887278a6e95cb72fea44a32551aef4d01535eafdcd130c460d98382d9b",
+        "app/brief/presentation.py": "52ea75bc02b3239749156135417317362c3fc4f37ddbd135beff43d0ab7b9b8d",
+        "app/brief/prompts/brief.txt": "95ab582d64c448ed142ca5b2c736f56d56e304baceca6e9e8c5f18c09f17d5b9",
+        "app/brief/repository.py": "ba5fb532cae5eb249e4d58eecb69dacf2290f32ff574c9522d3a8e40152c7404",
+        "app/brief/schemas/extraction.schema.json": "accbfce412087fe751b2bf2190c41f3706f6664cf37b58b5df38db5d4f91ce51",
+        "app/brief/service.py": "7386971b5ed993f49963f9b556dc2d35e678795b0f0adb47a109eab58bd60968",
+        "app/brief/stages.py": "44097c89f7975c9b9e3a7dbd0360030993840ea91b5ac642143b06dc74e845ec",
+        "app/brief/types.py": "e0191ea852b38b6eb365cb36d73f0f5aff771ee3e6d7caa6b3247970f9a0eb79",
+        "contracts/schemas/plan.schema.json": "54af3190bde7777806347d0e97faeb5f559f7f26bea6daf3c1c3920e5ef3722d",
+        "evals/brief/decisions.py": "d3a715d7a08793aff312c57596bff87457241105b55c4642cf773f19359aeb06"
+      },
+      "data_sha256": "d91e6645f980e89a91e24507b394cfce3bf17d0d53f9f3aee1918292832ba6bc",
+      "model": "gpt-6-astra",
+      "concurrency": 4,
+      "repeats": 3,
+      "family": null
+    },
+    "summary": {
+      "planned": 72,
+      "completed": 72,
+      "successful": 72,
+      "all_repeats_successful": 24,
+      "errors": {
+        "unsupported_scope": 6
+      },
+      "infrastructure_failures": 0,
+      "incorrect_fields": {},
+      "unsupported_confirmations": 0,
+      "first_priority": [
+        27,
+        27
+      ],
+      "revision_diff": [
+        12,
+        12
+      ],
+      "irrelevant_questions": 0,
+      "repeated_after_answer": 0,
+      "answer_turns": 39,
+      "model_calls": 123,
+      "p95_s": 36.134
+    }
+  },
+  "a-final": {
+    "metadata": {
+      "commit": "aceeaa7fb20bcfcb21a94efbd11cd1d4ac78e71e",
+      "cli": "codex-cli 0.155.1",
+      "files": {
+        "app/brief/__init__.py": "dcbb1dda7b4055ea92d1199467b4869086c487e532d264321f48fa4ae2d63e0b",
+        "app/brief/api.py": "17301fcd78f12ccbf4729274fbf290db7a6a8209ba1f2e10fe2c1c5d40addee9",
+        "app/brief/brief.py": "fa02a15db821a8d74dfcae0f9b578e6d82474c9b17b8346e4847b38f553fc0b0",
+        "app/brief/model.py": "413f03887278a6e95cb72fea44a32551aef4d01535eafdcd130c460d98382d9b",
+        "app/brief/presentation.py": "35325c2021c703d5c501b004dd90e6cd98919698d2bfed54aebbab43d6e5ca92",
+        "app/brief/prompts/brief.txt": "7d2eea259acced8da5b82be67b897f10dd17c4e421d60efbbd59da91c0642758",
+        "app/brief/repository.py": "ba5fb532cae5eb249e4d58eecb69dacf2290f32ff574c9522d3a8e40152c7404",
+        "app/brief/schemas/extraction.schema.json": "accbfce412087fe751b2bf2190c41f3706f6664cf37b58b5df38db5d4f91ce51",
+        "app/brief/service.py": "729e304b3a60683b3c5c36ad44e0cf76358959b1c6d3f692cdfe64072520dc47",
+        "app/brief/stages.py": "44097c89f7975c9b9e3a7dbd0360030993840ea91b5ac642143b06dc74e845ec",
+        "app/brief/types.py": "e0191ea852b38b6eb365cb36d73f0f5aff771ee3e6d7caa6b3247970f9a0eb79",
+        "contracts/schemas/plan.schema.json": "54af3190bde7777806347d0e97faeb5f559f7f26bea6daf3c1c3920e5ef3722d",
+        "evals/brief/decisions.py": "83db0402e72e331b0c39bdb0cc9c8562a4f412bcfca488518d06c82ce8afa885"
+      },
+      "data_sha256": "575ba0281aa971bd61241dee4bf52b3ffe9b473a45cf5f1e8dd4fc013980aa94",
+      "model": "gpt-6-astra",
+      "concurrency": 4,
+      "repeats": 2,
+      "family": null,
+      "dataset": "decisions_final.jsonl"
+    },
+    "summary": {
+      "planned": 24,
+      "completed": 24,
+      "successful": 22,
+      "all_repeats_successful": 11,
+      "errors": {
+        "unsupported_scope": 2
+      },
+      "infrastructure_failures": 0,
+      "incorrect_fields": {},
+      "unsupported_confirmations": 0,
+      "first_priority": [
+        4,
+        8
+      ],
+      "revision_diff": [
+        0,
+        8
+      ],
+      "irrelevant_questions": 2,
+      "repeated_after_answer": 0,
+      "answer_turns": 10,
+      "model_calls": 42,
+      "p95_s": 28.488
+    }
+  },
+  "c-final": {
+    "metadata": {
+      "commit": "7f5b5c397ade63e7b9d057a41a8b1032e180bded",
+      "cli": "codex-cli 0.155.1",
+      "files": {
+        "app/brief/__init__.py": "dcbb1dda7b4055ea92d1199467b4869086c487e532d264321f48fa4ae2d63e0b",
+        "app/brief/api.py": "17301fcd78f12ccbf4729274fbf290db7a6a8209ba1f2e10fe2c1c5d40addee9",
+        "app/brief/brief.py": "2da4a462f62588a4c7db9a01a2395dcd5e9eec1faa01705804a0ee63851242dc",
+        "app/brief/model.py": "413f03887278a6e95cb72fea44a32551aef4d01535eafdcd130c460d98382d9b",
+        "app/brief/presentation.py": "52ea75bc02b3239749156135417317362c3fc4f37ddbd135beff43d0ab7b9b8d",
+        "app/brief/prompts/brief.txt": "95ab582d64c448ed142ca5b2c736f56d56e304baceca6e9e8c5f18c09f17d5b9",
+        "app/brief/repository.py": "ba5fb532cae5eb249e4d58eecb69dacf2290f32ff574c9522d3a8e40152c7404",
+        "app/brief/schemas/extraction.schema.json": "accbfce412087fe751b2bf2190c41f3706f6664cf37b58b5df38db5d4f91ce51",
+        "app/brief/service.py": "7386971b5ed993f49963f9b556dc2d35e678795b0f0adb47a109eab58bd60968",
+        "app/brief/stages.py": "44097c89f7975c9b9e3a7dbd0360030993840ea91b5ac642143b06dc74e845ec",
+        "app/brief/types.py": "e0191ea852b38b6eb365cb36d73f0f5aff771ee3e6d7caa6b3247970f9a0eb79",
+        "contracts/schemas/plan.schema.json": "54af3190bde7777806347d0e97faeb5f559f7f26bea6daf3c1c3920e5ef3722d",
+        "evals/brief/decisions.py": "83db0402e72e331b0c39bdb0cc9c8562a4f412bcfca488518d06c82ce8afa885"
+      },
+      "data_sha256": "575ba0281aa971bd61241dee4bf52b3ffe9b473a45cf5f1e8dd4fc013980aa94",
+      "model": "gpt-6-astra",
+      "concurrency": 4,
+      "repeats": 2,
+      "family": null,
+      "dataset": "decisions_final.jsonl"
+    },
+    "summary": {
+      "planned": 24,
+      "completed": 24,
+      "successful": 24,
+      "all_repeats_successful": 12,
+      "errors": {
+        "unsupported_scope": 2
+      },
+      "infrastructure_failures": 0,
+      "incorrect_fields": {},
+      "unsupported_confirmations": 0,
+      "first_priority": [
+        8,
+        8
+      ],
+      "revision_diff": [
+        8,
+        8
+      ],
+      "irrelevant_questions": 0,
+      "repeated_after_answer": 0,
+      "answer_turns": 10,
+      "model_calls": 42,
+      "p95_s": 25.59
+    }
+  },
+  "gepa": {
+    "dataset_sha256": "cd43c0a0d285c28ab56fc6582ee22d4680ae29ab4819db2b6504421f148a10bd",
+    "base_prompt_sha256": "7d2eea259acced8da5b82be67b897f10dd17c4e421d60efbbd59da91c0642758",
+    "dspy_version": "3.5.0",
+    "model": "gpt-6-astra",
+    "split_sizes": {
+      "train": 8,
+      "validation": 4,
+      "test": 6
+    },
+    "seed_instruction": "Соблюдай основные инструкции и извлекай только явно подтверждённые значения.",
+    "max_metric_calls": 22,
+    "validation_scores": [
+      1.0
+    ],
+    "selected_index": 0,
+    "test_seed": [
+      {
+        "id": "test-increment",
+        "correct": true
+      },
+      {
+        "id": "test-contractor-no-cap",
+        "correct": true
+      },
+      {
+        "id": "test-weekend",
+        "correct": true
+      },
+      {
+        "id": "test-ceiling-object",
+        "correct": true
+      },
+      {
+        "id": "test-warranty",
+        "correct": true
+      },
+      {
+        "id": "test-start",
+        "correct": true
+      }
+    ],
+    "test_selected": [
+      {
+        "id": "test-increment",
+        "correct": true
+      },
+      {
+        "id": "test-contractor-no-cap",
+        "correct": true
+      },
+      {
+        "id": "test-weekend",
+        "correct": true
+      },
+      {
+        "id": "test-ceiling-object",
+        "correct": true
+      },
+      {
+        "id": "test-warranty",
+        "correct": true
+      },
+      {
+        "id": "test-start",
+        "correct": true
+      }
+    ]
+  }
+}

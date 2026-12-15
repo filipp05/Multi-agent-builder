@@ -88,7 +88,9 @@ class Service:
             elif kind=='edit':
                 item=new_input(extra['input']['text'],extra['input']['fields'])
                 item['is_edit']=True
-                if s['status']=='confirmed': s['revision']+=1
+                if s['status']=='confirmed':
+                    s['previous_confirmed_values'] = s['draft']['values']
+                    s['revision']+=1
                 s['inputs'].append(item)
                 # Preserve established requirements unless this edit explicitly changes them.
                 s['draft']=with_form(s['draft'],item['fields'],item['id'])

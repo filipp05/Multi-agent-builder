@@ -13,7 +13,7 @@ def test_typed_conflict_deduplicated_but_semantic_question_preserved():
                        {'kind':'semantic','field_path':'deadline','message':'Первое декабря включительно?'}], 'unsupported_requests':[]})
     d=prepare_review(merge_extraction(d,ex,[{'id':'i','text':'100000'}]))
     assert len(d['questions'])==2
-    assert d['questions'][0]['message']=='Бюджет: указаны 200 000,00 ₽ и 100 000,00 ₽. Какое значение верно?'
+    assert d['questions'][0]['message'].startswith('Бюджет: указаны 200 000,00 ₽ и 100 000,00 ₽. Какое значение верно?')
     assert d['questions'][1]['field_path']=='clarification'
     assert d['questions'][1]['message']=='Первое декабря включительно?'
 

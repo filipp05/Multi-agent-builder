@@ -34,6 +34,18 @@ def test_browser_questions_confirmation_reload_and_html(tmp_path):
         assert page.evaluate('window.bad') is None
         page.get_by_role('button',name='Изменить данные',exact=True).click()
         expect(page.locator('[name="calendar.hours_per_day"]')).to_be_visible()
+        page.locator('[name="budget_rub"]').fill('190000')
+        page.get_by_role('button', name='Пересчитать изменённые требования').click()
+        expect(page.locator('#confirm')).to_be_visible()
+        diff = page.locator('#revision-changes')
+        expect(diff.locator('.row')).to_have_count(1)
+        expect(diff).to_contain_text('200 000,00 ₽ → 190 000,00 ₽')
+        expect(diff).to_contain_text('Смета и проверка бюджета')
+        diff.get_by_text('Источник изменения', exact=True).click()
+        expect(diff.get_by_text('Поле формы', exact=True)).to_be_visible()
+        page.get_by_role('button', name='Подтвердить требования').click()
+        page.reload()
+        expect(diff).to_contain_text('200 000,00 ₽ → 190 000,00 ₽')
         browser.close()
 
 
