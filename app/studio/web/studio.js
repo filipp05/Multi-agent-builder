@@ -1,0 +1,712 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const money = (n) =>
+  n == null
+    ? "Уточняется"
+    : new Intl.NumberFormat("ru-RU", {
+        style: "currency",
+        currency: "RUB",
+        maximumFractionDigits: 2,
+      }).format(n / 100);
+const date = (x) =>
+  x
+    ? new Date(x).toLocaleString("ru-RU", {
+        timeZone: "Europe/Moscow",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "—";
+const busyPlan = ["designing", "planning", "procurement", "audit"];
+const active = (r) =>
+  ["running", "queued"].includes(r.status) || busyPlan.includes(r.plan?.status);
+const uid = () => crypto.randomUUID();
+let room,
+  flat,
+  scene,
+  tab = "3D",
+  busy = false,
+  timer,
+  epoch = 0,
+  flash,
+  selectedFile = "",
+  group = "Все",
+  stageKey = "";
+function add(root, tag, text = "", cls = "") {
+  const e = document.createElement(tag);
+  e.className = cls;
+  e.textContent = text;
+  root.appendChild(e);
+  return e;
+}
+function button(root, title, fn, cls = "") {
+  const e = add(root, "button", title, cls);
+  e.type = "button";
+  e.onclick = fn;
+  return e;
+}
+function line(root, a, b) {
+  const x = add(root, "div", "", "line");
+  add(x, "span", a);
+  add(x, "span", b);
+}
+function note(root, text, cls = "muted") {
+  if (text) add(root, "p", text, cls);
+}
+function box(root, title, open = false) {
+  const e = add(root, "details");
+  add(e, "summary", title);
+  e.open = open;
+  return e;
+}
+function warn(msg) {
+  $("alert").textContent = msg;
+  $("alert").hidden = false;
+  clearTimeout(flash);
+  flash = setTimeout(() => ($("alert").hidden = true), 7500);
+}
+async function request(path = "", body) {
+  const res = await fetch(
+    "/studio/api" + path,
+    body
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : {},
+  );
+  const data = await res.json();
+  if (!res.ok)
+    throw Error(
+      typeof data.detail === "string"
+        ? data.detail
+        : "Проверьте размеры и заполненные поля",
+    );
+  return data;
+}
+function switchPage(page) {
+  for (const id of ["welcome", "workspace", "flat"]) $(id).hidden = id !== page;
+  if (page !== "workspace") {
+    scene?.dispose();
+    scene = null;
+    stageKey = "";
+  }
+}
+function routes() {
+  const nav = $("nav");
+  nav.replaceChildren();
+  button(
+    nav,
+    "Вся квартира",
+    () => (location.hash = "flat"),
+    location.hash === "#flat" ? "on" : "",
+  );
+  for (const r of flat.rooms)
+    button(
+      nav,
+      r.name,
+      () => (location.hash = r.id),
+      location.hash === "#" + r.id ? "on" : "",
+    );
+}
+async function load() {
+  const seq = ++epoch;
+  clearTimeout(timer);
+  try {
+    const f = await request();
+    if (seq !== epoch) return;
+    flat = f;
+    routes();
+    const id = location.hash.slice(1);
+    if (id === "flat") {
+      switchPage("flat");
+      const root = $("flat");
+      root.replaceChildren();
+      add(root, "h1", "Моя квартира");
+      add(root, "h2", money(f.total_minor));
+      note(root, f.note);
+      if (f.missing.length)
+        note(
+          root,
+          "Ещё нет суммы для комнат — " + f.missing.join(", "),
+          "warn",
+        );
+      if (!f.rooms.length) note(root, "Создайте первую комнату");
+      for (const item of f.rooms) {
+        const x = add(root, "div", "", "card pad line room-line");
+        button(x, item.name, () => (location.hash = item.id));
+        add(x, "span", money(item.total_minor));
+      }
+      return;
+    }
+    if (!id || id === "new") {
+      switchPage("welcome");
+      return;
+    }
+    if (!/^[a-f0-9]{32}$/.test(id)) throw Error("Комната не найдена");
+    if (room?.id !== id) {
+      tab = "3D";
+      selectedFile = "";
+      $("message").value = "";
+    }
+    const data = await request("/rooms/" + id);
+    if (seq === epoch) render(data);
+  } catch (e) {
+    if (seq === epoch) {
+      switchPage("welcome");
+      warn(e.message);
+    }
+  }
+}
+function checkLater() {
+  clearTimeout(timer);
+  if (!active(room) && room.render?.state !== "pending") return;
+  const prev = room;
+  const seq = epoch;
+  timer = setTimeout(async () => {
+    if (seq !== epoch || room !== prev || busy) return;
+    try {
+      const next = await request("/rooms/" + prev.id);
+      if (seq !== epoch || room !== prev || busy) return;
+      if (
+        next.status !== prev.status ||
+        next.plan?.status !== prev.plan?.status ||
+        next.version !== prev.version ||
+        next.render?.state !== prev.render?.state
+      )
+        render(next);
+      else checkLater();
+    } catch (e) {
+      warn(e.message);
+      checkLater();
+    }
+  }, 1400);
+}
+async function act(action, extra = {}) {
+  if (busy) return;
+  const id = room.id;
+  busy = true;
+  clearTimeout(timer);
+  $("send").disabled = true;
+  $("state").textContent =
+    action === "style" ? "Дизайнер меняет интерьер…" : "Сохраняем действие…";
+  try {
+    const result = await request("/rooms/" + id, {
+      action,
+      version: room.version,
+      action_id: uid(),
+      ...extra,
+    });
+    if (location.hash !== "#" + id) return;
+    if (["edit", "answer", "style"].includes(action)) $("message").value = "";
+    if (action === "render") {
+      tab = "Фото";
+      selectedFile = "";
+    } else if (["restore", "style", "product", "choose"].includes(action)) {
+      tab = "3D";
+      selectedFile = "";
+    }
+    render(result);
+  } catch (e) {
+    warn(e.message);
+    if (room?.id === id) render(room);
+  } finally {
+    busy = false;
+    $("send").disabled = false;
+    if (location.hash === "#" + id) checkLater();
+  }
+}
+function media(r) {
+  const tabs = $("tabs");
+  tabs.replaceChildren();
+  const img = r.render?.state === "ready" ? r.render.id : r.previous_image;
+  for (const t of ["3D", "Фото", "Товары"]) {
+    button(
+      tabs,
+      t,
+      () => {
+        if (t === "Товары") $("shop").scrollIntoView();
+        else {
+          tab = t;
+          media(r);
+        }
+      },
+      tab === t ? "on" : "",
+    );
+  }
+  const key = JSON.stringify([r.id, r.scene, tab, img, r.render?.state]);
+  if (stageKey !== key) {
+    stageKey = key;
+    scene?.dispose();
+    scene = null;
+    const stage = $("stage");
+    stage.replaceChildren();
+    if (!r.scene)
+      note(
+        stage,
+        "Уточните длину, ширину, высоту и площадь проёмов. После этого здесь появится комната.",
+      );
+    else if (tab === "3D") scene = window.mountRoom(stage, r.scene);
+    else if (img) {
+      const pic = add(stage, "img");
+      pic.alt = "Иллюстрация дизайнера";
+      pic.src = "/studio/api/rooms/" + r.id + "/images/" + img;
+    } else
+      note(
+        stage,
+        r.render?.state === "pending"
+          ? "Готовим визуализацию. Можно переключиться на 3D."
+          : "Сначала выберите ракурс в 3D и запросите иллюстрацию.",
+      );
+  }
+  const panel = $("visual");
+  panel.replaceChildren();
+  const h = $("history");
+  h.replaceChildren();
+  if (!r.scene) return;
+  const s = r.scene;
+  const palette = add(panel, "div", "", "row");
+  for (const c of [s.wall, s.floor, s.sofa]) {
+    const e = add(palette, "span", "", "swatch");
+    e.style.backgroundColor = c;
+  }
+  add(
+    palette,
+    "b",
+    s.length +
+      " × " +
+      s.width +
+      " × " +
+      s.height +
+      " м · " +
+      (s.wallpaper ? "Обои" : "Окраска") +
+      " · " +
+      (s.layout === "straight" ? "Прямая" : "Диагональная") +
+      " укладка",
+  );
+  note(panel, s.description);
+  note(
+    panel,
+    tab === "Фото" && img && r.render?.state !== "ready"
+      ? "Фото предыдущей версии. Для новой отделки запустите генерацию."
+      : "Мебель условная. Точное положение окон и дверей не задано.",
+  );
+  if (r.render?.error) note(panel, r.render.error, "warn");
+  if (!r.images_available)
+    note(panel, "Для генерации фото нужен ключ Gemini на сервере.");
+  else if (r.render?.state === "pending")
+    note(panel, "Дизайнер готовит изображение…");
+  else if (r.render?.state === "ready")
+    button(panel, "Открыть готовую иллюстрацию", () => {
+      tab = "Фото";
+      media(r);
+    });
+  else {
+    const extra = box(panel, "Добавить свой референс для Gemini");
+    note(
+      extra,
+      "Прикрепите PNG до 2,4 МБ, который можно отправить в Gemini. Избегайте личных данных. Будут отправлены также описание сцены, кадр 3D при наличии и предыдущий рендер.",
+    );
+    const file = add(extra, "input");
+    file.type = "file";
+    file.accept = "image/png";
+    file.onchange = async () => {
+      selectedFile = "";
+      const f = file.files[0];
+      if (!f) return;
+      if (f.type !== "image/png" || f.size > 2400000) {
+        warn("Нужен PNG до 2,4 МБ");
+        file.value = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (room === r) {
+          selectedFile = reader.result;
+          media(r);
+        }
+      };
+      reader.readAsDataURL(f);
+    };
+    if (selectedFile)
+      button(panel, "Убрать референс", () => {
+        selectedFile = "";
+        media(r);
+      });
+    button(
+      panel,
+      "Создать фото · платный вызов Gemini",
+      () => {
+        const snapshot = scene?.snapshot() || "";
+        if (snapshot.length > 3300000) {
+          warn("Снимок слишком большой. Уменьшите окно.");
+          return;
+        }
+        act("render", { snapshot, reference: selectedFile });
+      },
+      "primary",
+    );
+  }
+  add(h, "small", "Версии интерьера");
+  for (const [i, v] of r.versions.entries()) {
+    const b = button(
+      h,
+      "v" + v.revision + " · " + v.note,
+      () => act("restore", { target: String(v.revision) }),
+      i ? "" : "on",
+    );
+    b.disabled = i === 0;
+    b.title = v.note;
+  }
+}
+function controls(r, previous) {
+  const root = $("flow");
+  root.replaceChildren();
+  const p = r.plan;
+  const title = add(root, "h2", "Прораб");
+  note(root, r.scope, "warn");
+  note(root, r.error?.message || p?.error, "warn");
+  const details = box(
+    root,
+    "Требования · " + r.label,
+    r.status === "ready_to_confirm",
+  );
+  for (const row of r.review) line(details, row.label, row.display_value);
+  for (const x of r.changes)
+    note(
+      details,
+      x.label + " · " + x.before_display + " → " + x.after_display,
+      "good",
+    );
+  if (active(r)) {
+    note(root, "Идёт расчёт. Можете вернуться к комнате позже.");
+    button(root, "Остановить", () => act("cancel"));
+  } else if (r.status === "waiting_input") {
+    const q = r.questions[0];
+    note(root, q?.message);
+    if (q?.field_path === "correction")
+      note(root, "Внесите исправление через «Изменить требования».");
+  } else if (r.status === "ready_to_confirm") {
+    note(root, "Проверьте данные, в том числе календарь и объём работ.");
+    button(root, "Подтвердить требования", () => act("confirm"), "primary");
+  } else if (["failed", "cancelled", "interrupted"].includes(r.status))
+    button(root, "Повторить бриф", () => act("retry"));
+  else if (r.status === "confirmed" && !r.scope) {
+    if (!p || ["failed", "interrupted"].includes(p.status)) {
+      button(
+        root,
+        r.resume
+          ? "Пересчитать согласованный вариант"
+          : "Рассчитать две концепции",
+        () => act("design"),
+        "primary",
+      );
+    } else {
+      if (r.limits) note(root, r.limits, "warn");
+      for (const option of p.options) {
+        const preview = p.preview.find((x) => x.concept_id === option.id);
+        const row = add(root, "div", "", "card pad room-line");
+        add(
+          row,
+          "h3",
+          option.name +
+            " · " +
+            (option.id === "calm" ? "Прямая" : "Диагональная"),
+        );
+        note(row, option.description);
+        if (preview?.total_minor) {
+          line(row, money(preview.total_minor), date(preview.finish_at));
+          if (preview.budget_gap_minor)
+            note(
+              row,
+              "Сверх лимита " + money(preview.budget_gap_minor),
+              "warn",
+            );
+          if (!preview.deadline_met) note(row, "Позже срока", "warn");
+        }
+        if (p.concept !== option.id)
+          button(
+            row,
+            preview?.choices ? "Выбрать эту корзину" : "Рассчитать вариант",
+            () => act("choose", { target: option.id }),
+          );
+        else add(row, "small", "Текущая укладка");
+      }
+      for (const t of p.tradeoffs)
+        button(
+          root,
+          "Предложить " + money(t.total_minor) + " к " + date(t.finish_at),
+          () => act("resolve", { target: t.id }),
+        );
+    }
+  }
+  if (r.status === "blocked_scope")
+    note(
+      root,
+      "Смета поддерживает окраску и ламинат. Остальные варианты можно изучить в 3D.",
+    );
+  const mode = $("mode");
+  // Keep the intended recipient of a draft when a background render finishes.
+  const keepMode =
+    previous?.id === r.id &&
+    (previous.status === r.status || $("message").value.trim());
+  const priorMode = mode.value;
+  mode.replaceChildren();
+  const choice = (v, t) => {
+    const x = add(mode, "option", t);
+    x.value = v;
+  };
+  if (
+    r.status === "waiting_input" &&
+    r.questions[0]?.field_path !== "correction"
+  )
+    choice("answer", "Ответить на вопрос");
+  if (r.scene) choice("style", "Изменить интерьер");
+  choice("edit", "Изменить требования");
+  if (
+    keepMode &&
+    Array.from(mode.options).some((option) => option.value === priorMode)
+  )
+    mode.value = priorMode;
+  mode.onchange = () => {
+    $("message").placeholder =
+      mode.value === "answer"
+        ? "Введите ответ"
+        : mode.value === "edit"
+          ? "Например, бюджет теперь 80 000 рублей"
+          : "Сделай стены светлее, оставь пол";
+  };
+  mode.onchange();
+  $("chat").hidden = active(r);
+}
+function report(r) {
+  const root = $("results");
+  root.replaceChildren();
+  const p = r.plan;
+  if (!p) return;
+  add(root, "h2", "Ход расчёта");
+  const stages = add(root, "div", "", "row");
+  [
+    "Бриф",
+    "Дизайнер",
+    "Выбор",
+    "Технолог",
+    "Снабжение",
+    "Смета",
+    "Календарь",
+    "Контроль",
+  ].forEach((name, i) =>
+    add(
+      stages,
+      "span",
+      (p.steps[i] ? "✓ " : "") + name,
+      p.steps[i] ? "pill" : "pill wait",
+    ),
+  );
+  if (!p.total_minor) return;
+  const grid = add(root, "div", "", "grid");
+  const a = add(grid, "div", "", "card pad");
+  add(a, "h3", "Расчёт под окраску · учебные цены");
+  line(a, "С резервом", money(p.total_minor));
+  line(a, "Лимит", money(r.budget_minor));
+  const diff = r.budget_minor - p.total_minor;
+  line(a, diff < 0 ? "Превышение" : "Остаток", money(Math.abs(diff)));
+  const supplies = {
+    "prep-req": "Подготовительный комплект",
+    "paint-req": "Краска",
+    "floor-req": "Ламинат",
+  };
+  for (const item of p.purchases) {
+    const count = item.pack_count ?? item.packs ?? "";
+    line(
+      a,
+      supplies[item.requirement_id] || item.offer_id,
+      count + " уп. · " + money(item.amount_minor),
+    );
+    a.lastChild.title = item.offer_id;
+  }
+  const b = add(grid, "div", "", "card pad");
+  add(b, "h3", "График · Москва");
+  for (const t of p.tasks)
+    line(
+      b,
+      {
+        prepare: "Подготовка",
+        "paint-task": "Окраска",
+        "floor-task": "Ламинат",
+      }[t.task_id] || t.task_id,
+      date(t.start_at) + " — " + date(t.finish_at || t.end_at),
+    );
+  const c = add(grid, "div", "", "card pad");
+  add(
+    c,
+    "h3",
+    "Контроль · " +
+      {
+        incomplete: "нужно уточнить",
+        failed: "есть ошибки",
+        passed: "пройден",
+      }[p.audit],
+  );
+  for (const x of p.findings) note(c, x.message);
+  button(root, "Скачать сводку JSON", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }),
+    );
+    a.download = "room.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+}
+function catalog(r) {
+  const root = $("shop");
+  root.replaceChildren();
+  if (!r.shopping) return;
+  add(root, "h2", "Товары из магазинов");
+  note(
+    root,
+    "Цены из снимка 16 декабря 2026 года. Подборка не меняет учебную смету и график. Наличие уточните у продавца.",
+  );
+  const list = r.shopping.items;
+  if (list.length) {
+    const summary = add(root, "div", "", "card pad");
+    add(summary, "h3", "Выбрано на " + money(r.shopping.subtotal_minor));
+    for (const i of list) {
+      line(summary, i.name + " × " + (i.quantity ?? "—"), money(i.total_minor));
+      note(summary, i.note);
+    }
+    note(
+      summary,
+      "«Убрать из покупок» исключит товар из списка. Оформление комнаты сохранится.",
+    );
+    for (const n of r.shopping.warnings) note(summary, n);
+  }
+  const categories = {
+    laminate: "Пол",
+    wallpaper: "Обои",
+    paint: "Краска",
+    sofa: "Диваны",
+  };
+  const filters = add(root, "div", "", "row");
+  for (const name of ["Все", ...Object.values(categories)])
+    button(
+      filters,
+      name,
+      () => {
+        group = name;
+        catalog(r);
+      },
+      name === group ? "on" : "",
+    );
+  const grid = add(root, "div", "", "grid");
+  for (const p of flat.products.filter(
+    (p) => group === "Все" || categories[p.category] === group,
+  )) {
+    const chosen = r.scene.products.includes(p.id);
+    const x = add(grid, "article", "", "card pad" + (chosen ? " on" : ""));
+    add(x, "small", p.shop + " · " + p.sku);
+    add(x, "h3", p.name);
+    note(x, p.description);
+    add(x, "b", money(p.price_minor) + " / " + p.unit);
+    const row = add(x, "div", "", "row");
+    button(
+      row,
+      chosen ? "Убрать из покупок" : "Примерить",
+      () => act("product", { target: p.id }),
+      chosen ? "on" : "",
+    );
+    const a = add(row, "a", "У продавца ↗");
+    a.href = p.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+  }
+}
+function render(data) {
+  const previous = room;
+  room = data;
+  switchPage("workspace");
+  $("name").textContent = data.name;
+  $("state").textContent =
+    {
+      designing: "Дизайнер готовит варианты",
+      planning: "Технолог составляет план",
+      procurement: "Считаем закупки",
+      audit: "Проверяем календарь",
+      completed: "Расчёт готов",
+      constraints_unresolved: "Есть замечания",
+      choosing: "Выберите концепцию",
+    }[data.plan?.status] || data.label;
+  const amount = $("amount");
+  amount.replaceChildren();
+  if (data.total_minor != null) {
+    add(amount, "strong", money(data.total_minor));
+    add(amount, "small", "Учебная смета · с резервом");
+  } else if (data.budget_minor)
+    add(amount, "small", "Бюджет " + money(data.budget_minor));
+  media(data);
+  controls(data, previous);
+  report(data);
+  catalog(data);
+  checkLater();
+}
+$("new").onclick = () => {
+  location.hash = "new";
+  $("create").reset();
+};
+$("example").onclick = () => {
+  const f = $("create").elements;
+  for (const [k, v] of Object.entries({
+    name: "Гостиная",
+    brief:
+      "Покрасить стены и уложить ламинат. Нравятся светлые спокойные цвета.",
+    "room.length_m": 5,
+    "room.width_m": 4,
+    "room.height_m": 2.7,
+    "room.openings_m2": 3,
+    rub: 73000,
+    region: "Москва",
+    start_date: "2027-02-01",
+    deadline: "2027-02-15",
+    "room.surface_condition": "prepared",
+    kind: "living",
+  }))
+    f.namedItem(k).value = v;
+};
+$("create").onsubmit = async (e) => {
+  e.preventDefault();
+  if (busy) return;
+  const values = Object.fromEntries(new FormData(e.target));
+  const { name, kind, brief, rub, ...fields } = values;
+  for (const k in fields) if (!fields[k]) delete fields[k];
+  if (rub) fields.budget_minor = Number(rub) * 100;
+  busy = true;
+  const btn = e.target.querySelector("button");
+  btn.disabled = true;
+  try {
+    const r = await request("/rooms", {
+      name,
+      kind,
+      action_id: uid(),
+      brief: { text: brief, fields },
+    });
+    location.hash = r.id;
+  } catch (error) {
+    warn(error.message);
+  } finally {
+    busy = false;
+    btn.disabled = false;
+  }
+};
+$("chat").onsubmit = (e) => {
+  e.preventDefault();
+  const mode = $("mode").value;
+  act(mode, {
+    text: $("message").value,
+    target: mode === "answer" ? room.questions[0].id : "",
+  });
+};
+window.onhashchange = load;
+load();

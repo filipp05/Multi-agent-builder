@@ -1,0 +1,71 @@
+{
+    admin off
+    persist_config off
+}
+
+https://{$STUDIO_HOST} {
+    @hidden path /api/mcp/sandbox /api/mcp/sandbox/* /api/auth/register /api/auth/register/*
+    respond @hidden 404
+    reverse_proxy librechat:3080 {
+        header_up -X-Service-Key
+        header_up -X-User-ID
+        header_up -X-Studio-User
+    }
+}
+
+https://{$STUDIO_HOST}:8443 {
+    @sandbox {
+        method GET HEAD
+        path /api/mcp/sandbox
+    }
+    handle @sandbox {
+        reverse_proxy librechat:3080 {
+            header_up -Cookie
+            header_up -Authorization
+            header_up -X-Service-Key
+            header_up -X-User-ID
+            header_up -X-Studio-User
+            header_down -Set-Cookie
+        }
+    }
+    handle {
+        respond 404
+    }
+}
+
+https://{$STUDIO_HOST}:9443 {
+    @allowed path /studio /studio/* /health
+    handle @allowed {
+        route {
+            @cross {
+                not method GET HEAD
+                not header Origin https://{$STUDIO_HOST}:9443
+            }
+            respond @cross 403
+            basic_auth {
+                teacher {$TEACHER_HASH}
+            }
+            request_body {
+                max_size 5MB
+            }
+            header {
+                Cache-Control "no-store"
+                Referrer-Policy "no-referrer"
+                X-Frame-Options "DENY"
+                X-Content-Type-Options "nosniff"
+            }
+            reverse_proxy renovation:8000 {
+                header_up Host {$STUDIO_HOST}:9443
+                header_up -Authorization
+                header_up -Cookie
+                header_up -X-User-ID
+                header_up X-Studio-User {http.auth.user.id}
+                header_up X-Service-Key {env.RENOVATION_MCP_SECRET}
+                header_down -Set-Cookie
+            }
+        }
+    }
+    handle {
+        respond 404
+    }
+}

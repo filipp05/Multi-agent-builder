@@ -1,0 +1,238 @@
+"""Stateless MCP Streamable HTTP (JSON responses, no server-initiated requests)."""
+
+import asyncio
+import base64
+import json
+import re
+from functools import lru_cache
+
+from fastapi import APIRouter, Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+
+from app.brief.model import ModelError
+from app.pipeline import ACTIVE, ERRORS
+from app.studio.api import WEB, identity
+from app.studio.catalog import product_list
+from app.studio.schema import Change, NewRoom
+
+router = APIRouter()
+URI = "ui://renovation/room.html"
+MIME = "text/html;profile=mcp-app"
+VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
+ID = {"type": "string", "pattern": "^[0-9a-f]{32}$"}
+TEXT = {"type": "string", "maxLength": 3000}
+AID = {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 100,
+    "description": "Unique operation ID. Reuse for retries of the same request only.",
+}
+
+
+def tool(name, description, props, required, view=False, readonly=False):
+    result = {
+        "name": name,
+        "description": description,
+        "inputSchema": {
+            "type": "object",
+            "properties": props,
+            "required": required,
+            "additionalProperties": False,
+        },
+        "annotations": {"readOnlyHint": readonly, "destructiveHint": False},
+    }
+    if view:
+        result["_meta"] = {"ui": {"resourceUri": URI}}
+    return result
+
+
+TOOLS = [
+    tool(
+        "apartment",
+        "Все комнаты владельца и общая предварительная сумма. Не придумывай недостающие цены.",
+        {},
+        [],
+        readonly=True,
+    ),
+    tool(
+        "products",
+        "Артикулы и цены снимка магазина, без гарантии наличия. Отдельно от учебной сметы.",
+        {},
+        [],
+        readonly=True,
+    ),
+    tool(
+        "new_room",
+        "Создаёт одну комнату. Передай описание пользователя дословно. Запомни id комнаты для этого чата.",
+        {
+            "name": TEXT,
+            "kind": {"type": "string", "enum": ["living", "bedroom"]},
+            "text": TEXT,
+            "action_id": AID,
+        },
+        ["name", "kind", "text", "action_id"],
+        True,
+    ),
+    tool(
+        "show_room",
+        "Показать 3D, требования, ход расчёта, версии и смету. При ожидании запроси статус повторно.",
+        {"room_id": ID},
+        ["room_id"],
+        True,
+        True,
+    ),
+    tool(
+        "change_room",
+        "Используй id и version из последнего show_room. edit меняет бриф, answer принимает target=id вопроса и text. "
+        "confirm только после явного согласия с показанной сводкой. design рассчитывает концепции. "
+        "choose принимает target=calm или accent. style меняет интерьер по text без изменения договора. "
+        "product добавляет или убирает артикул target. restore возвращает оформление по номеру target. "
+        "render делает платную картинку по просьбе. resolve готовит изменение лимита или даты по target=id варианта. "
+        "Для смены бюджета и сроков снова требуется confirm. retry повторяет бриф, cancel прерывает расчёт.",
+        {
+            "room_id": ID,
+            "version": {"type": "integer", "minimum": 1},
+            "action_id": AID,
+            "action": Change.model_json_schema()["properties"]["action"],
+            "text": TEXT,
+            "target": {"type": "string", "maxLength": 100},
+        },
+        ["room_id", "version", "action_id", "action"],
+        True,
+    ),
+]
+
+
+@lru_cache(maxsize=1)
+def widget():
+    page = (WEB / "widget.html").read_text()
+    for token, name in [("/*THREE_BUNDLE*/", "vendor/three.js"), ("/*ROOM_BUNDLE*/", "room.js")]:
+        page = page.replace(token, (WEB / name).read_text().replace("</script", "<\\/script"))
+    return page
+
+
+def pack(data):
+    return {
+        "structuredContent": data,
+        "content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}],
+    }
+
+
+async def wait_room(studio, owner, data):
+    # Bound one turn. A completion after timeout is read by show_room, not a second paid job.
+    for _ in range(48):
+        active = (
+            data["status"] in {"running", "queued"} or (data["plan"] or {}).get("status") in ACTIVE
+        )
+        if not active and (data["render"] or {}).get("state") != "pending":
+            break
+        await asyncio.sleep(0.2)
+        data = studio.view(owner, data["id"])
+    return data
+
+
+async def call(studio, owner, name, args):
+    from jsonschema import Draft202012Validator
+
+    spec = next((x for x in TOOLS if x["name"] == name), None)
+    if name == "change_room" and isinstance(args, dict):
+        # Some Responses clients normalize optional tools fields to explicit null.
+        args = {k: v for k, v in args.items() if v is not None or k not in ("target", "text")}
+    if not spec or not Draft202012Validator(spec["inputSchema"]).is_valid(args):
+        raise ValueError("Проверьте название инструмента и параметры.")
+    if name == "apartment":
+        return pack(studio.apartment(owner))
+    if name == "products":
+        return pack({"products": product_list()})
+    if name == "new_room":
+        body = NewRoom(name=args["name"], kind=args["kind"], brief={"text": args["text"]})
+        data = await studio.create(owner, body, args["action_id"])
+    elif name == "change_room":
+        command = Change.model_validate({k: v for k, v in args.items() if k != "room_id"})
+        data = await studio.change(owner, args["room_id"], command)
+    else:
+        data = studio.view(owner, args["room_id"])
+    return pack(await wait_room(studio, owner, data))
+
+
+def failure(i, code, message):
+    return JSONResponse({"jsonrpc": "2.0", "id": i, "error": {"code": code, "message": message}})
+
+
+@router.post("/mcp")
+async def endpoint(request: Request):
+    identity(request, mcp=True, discovery=True)
+    studio = request.app.state.studio
+    try:
+        data = await request.json()
+    except (ValueError, RecursionError):
+        return failure(None, -32700, "Invalid JSON")
+    if (
+        not isinstance(data, dict)
+        or data.get("jsonrpc") != "2.0"
+        or not isinstance(data.get("method"), str)
+    ):
+        return failure(None, -32600, "Invalid Request")
+    method = data["method"]
+    owner = identity(request, mcp=True) if method in ("tools/call", "resources/read") else None
+    i = data.get("id")
+    if i is None and method.startswith("notifications/"):
+        return Response(status_code=202)
+    params = data.get("params", {})
+    if type(i) not in (str, int) or not isinstance(params, dict):
+        return failure(None, -32600, "Invalid Request")
+    resource = {"uri": URI, "name": "Room studio", "mimeType": MIME}
+    if method == "initialize":
+        v = params.get("protocolVersion")
+        result = {
+            "protocolVersion": v if v in VERSIONS else VERSIONS[0],
+            "capabilities": {"tools": {}, "resources": {}},
+            "serverInfo": {"name": "renovation", "version": "1.0.0"},
+            "instructions": "Один чат — одна комната. Сверяй ID и версию. Не меняй бюджет без подтверждения. "
+            "Отличай цену товаров от сметы. Перед подтверждением покажи вопросы и допущения.",
+        }
+    elif method == "ping":
+        result = {}
+    elif method == "tools/list":
+        result = {"tools": TOOLS}
+    elif method == "resources/list":
+        result = {"resources": [resource]}
+    elif method == "resources/templates/list":
+        result = {"resourceTemplates": []}
+    elif method == "resources/read":
+        uri = params.get("uri")
+        if not isinstance(uri, str):
+            return failure(i, -32602, "URI required")
+        if uri == URI:
+            result = {"contents": [{**resource, "text": widget()}]}
+        else:
+            match = re.fullmatch(r"studio://images/([0-9a-f]{32})/([0-9a-f]{64})\.png", uri)
+            if not match:
+                return failure(i, -32002, "Unknown resource")
+            try:
+                picture = studio.picture(owner, *match.groups()).read_bytes()
+            except (ValueError, OSError):
+                return failure(i, -32002, "Unknown resource")
+            result = {
+                "contents": [
+                    {
+                        "uri": uri,
+                        "mimeType": "image/png",
+                        "blob": base64.b64encode(picture).decode(),
+                    }
+                ]
+            }
+    elif method == "tools/call":
+        try:
+            result = await call(studio, owner, params.get("name"), params.get("arguments", {}))
+        except (ValueError, ModelError) as exc:
+            message = "Уточните параметры команды."
+            if isinstance(exc, ModelError):
+                message = ERRORS.get(exc.code, message)
+            elif not isinstance(exc, ValidationError):
+                message = str(exc)[:280]
+            result = {"isError": True, "content": [{"type": "text", "text": message}]}
+    else:
+        return failure(i, -32601, "Method not found")
+    return JSONResponse({"jsonrpc": "2.0", "id": i, "result": result})

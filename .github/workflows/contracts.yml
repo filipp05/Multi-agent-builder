@@ -27,3 +27,6 @@ jobs:
       - run: python -m pytest -q tests/procurement
       - run: python -m pytest -q tests/planning
       - run: python -m pytest -q tests/design
+      - run: python -m pytest -q tests/providers tests/studio
+      - run: python deploy/studio/check_static.py
+      - run: python -m pytest -q deploy/studio/check_origin.py

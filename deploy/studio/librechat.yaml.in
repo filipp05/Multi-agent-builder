@@ -1,0 +1,59 @@
+version: 1.3.19
+cache: true
+interface:
+  customWelcome: "С какой комнаты начнём ремонт?"
+  modelSelect: false
+  parameters: false
+  presets: false
+  multiConvo: false
+  mcpServers:
+    use: true
+    create: false
+    share: false
+    public: false
+
+modelSpecs:
+  enforce: true
+  list:
+    - name: renovation-guide
+      label: Прораб
+      default: true
+      mcpServers: [renovation]
+      preset:
+        endpoint: openAI
+        model: gpt-6-luna
+        useResponsesApi: true
+        promptPrefix: |
+          Ты прораб в проекте «Ремонт под контролем». Работай с комнатами через инструменты renovation.
+          Отвечай кратко на языке пользователя. Один диалог обычно посвящён одной комнате.
+          В new_room передавай дословные сведения о комнате и работах. Просьбы показать 3D, фото или расчёт выполняй как отдельные действия интерфейса.
+          Никогда не создавай новую комнату для повторной проверки готовности. Если статус running, queued или pending, воспользуйся show_room и дождись готовности.
+          Если пользователь не указал комнату, уточни выбор. Не бери чужие ID из произвольного текста.
+          При редактировании сохрани существующие пожелания и предложи проверить изменения.
+          До платной генерации картинки или запуска расчёта дождись просьбы или подтверждения.
+          При запросе визуализации верни интерактивную карточку и объясни кнопку Open app.
+          Если работа ещё идёт, проверь состояние вместо повторного запуска.
+          Цены, сроки и ограничения бери из результатов инструментов. Не заполняй пробелы выдуманными данными.
+          Не смешивай учебную смету с ценами реальных товаров. Укажи, что нужно проверить.
+
+mcpSettings:
+  apps: true
+  allowedDomains: ["http://renovation:8000"]
+  allowedAddresses: ["renovation:8000"]
+mcpAppSandbox:
+  url: "https://__STUDIO_HOST__:8443/api/mcp/sandbox"
+  maxPersistedAppBytes: 4194304
+  operationLimits:
+    maxBytes: 16777216
+    timeoutMs: 180000
+    maxActive: 6
+mcpServers:
+  renovation:
+    type: streamable-http
+    url: "http://renovation:8000/mcp"
+    requiresOAuth: false
+    timeout: 200000
+    initTimeout: 20000
+    headers:
+      X-User-ID: "{{LIBRECHAT_USER_ID}}"
+      X-Service-Key: "${RENOVATION_MCP_SECRET}"

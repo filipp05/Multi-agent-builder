@@ -1,0 +1,146 @@
+name: renovation-studio
+
+services:
+  caddy:
+    image: caddy:2.11.3-alpine@sha256:86deaf5e3d3408a6ccec08fbb79989783dd26e206ae10bcf78a801dc8c9ab794
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8443:8443"
+      - "9443:9443"
+    environment:
+      STUDIO_HOST: ${STUDIO_HOST:?Run manage.py init first}
+    env_file:
+      - /etc/renovation-studio/mcp.env
+      - /etc/renovation-studio/teacher.env
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+      - caddy_config:/config
+    networks:
+      studio:
+        ipv4_address: 172.30.197.2
+    mem_limit: 192m
+
+  renovation:
+    build:
+      context: ../..
+      target: runtime
+    restart: unless-stopped
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--workers", "1", "--proxy-headers", "--forwarded-allow-ips", "172.30.197.2"]
+    environment:
+      RENOVATION_DATA_DIR: /data
+      MODEL_PROVIDER: openai
+      MODEL_BUDGET_USD: "${MODEL_BUDGET_USD:-30}"
+      OPENAI_MODEL_ID: "${OPENAI_MODEL_ID:-gpt-6.1-terra}"
+      GEMINI_IMAGE_MODEL_ID: gemini-nano-banana-3
+      ALLOWED_HOSTS: "localhost,127.0.0.1,renovation,${STUDIO_HOST}"
+    env_file:
+      - /etc/renovation-studio/OPENAI_API_KEY.env
+      - /etc/renovation-studio/GEMINI_API_KEY.env
+      - /etc/renovation-studio/mcp.env
+    volumes:
+      - projects:/data
+    networks: [studio]
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 20s
+
+  librechat:
+    image: ${LIBRECHAT_IMAGE:-ghcr.io/librechat-ai/librechat:v0.8.9@sha256:51550d041e298f0740d98743a3ffdeac9be4cf6dcb1bcd938e6db8779c420fc4}
+    platform: linux/amd64
+    restart: unless-stopped
+    depends_on:
+      mongodb: {condition: service_healthy}
+      renovation: {condition: service_healthy}
+    env_file:
+      - /etc/renovation-studio/OPENAI_API_KEY.env
+      - /etc/renovation-studio/mcp.env
+      - /etc/renovation-studio/chat.env
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3080"
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=896
+      DOMAIN_CLIENT: https://${STUDIO_HOST}
+      DOMAIN_SERVER: https://${STUDIO_HOST}
+      MCP_SANDBOX_FRAME_ANCESTORS: https://${STUDIO_HOST}
+      CONFIG_PATH: /app/librechat.yaml
+      LIBRECHAT_TEMP_CREDENTIALS_PATH: /app/data/.env.temp
+      TRUST_PROXY: "1"
+      NO_INDEX: "true"
+      MEILI_NO_SYNC: "true"
+      DEBUG_LOGGING: "false"
+      DEBUG_CONSOLE: "false"
+      DEBUG_OPENAI: "false"
+      ENDPOINTS: openAI
+      OPENAI_MODELS: gpt-6-luna
+      OPENAI_TITLE_MODEL: gpt-6-luna
+      ALLOW_EMAIL_LOGIN: "true"
+      ALLOW_REGISTRATION: "false"
+      ALLOW_UNVERIFIED_EMAIL_LOGIN: "false"
+      ALLOW_SOCIAL_LOGIN: "false"
+      ALLOW_SOCIAL_REGISTRATION: "false"
+      ALLOW_PASSWORD_RESET: "false"
+      ALLOW_SHARED_LINKS: "false"
+      ALLOW_SHARED_LINKS_PUBLIC: "false"
+      ALLOW_ACCOUNT_DELETION: "false"
+      LIMIT_CONCURRENT_MESSAGES: "true"
+      CONCURRENT_MESSAGE_MAX: "2"
+      LIMIT_MESSAGE_USER: "true"
+      MESSAGE_USER_MAX: "15"
+      MESSAGE_USER_WINDOW: "1"
+    volumes:
+      - /etc/renovation-studio/librechat.yaml:/app/librechat.yaml:ro
+      - chat_images:/app/client/public/images
+      - chat_uploads:/app/uploads
+      - chat_data:/app/data
+    networks: [studio, database]
+    mem_limit: 1408m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3080/api/config').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 8s
+      retries: 6
+      start_period: 45s
+
+  mongodb:
+    image: mongo:8.0.38@sha256:9441accde1ef1963cd2c03f8b375d0e68fd0eec1ee087fb5735a4a688023e4f4
+    restart: unless-stopped
+    env_file:
+      - /etc/renovation-studio/mongo.env
+    command: ["mongod", "--auth", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
+    volumes:
+      - mongo:/data/db
+      - ./init-db.js:/docker-entrypoint-initdb.d/init-db.js:ro
+    networks: [database]
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)"]
+      interval: 20s
+      timeout: 12s
+      retries: 5
+      start_period: 30s
+
+networks:
+  studio:
+    ipam:
+      config:
+        - subnet: 172.30.197.0/28
+  database:
+    internal: true
+
+volumes:
+  projects:
+  tls:
+  caddy_config:
+  chat_images:
+  chat_uploads:
+  chat_data:
+  mongo:

@@ -1,0 +1,1 @@
+"""Versioned room design studio."""

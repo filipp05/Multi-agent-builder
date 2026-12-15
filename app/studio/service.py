@@ -1,0 +1,384 @@
+"""Coordination layer. Neither the chat nor the renderer owns prices or plan status."""
+
+import asyncio
+import base64
+import binascii
+import json
+from pathlib import Path
+from uuid import uuid4
+
+from app.basket_revision import documents
+from app.brief.model import ModelError, ModelRequest
+from app.brief.presentation import present
+from app.brief.repository import Conflict
+from app.brief.types import CommandMeta
+from app.pipeline import ACTIVE, ERRORS
+from app.studio.catalog import product_list, shopping
+from app.studio.schema import Change, Finish, NewRoom, scene_from
+from app.studio.store import Store, digest
+
+PRODUCTS = {p["id"]: p for p in product_list()}
+
+
+def reference(value):
+    """No file paths, remote URLs, SVG, photo metadata parsing or arbitrary downloads."""
+    if not value:
+        return []
+    try:
+        prefix, content = value.split(",", 1)
+        if prefix != "data:image/png;base64":
+            raise ValueError()
+        data = base64.b64decode(content, validate=True)
+        if data.startswith(b"\x89PNG\r\n\x1a\n") and data.endswith(b"IEND\xaeB\x60\x82"):
+            return [data]
+    except (ValueError, binascii.Error):
+        pass
+    raise ValueError("Ожидается PNG до 2,4 МБ")
+
+
+def visual_key(rid, scene, model):
+    return digest("room-v1", rid, scene, model)
+
+
+def style_schema():
+    schema = Finish.model_json_schema()
+    schema["required"] = list(schema["properties"])
+    for child in schema["properties"].values():
+        child.pop("default", None)
+    schema["properties"]["products"]["items"]["enum"] = list(PRODUCTS)
+    return schema
+
+
+def select_product(finish, target):
+    if target not in PRODUCTS:
+        raise ValueError("Неизвестный товар")
+    category = PRODUCTS[target]["category"]
+    ids = finish["products"]
+    updated = {**finish, "products": [i for i in ids if PRODUCTS[i]["category"] != category]}
+    if target not in ids:
+        updated["products"].append(target)
+        if category == "wallpaper":
+            updated["wallpaper"] = True
+        if category == "sofa":
+            updated["furniture"] = True
+        colours = {"oak-smoke": "#967863", "oak-natural": "#d7ad79", "oak-cashmere": "#c6af94"}
+        if target in colours:
+            updated["floor"] = colours[target]
+    return updated
+
+
+def summary(plan):
+    if not plan or plan.get("stale"):
+        return None
+    d = documents(plan["bundle"])
+    complete = plan["status"] in {"constraints_unresolved", "completed"}
+    return dict(
+        status=plan["status"],
+        run=plan["run_id"],
+        error=plan.get("error"),
+        concept=plan["selected_concept_id"],
+        options=d.get("design_options", {}).get("concepts", []),
+        preview=plan.get("concept_previews", []) if plan["status"] == "choosing" else [],
+        steps=list(d),
+        total_minor=d.get("estimate", {}).get("total_minor") if complete else None,
+        end=d.get("schedule", {}).get("finish_at") if complete else None,
+        audit=d.get("audit", {}).get("status"),
+        findings=d.get("audit", {}).get("findings", []),
+        purchases=d.get("procurement", {}).get("purchases", []),
+        tasks=d.get("schedule", {}).get("items", []),
+        tradeoffs=plan.get("tradeoffs", {}).get("options", []),
+    )
+
+
+class Studio:
+    def __init__(self, state, data, model, images):
+        self.state, self.model, self.images = state, model, images
+        self.directory = Path(data) / "interiors"
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.store = Store(Path(data) / "studio.sqlite3")
+        self.lock = asyncio.Lock()
+        self.rendering = {}
+        self.styling = set()
+
+    async def close(self):
+        jobs = list(self.rendering.values())
+        for job in jobs:
+            job.cancel()
+        await asyncio.gather(*jobs, return_exceptions=True)
+
+    def view(self, owner, rid):
+        room = self.store.room(owner, rid)
+        pid = room["project"]
+        brief = present(self.state.repo.get_project(pid))
+        plan = summary(self.state.pipeline.current(pid))
+        versions = self.store.versions(rid)
+        finish = versions[0]["finish"]
+        values = brief["draft"]["values"]
+        try:
+            scene = scene_from(values, room["kind"], finish)
+        except ValueError:
+            scene = None
+        raw = scene.model_dump() if scene else None
+        key = visual_key(rid, raw, self.images.model)
+        job = self.store.job(rid, key)
+        latest = self.store.job(rid)
+        price = plan["total_minor"] if plan else None
+        message = None
+        if raw and raw["wallpaper"]:
+            message = (
+                "Для обоев пересчитайте работы и клей. Базовый план под окраску сохранён отдельно."
+            )
+        elif (
+            plan
+            and plan["concept"]
+            and (plan["concept"] == "accent") != (finish["layout"] == "diagonal")
+        ):
+            message = "Укладка изменилась. Выберите соответствующий расчёт для новой сметы."
+        if message:
+            price = None
+        return dict(
+            id=rid,
+            name=room["name"],
+            version=room["version"],
+            status=brief["status"],
+            label=brief["status_label"],
+            brief_version=brief["state_version"],
+            questions=brief["draft"]["questions"],
+            review=brief["review"],
+            changes=brief["revision_changes"],
+            warnings=brief.get("warnings", []),
+            error=brief.get("error"),
+            scene=raw,
+            scope=scene.scope() if scene else None,
+            limits=message,
+            plan=plan,
+            total_minor=price,
+            budget_minor=values.get("budget_minor"),
+            versions=[{"revision": v["revision"], "note": v["note"]} for v in versions],
+            shopping=shopping(raw) if raw else None,
+            render=job,
+            previous_image=latest["id"] if latest else None,
+            images_available=self.images.configured,
+            resume=bool(brief.get("plan_resolution")),
+        )
+
+    def apartment(self, owner):
+        states = [self.view(owner, x["id"]) for x in self.store.rooms(owner)]
+        rooms = [
+            {k: v[k] for k in ("id", "name", "version", "total_minor", "label", "budget_minor")}
+            for v in states
+        ]
+        missing = [v["name"] for v in rooms if v["total_minor"] is None]
+        total = sum(v["total_minor"] for v in rooms) if rooms and not missing else None
+        return dict(
+            rooms=rooms,
+            missing=missing,
+            total_minor=total,
+            note="Сумма учебных смет комнат с резервом и раздельной доставкой. Витрина считается отдельно.",
+        )
+
+    async def create(self, owner, body: NewRoom, aid: str):
+        fingerprint = digest("create", body.model_dump())
+        async with self.lock:
+            prior = self.store.previous(owner, aid, fingerprint)
+            if prior:
+                return self.view(owner, prior)
+            if len(self.store.rooms(owner)) >= 24:
+                raise Conflict("Достигнут лимит комнат в квартире")
+            brief = await self.state.service.create_project(body.brief, digest(owner, aid))
+            rid = uuid4().hex
+            self.store.create(
+                owner, rid, body, brief["project_id"], aid, fingerprint, Finish().model_dump()
+            )
+            return self.view(owner, rid)
+
+    async def design(self, scene, text):
+        if not text:
+            raise ValueError("Опишите изменение интерьера")
+        instruction = (
+            "Ты интерьерный дизайнер. Отредактируй визуальную версию по просьбе. "
+            "Оставь неизменённые параметры и товары. Не меняй размеры, стоимость и срок. "
+            "description — краткое описание результата по-русски, без цены и обещаний. "
+            "Цвета только #RRGGBB. На категорию максимум один артикул, только по просьбе о покупке. "
+            "Не добавляй товары для уже имеющейся мебели. Для обоев включи wallpaper."
+        )
+        result = await self.model.generate(
+            ModelRequest(
+                instruction,
+                {
+                    "scene": scene,
+                    "edit": text,
+                    "products": [
+                        {k: p[k] for k in ("id", "category", "name")} for p in PRODUCTS.values()
+                    ],
+                },
+                style_schema(),
+                75,
+            )
+        )
+        updated = Finish.model_validate(result.data).model_dump()
+        shopping({**scene, **updated})
+        return updated
+
+    async def change(self, owner, rid, cmd: Change):
+        fingerprint = digest(rid, cmd.model_dump())
+        initial = self.view(owner, rid)
+        if self.store.previous(owner, cmd.action_id, fingerprint):
+            return initial
+        if initial["version"] != cmd.version:
+            raise Conflict("Версия изменилась. Обновите комнату.")
+        # Model I/O must not hold the global lock. A stale edit cannot overwrite a newer version.
+        style = None
+        if cmd.action == "style":
+            if not initial["scene"]:
+                raise Conflict("Сначала уточните размеры")
+            if rid in self.rendering:
+                raise Conflict("Дождитесь визуализации")
+            if (
+                rid in self.styling
+                or initial["status"] in {"running", "queued"}
+                or (initial["plan"] and initial["plan"]["status"] in ACTIVE)
+            ):
+                raise Conflict("Дождитесь текущего расчёта")
+            self.styling.add(rid)
+            try:
+                style = await self.design(initial["scene"], cmd.text)
+            finally:
+                self.styling.discard(rid)
+        async with self.lock:
+            room = self.store.room(owner, rid)
+            if self.store.previous(owner, cmd.action_id, fingerprint):
+                return self.view(owner, rid)
+            if room["version"] != cmd.version:
+                raise Conflict("Комната изменилась, повторите действие")
+            await self._apply(owner, room, cmd, fingerprint, style)
+            return self.view(owner, rid)
+
+    async def _apply(self, owner, room, cmd, fingerprint, style):
+        rid, pid = room["id"], room["project"]
+        state = self.view(owner, rid)
+        a = cmd.action
+        v = state["brief_version"]
+        meta = CommandMeta(action_id=digest(rid, cmd.action_id), expected_version=v)
+        plan = state["plan"]
+        raw = state["scene"]
+        note = cmd.text
+        render = None
+        if a in {"confirm", "design", "choose", "render", "product", "restore", "style"} and (
+            state["status"] in {"running", "queued"} or plan and plan["status"] in ACTIVE
+        ):
+            raise Conflict("Дождитесь текущего расчёта")
+        if a in {"confirm", "retry", "edit", "answer", "cancel"}:
+            extra = {}
+            if a == "edit":
+                if not cmd.text:
+                    raise ValueError("Укажите новые требования")
+                extra = {"input": {"text": cmd.text, "fields": {}}}
+            if a == "answer":
+                if not cmd.text:
+                    raise ValueError("Укажите ответ")
+                extra = {"answers": [{"question_id": cmd.target, "text": cmd.text}]}
+            if a == "cancel" and plan and plan["status"] in ACTIVE:
+                await self.state.pipeline.cancel(pid)
+            else:
+                await self.state.service.act(pid, "answers" if a == "answer" else a, meta, extra)
+        elif a == "resolve":
+            if not plan:
+                raise Conflict("План устарел")
+            await self.state.pipeline.stage_tradeoff(
+                self.state.service, pid, meta, plan["run"], cmd.target
+            )
+        elif a in {"design", "choose"}:
+            if not raw or state["scope"]:
+                raise ValueError(state["scope"] or "Проверьте размеры и проёмы")
+            choose = a == "choose"
+            if choose:
+                if not plan or plan["status"] not in {
+                    "choosing",
+                    "completed",
+                    "constraints_unresolved",
+                }:
+                    raise Conflict("Получите актуальные варианты")
+                concept = next((x for x in plan["options"] if x["id"] == cmd.target), None)
+                if not concept:
+                    raise ValueError("Нужен существующий вариант")
+                style = dict(self.store.versions(rid)[0]["finish"])
+                style.update(layout="diagonal" if cmd.target == "accent" else "straight")
+                if len(self.store.versions(rid)) == 1 and concept["colors"]:
+                    colour = concept["colors"][0]
+                    if isinstance(colour, str) and colour.startswith("#") and len(colour) == 7:
+                        style["wall"] = colour
+                style = Finish.model_validate(style).model_dump()
+                note = concept["name"]
+            await self.state.pipeline.start(
+                pid,
+                meta.action_id,
+                v,
+                cmd.target if choose else None,
+                plan["run"] if choose else None,
+                use_preview=bool(
+                    choose
+                    and any(
+                        p.get("choices") and p["concept_id"] == cmd.target for p in plan["preview"]
+                    )
+                ),
+                resume_resolution=bool(not choose and state["resume"] and not plan),
+            )
+        elif a == "restore":
+            versions = self.store.versions(rid)
+            style = next((x["finish"] for x in versions if str(x["revision"]) == cmd.target), None)
+            if not style:
+                raise ValueError("Версия не найдена")
+            note = "Возврат к интерьеру " + cmd.target
+        elif a == "product":
+            style = select_product(self.store.versions(rid)[0]["finish"], cmd.target)
+            note = PRODUCTS[cmd.target]["name"]
+        elif a == "render":
+            if not raw:
+                raise Conflict("Нужны размеры для изображения")
+            if not self.images.configured:
+                raise ModelError("auth")
+            if state["render"] and state["render"]["state"] in {"ready", "pending"}:
+                return
+            if len(self.rendering) >= 2 or rid in self.rendering:
+                raise Conflict("Визуализация занята. Повторите позже.")
+            refs = reference(cmd.snapshot) + reference(cmd.reference)
+            if state["previous_image"]:
+                refs.append(self.picture(owner, rid, state["previous_image"]).read_bytes())
+            render = visual_key(rid, raw, self.images.model)
+        self.store.apply(room, cmd.action_id, fingerprint, style, note, render)
+        if render:
+            task = asyncio.create_task(self._render(raw, render, refs))
+            self.rendering[rid] = task
+            task.add_done_callback(lambda _: self.rendering.pop(rid, None))
+
+    def picture(self, owner, rid, key):
+        self.store.room(owner, rid)
+        job = self.store.job(rid, key)
+        if not job or job["state"] != "ready":
+            raise Conflict("Изображение ещё не готово")
+        return self.directory / (job["id"] + ".png")
+
+    async def _render(self, raw, key, refs):
+        selected = [PRODUCTS[i]["name"] + " " + PRODUCTS[i]["description"] for i in raw["products"]]
+        prompt = (
+            "Interior photograph, natural daylight, believable scale. No text or branding. "
+            "Use the scene as geometry and palette. Respect the references if present. "
+            "Preserve layout and unchanged objects. If wallpaper is true, use it on one long wall. A cutaway is a spatial reference only. "
+            "Do not draw windows or doors in unverified positions as measurements. "
+            "Design brief and selected products: " + json.dumps([raw, selected], ensure_ascii=False)
+        )
+        try:
+            result = await self.images.generate(prompt, references=refs)
+            tmp = self.directory / (key + ".part")
+            tmp.write_bytes(result)
+            tmp.replace(self.directory / (key + ".png"))
+            self.store.finish_job(key, "ready")
+        except asyncio.CancelledError:
+            self.store.finish_job(key, "interrupted", "Повторите визуализацию вручную.")
+            raise
+        except Exception as exc:
+            code = getattr(exc, "code", "")
+            self.store.finish_job(
+                key, "failed", ERRORS.get(code, "Не удалось сохранить визуализацию")
+            )

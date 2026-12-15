@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Студия · Ремонт под контролем</title>
+    <link rel="stylesheet" href="/studio/assets/studio.css" />
+    <script defer src="/studio/assets/vendor/three.js"></script>
+    <script defer src="/studio/assets/room.js"></script>
+    <script defer src="/studio/assets/studio.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong><span>⌂</span> Прораб <i>/</i> Студия</strong>
+      <nav id="nav"></nav>
+      <button id="new">＋ Комната</button>
+    </header>
+    <main>
+      <section id="welcome" hidden>
+        <div class="intro">
+          <small>СТУДИЯ ИНТЕРЬЕРА</small>
+          <h1>С чего начнём ремонт?</h1>
+          <p>
+            Опишите комнату своими словами. Мы уточним размеры, сравним два
+            варианта и покажем, сколько останется от бюджета.
+          </p>
+          <button id="example">Заполнить пример гостиной</button>
+        </div>
+        <form id="create">
+          <label
+            >Название<input
+              name="name"
+              required
+              maxlength="80"
+              placeholder="Например, гостиная"
+          /></label>
+          <label
+            >Комната<select name="kind">
+              <option value="living">Гостиная</option>
+              <option value="bedroom">Спальня</option>
+            </select></label
+          >
+          <label class="wide"
+            >Что хочется изменить?<textarea
+              name="brief"
+              rows="4"
+              required
+              maxlength="3000"
+              placeholder="Хочу покрасить стены и положить светлый ламинат. Нравятся природные оттенки."
+            ></textarea>
+          </label>
+          <details open class="wide">
+            <summary>Уже знаете размеры и бюджет?</summary>
+            <div class="data">
+              <label
+                >Длина, м<input
+                  name="room.length_m"
+                  inputmode="decimal"
+                  placeholder="5"
+              /></label>
+              <label
+                >Ширина, м<input
+                  name="room.width_m"
+                  inputmode="decimal"
+                  placeholder="4"
+              /></label>
+              <label
+                >Высота, м<input
+                  name="room.height_m"
+                  inputmode="decimal"
+                  placeholder="2,7"
+              /></label>
+              <label
+                >Проёмы, м²<input
+                  name="room.openings_m2"
+                  inputmode="decimal"
+                  placeholder="3"
+              /></label>
+              <label
+                >Бюджет, ₽<input
+                  name="rub"
+                  type="number"
+                  min="1"
+                  max="100000000"
+                  placeholder="73 000"
+              /></label>
+              <label
+                >Город<input name="region" maxlength="80" placeholder="Москва"
+              /></label>
+              <label>Начало<input name="start_date" type="date" /></label
+              ><label>Закончить до<input name="deadline" type="date" /></label>
+              <label
+                >Основание<select name="room.surface_condition">
+                  <option value="unknown">Не знаю</option>
+                  <option value="prepared">Готово</option>
+                  <option value="needs_preparation">Нужна подготовка</option>
+                </select></label
+              >
+            </div>
+          </details>
+          <button class="primary wide">Создать и уточнить требования</button>
+          <small class="wide"
+            >Учебные расценки для окраски и ламината. Товары из магазинов можно
+            подобрать отдельно. Текст будет передан выбранной модели. Не вводите
+            личные данные.</small
+          >
+        </form>
+      </section>
+      <section id="workspace" hidden>
+        <div class="heading">
+          <div>
+            <small id="state"></small>
+            <h1 id="name"></h1>
+          </div>
+          <div id="amount"></div>
+        </div>
+        <div class="split">
+          <div class="design">
+            <div class="card">
+              <div class="tabs" id="tabs"></div>
+              <div id="stage"></div>
+              <div class="pad" id="visual"></div>
+            </div>
+            <div id="history"></div>
+          </div>
+          <aside class="card">
+            <div class="pad" id="flow"></div>
+            <form id="chat" class="pad">
+              <label
+                ><select id="mode" aria-label="Что изменить">
+                  <option value="style">Изменить интерьер</option>
+                  <option value="edit">Изменить требования</option>
+                </select>
+                <textarea
+                  rows="3"
+                  id="message"
+                  maxlength="3000"
+                  required
+                  placeholder="Сделай комнату светлее, оставь пол"
+                ></textarea>
+              </label>
+              <button class="primary" id="send">Отправить</button>
+            </form>
+          </aside>
+        </div>
+        <section id="results"></section>
+        <section id="shop"></section>
+      </section>
+      <section id="flat" hidden></section>
+      <p id="alert" role="alert" hidden></p>
+    </main>
+  </body>
+</html>

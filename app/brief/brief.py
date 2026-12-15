@@ -44,6 +44,10 @@ def decimal_value(value):
 
 
 def normalize(path,value):
+    if path == 'room.surface_condition' and isinstance(value, str):
+        mapping = {'подготовлено':'prepared','подготовленное':'prepared',
+                   'требуется подготовка':'needs_preparation','неизвестно':'unknown'}
+        return mapping.get(value.strip().casefold(),value.strip())
     if path in ('hard_preferences','soft_preferences','excluded_work','calendar.work_weekdays'):
         if isinstance(value,str): value=json.loads(value)
         if not isinstance(value,list): raise ValueError('Ожидается список')
@@ -114,6 +118,14 @@ def merge_extraction(draft, extraction: Extraction, inputs):
     ignored=draft.get('ignored_requests',[])
     pending=[]
     for request in draft['unsupported_requests']:
+        # Studio can show the room. Keep blocking any mixed or construction request.
+        if re.fullmatch(
+            r'(?:(?:покажи(?:те)?|показать|сделай(?:те)?|хочу) )?'
+            r'(?:3[dд](?:[- ](?:визуализацию|модель|рендер|вид))?|визуализаци[юя]|рендер)'
+            r'(?: (?:комнаты|гостиной|спальни|интерьера))?[.!?]?',
+            ' '.join(request.casefold().split()),
+        ):
+            continue
         if request.strip().casefold() in electrical_labels:
             ignored.append(request)
         else:

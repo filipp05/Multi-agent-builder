@@ -19,6 +19,9 @@ RUN python -m playwright install --with-deps chromium
 COPY scripts scripts
 COPY evals evals
 COPY tests tests
+COPY deploy/studio/team-deploy.py deploy/studio/team-deploy.py
+COPY Dockerfile ./
+COPY .github/workflows/contracts.yml .github/workflows/contracts.yml
 CMD ["python", "-m", "pytest", "-q"]
 
 # Default build is the small application image, not the test runner.
