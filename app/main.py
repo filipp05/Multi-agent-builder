@@ -9,6 +9,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from app.brief.api import create_app as brief_app
 from app.brief.model import CodexModel
+from app.brief.presentation import present
+from app.brief.types import CommandMeta
 from app.providers.bedrock import BedrockModel
 from app.pipeline import Pipeline
 from app.procurement import api as oleg
@@ -21,6 +23,13 @@ class PlanCommand(BaseModel):
     expected_version:int=Field(ge=0)
     concept_id:str|None=Field(default=None,max_length=100)
     expected_run:str|None=Field(default=None,max_length=100)
+    resume_resolution: bool = False
+
+
+class TradeoffCommand(CommandMeta):
+    run_id: str = Field(min_length=1, max_length=100)
+    option_id: str = Field(min_length=1, max_length=100)
+
 
 def create_app(*, data_dir=None,model=None,allowed_hosts=None):
     data=Path(data_dir or os.environ.get('RENOVATION_DATA_DIR','.scratch/deployment'))
@@ -63,7 +72,13 @@ def create_app(*, data_dir=None,model=None,allowed_hosts=None):
         return app.state.pipeline.store.history(pid)
     @app.post('/api/projects/{pid}/plan',status_code=202)
     async def start(pid:str,body:PlanCommand):
-        return await app.state.pipeline.start(pid,body.action_id,body.expected_version,body.concept_id,body.expected_run)
+        return await app.state.pipeline.start(pid,body.action_id,body.expected_version,body.concept_id,
+                                              body.expected_run,resume_resolution=body.resume_resolution)
+    @app.post('/api/projects/{pid}/plan/resolve')
+    async def resolve(pid: str, body: TradeoffCommand):
+        state = await app.state.pipeline.stage_tradeoff(
+            app.state.service, pid, body, body.run_id, body.option_id)
+        return present(state)
     @app.post('/api/projects/{pid}/plan/cancel')
     async def cancel(pid:str):return await app.state.pipeline.cancel(pid)
     return app

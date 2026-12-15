@@ -16,7 +16,8 @@ from app.procurement.stages import load
 from app.planning import service as planning
 from contracts.handoff import IDENTITY, make_context, call_stage
 from contracts.validate import validate_bundle
-from app.basket_revision import alternative, limits
+from app.basket_revision import alternative, documents, limits
+from app.plan_tradeoffs import search
 
 ACTIVE = {'designing', 'planning', 'procurement', 'audit'}
 ERRORS = {'unsupported_scope':SCOPE_MESSAGE, 'auth':'Провайдер не принял доступ к модели. Проверьте авторизацию и срок действия ключа.',
@@ -78,10 +79,12 @@ class Pipeline:
         brief=self.repo.get_project(state['project_id'])
         if brief['status']!='confirmed' or brief.get('accepted_artifact_id')!=state['source_brief_id']:
             raise Conflict('Требования изменились. Сначала подтвердите новый бриф и получите новые концепции.')
-    async def start(self,pid,action,expected_version,concept_id=None,expected_run=None):
+    async def start(self,pid,action,expected_version,concept_id=None,expected_run=None,*,resume_resolution=False):
         if self.gate.locked(): raise Conflict('Команда уже обрабатывается')
         async with self.gate:
             body={'expected_version':expected_version,'concept_id':concept_id,'expected_run':expected_run}
+            if resume_resolution:
+                body['resume_resolution'] = True
             digest=hashlib.sha256(json.dumps(body,sort_keys=True).encode()).hexdigest()
             prior=self.store.prior(pid,action,digest)
             if prior:return prior
@@ -96,13 +99,23 @@ class Pipeline:
             revision=max(brief['revision'], previous['revision']+1 if previous else 1)
             identity={'schema_version':'0.1.0','project_id':pid,'run_id':str(uuid4()),'revision':revision}
             base=deepcopy(brief['artifact']);base.update(identity,artifact_id=str(uuid4()))
-            catalog=load('catalog.json')
+            resolved = None
+            if resume_resolution:
+                if concept_id is not None or expected_run is not None:
+                    raise Conflict('Повтор варианта не принимает другую концепцию.')
+                previous, resolved = self.resolve_selection(brief)
+                concept_id = previous['selected_concept_id']
+            catalog=previous['bundle'] if resolved else load('catalog.json')
+            sources = catalog['sources'] if resolved else [SOURCE] + catalog['sources']
             state={**identity,'source_brief_id':brief['accepted_artifact_id'],'status':'designing' if concept_id is None else 'planning',
-                   'bundle':{**identity,'artifacts':[base],'sources':[SOURCE]+catalog['sources'],'offers':catalog['offers']},
+                   'bundle':{**identity,'artifacts':[base],'sources':sources,'offers':catalog['offers']},
                    'model_log':[],'error':None,'selected_concept_id':concept_id}
             if concept_id is not None:
-                if not previous or previous['run_id']!=expected_run: raise Conflict('Варианты устарели; обновите страницу')
-                self.fresh(previous)
+                if not resolved:
+                    if not previous or previous['run_id']!=expected_run: raise Conflict('Варианты устарели; обновите страницу')
+                    self.fresh(previous)
+                else:
+                    state['resolution'] = {'source_run_id': previous['run_id'], **resolved}
                 options=next((a for a in previous['bundle']['artifacts'] if a['kind']=='design_options'),None)
                 if not options or concept_id not in {c['id'] for c in options['payload']['concepts']}:
                     raise Conflict('Выберите существующую концепцию')
@@ -113,6 +126,38 @@ class Pipeline:
             self.tasks[state['run_id']]=task
             task.add_done_callback(lambda _:self.tasks.pop(state['run_id'],None))
             return deepcopy(state)
+    def resolve_selection(self, brief):
+        resolution = brief.get('plan_resolution')
+        if not resolution:
+            raise Conflict('Сначала подтвердите вариант пересмотра плана.')
+        previous = self.store.get(brief['project_id'], resolution['source_run_id'])
+        option = self.tradeoff_option(previous, resolution['option_id'])
+        expected = {**documents(previous['bundle'])['brief'], **option['patch']}
+        if (previous['source_brief_id'] != resolution['source_brief_id'] or
+                brief['artifact']['payload'] != expected):
+            raise Conflict('Бриф изменился после выбора. Получите новый план.')
+        return previous, option
+
+    @staticmethod
+    def tradeoff_option(state, option_id):
+        if state and state['status'] == 'constraints_unresolved':
+            for option in state.get('tradeoffs', {}).get('options', []):
+                if option['id'] == option_id:
+                    return option
+        raise Conflict('Вариант пересмотра недоступен. Получите актуальный план.')
+
+    async def stage_tradeoff(self, service, pid, meta, run_id, option_id):
+        async with self.gate:
+            current = self.store.get(pid)
+            if self.tasks or not current or current['run_id'] != run_id:
+                raise Conflict('Расчёт обновился. Получите актуальный план.')
+            option = self.tradeoff_option(current, option_id)
+            resolution = {
+                'source_run_id': run_id, 'source_brief_id': current['source_brief_id'],
+                'option_id': option_id, 'patch': option['patch'],
+            }
+            return await service.stage_plan_resolution(pid, meta, resolution)
+
     def context(self,state,stage,selected=None):
         b=state['bundle']
         return make_context(b,stage,b['artifacts'],b['sources'],b['offers'],selected_concept_id=selected)
@@ -121,10 +166,11 @@ class Pipeline:
     async def finish_plan(self, state):
         """Original basket plus at most two revisions, within the same time budget."""
         upstream = deepcopy(state['bundle']['artifacts'])
-        choices, tried = None, []
+        resolution = state.get('resolution')
+        choices, tried = (resolution['choices'] if resolution else None), []
         state['basket_attempts'] = []
-        reason = 'Исходный выбор снабженца.'
-        for attempt in range(3):
+        reason = 'Корзина выбранного варианта.' if resolution else 'Исходный выбор снабженца.'
+        for attempt in range(1 if resolution else 3):
             self.fresh(state)
             state['bundle']['artifacts'] = deepcopy(upstream)
             # Do not display explanations or prices from a previous attempt.
@@ -156,6 +202,9 @@ class Pipeline:
                                           if limits(state['bundle']) == (0, 0) else
                                           'Для автоматического пересмотра недостаточно подтверждённых сумм или дат.')
                 break
+            if resolution:
+                state['revision_note'] = 'Выбранная корзина пересчитана. Проверьте обновлённые условия.'
+                break
             if attempt == 2:
                 state['revision_note'] = 'Достигнут предел двух пересмотров. Ограничения требуют решения пользователя.'
                 break
@@ -165,6 +214,8 @@ class Pipeline:
                 break
         if state['bundle']['status'] == 'completed':
             validate_bundle(state['bundle'])
+        elif not resolution:
+            state['tradeoffs'] = await search(state['bundle'])
         self.record(state, state['bundle']['status'])
     async def _run(self,state):
         try:

@@ -8,28 +8,86 @@ const verdicts={satisfied:'в пределах бюджета',exceeded:'пре�
 function date(x){return new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'short',timeZone:project?.artifact?.payload?.calendar?.timezone||'Europe/Moscow'}).format(new Date(x))}
 function money(x){return x==null?'Неизвестно':new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB'}).format(x/100)}
 
+function canResumeResolution() {
+    return project?.status === 'confirmed' && !!project.plan_resolution &&
+        (!plan || plan.stale || ['failed', 'interrupted'].includes(plan.status));
+}
+
+function calendarDay(value) {
+    return value.split('-').reverse().join('.');
+}
+
+function renderTradeoffs(report, brief, grid) {
+    if (!report || report.state === 'not_needed') return;
+    const box = panel('Варианты пересмотра плана', grid, 'wide tradeoffs');
+    const notes = {
+        missing_data: 'Для расчёта вариантов нужна подтверждённая сумма и дата завершения.',
+        blocked_by_design: 'Выбранная концепция не покрывает обязательное пожелание. Сначала пересмотрите концепцию.',
+        no_options: 'В проверенных корзинах изменение только бюджета или срока не устранило ограничения.',
+        search_limited: 'Достигнут предел проверки корзин или вариантов. Показаны подтверждённые расчётом варианты, если они найдены.',
+    };
+    if (notes[report.state]) el('p', notes[report.state], box);
+    if (!report.options.length) return;
+    el('p', 'Каждый вариант рассчитан по учебному каталогу. Выбор откроет черновик требований для подтверждения.', box);
+    const cards = el('div', '', box);
+    cards.className = 'tradeoff-grid';
+    for (const option of report.options) {
+        const card = el('article', '', cards);
+        card.className = 'tradeoff';
+        const {budget_minor: budget, deadline} = option.patch;
+        const title = budget && deadline ? 'Повысить бюджет и перенести срок' :
+            budget ? 'Повысить бюджет' : 'Перенести срок';
+        el('h3', title, card);
+        if (budget) row('Лимит бюджета', money(brief.budget_minor) + ' → ' + money(budget), card);
+        if (deadline) row('Дедлайн', calendarDay(brief.deadline) + ' → ' + calendarDay(deadline), card);
+        row('Расчётная смета', money(option.total_minor), card);
+        row('Окончание работ', date(option.finish_at), card);
+        if (option.audit_status === 'incomplete') el('p', 'Смета и срок посчитаны. Окончательный план пока не подтверждён аудитом.', card);
+        if (option.findings.length) {
+            const details = el('details', '', card);
+            el('summary', option.audit_status === 'incomplete' ? 'Что ещё требует проверки' : 'Замечания проверки', details);
+            const list = el('ul', '', details);
+            for (const finding of option.findings) el('li', finding.message, list);
+        }
+        const button = el('button', 'Рассмотреть: ' + title.toLowerCase(), card);
+        button.type = 'button';
+        button.dataset.tradeoff = option.id;
+        button.onclick = () => safe(() => chooseTradeoff(option.id));
+    }
+}
+
+async function chooseTradeoff(optionId) {
+    const id = project.project_id;
+    await api('/api/projects/' + id + '/plan/resolve', {
+        action_id: crypto.randomUUID(), expected_version: project.state_version,
+        run_id: plan.run_id, option_id: optionId,
+    });
+    location.assign('/?project=' + encodeURIComponent(id));
+}
+
 const stages={brief:'Требования',design_options:'Концепции',design_selection:'Ваш выбор',work_plan:'Работы',procurement:'Покупки',estimate:'Смета',schedule:'График',audit:'Проверка'};
-function controls(){const running=active(plan?.status);$('design').disabled=busy||!project||project.status!=='confirmed'||running;$('cancel').hidden=!running;$('cancel').disabled=busy;$('projects').disabled=busy||!$('projects').options.length;$('activity').hidden=!(busy||running);for(const b of $('concepts').querySelectorAll('button'))b.disabled=busy||plan.stale||running}
+function controls(){const running=active(plan?.status);$('design').disabled=busy||!project||project.status!=='confirmed'||running;$('new-concepts').hidden=!canResumeResolution();$('new-concepts').disabled=busy||running;$('cancel').hidden=!running;$('cancel').disabled=busy;$('projects').disabled=busy||!$('projects').options.length;$('activity').hidden=!(busy||running);for(const b of document.querySelectorAll('#concepts button, [data-tradeoff]'))b.disabled=busy||plan?.stale||running}
 async function safe(fn){if(busy)return;busy=true;controls();$('error').textContent='';try{await fn()}catch(e){$('error').textContent=e.message||'Нет связи с сервером. Попробуйте ещё раз.'}finally{busy=false;controls();schedulePoll()}}
 function schedulePoll(){clearTimeout(timer);if(active(plan?.status))timer=setTimeout(()=>safe(refresh),1500)}
 async function refresh(){const e=epoch,id=project?.project_id;if(!id)return;const [p,s]=await Promise.all([api('/api/projects/'+id),api('/api/projects/'+id+'/plan')]);if(e!==epoch)return;project=p;plan=s;render()}
 function panel(title,parent,cls=''){const section=el('section','',parent);section.className='result-card '+cls;el('h2',title,section);return section}
 function row(label,value,parent){const r=el('div','',parent);r.className='result-row';el('span',label,r);el('b',value,r)}
-function render(){const id=project?.project_id;const back=id?'/?project='+encodeURIComponent(id):'/';$('back').href=back;$('edit-brief').href=back;$('brief').textContent=project?project.inputs[project.active_input_start||0]?.text||project.inputs[0].text:'Сначала опишите комнату и подтвердите требования.';$('concepts').replaceChildren();$('stages').replaceChildren();$('result').replaceChildren();$('result').hidden=true;$('technical').hidden=!plan;$('status').textContent=plan?labels[plan.status]||plan.status:project?.status==='confirmed'?'Комната готова к переменам':'Начните с требований';$('guidance').textContent=plan?'':'Подтвердите параметры комнаты на странице требований, затем вернитесь сюда.';$('design').textContent=plan?'Получить новые концепции':'Получить две концепции';$('step-plan').classList.toggle('current',!!plan?.selected_concept_id);$('step-concept').classList.toggle('current',!plan?.selected_concept_id);
-if(!plan){if(project?.status==='confirmed')$('guidance').textContent='Нажмите «Получить две концепции». Сравните варианты и выберите подходящий.';controls();return}
+function render(){const id=project?.project_id;const back=id?'/?project='+encodeURIComponent(id):'/';$('back').href=back;$('edit-brief').href=back;$('brief').textContent=project?project.inputs[project.active_input_start||0]?.text||project.inputs[0].text:'Сначала опишите комнату и подтвердите требования.';$('concepts').replaceChildren();$('stages').replaceChildren();$('result').replaceChildren();$('result').hidden=true;$('technical').hidden=!plan;$('status').textContent=plan?labels[plan.status]||plan.status:project?.status==='confirmed'?'Комната готова к переменам':'Начните с требований';$('guidance').textContent=plan?'':'Подтвердите параметры комнаты на странице требований, затем вернитесь сюда.';$('design').textContent=canResumeResolution()?'Пересчитать выбранный вариант':plan?'Получить новые концепции':'Получить две концепции';$('step-plan').classList.toggle('current',!!plan?.selected_concept_id);$('step-concept').classList.toggle('current',!plan?.selected_concept_id);
+if(!plan){if(project?.status==='confirmed')$('guidance').textContent=canResumeResolution()?'Пересчитайте подтверждённый вариант.':'Нажмите «Получить две концепции». Сравните варианты и выберите подходящий.';controls();return}
 const guidance={designing:'Собираем два варианта по вашим пожеланиям. Можно оставить страницу открытой или вернуться позже.',choosing:'Сравните палитры и способ укладки. Выбранная концепция определит состав работ и расход материалов.',planning:'Рассчитываем объёмы и порядок работ по выбранной концепции.',procurement:'Подбираем материалы из учебного каталога и считаем стоимость.',audit:'Составляем график и проверяем бюджет, сроки и совместимость документов.',completed:'План готов к обсуждению. Ниже — работы, стоимость, график и результат проверки.',constraints_unresolved:'Расчёт сохранён, но есть нерешённые условия. Прочитайте замечания проверки перед использованием плана.',failed:'Не удалось закончить расчёт. Уже полученные документы сохранены. Можно повторить выбор или запросить новые концепции.',interrupted:'Расчёт остановлен. Выберите концепцию снова или начните новый расчёт.'};$('guidance').textContent=guidance[plan.status]||'';
-if(plan.stale){$('status').textContent='Требования изменились';$('guidance').textContent='Ниже показан предыдущий расчёт. Подтвердите обновлённые требования и получите новые концепции.'}if(plan.error)$('error').textContent=plan.error;
+if(plan.stale){$('status').textContent='Требования изменились';$('guidance').textContent=canResumeResolution()?'Новые требования подтверждены. Пересчитайте выбранную корзину и проверьте аудит.':'Ниже показан предыдущий расчёт. Подтвердите обновлённые требования и получите новые концепции.'}if(plan.error)$('error').textContent=plan.error;
 const docs=plan.bundle.artifacts,by=Object.fromEntries(docs.map(d=>[d.kind,d]));for(const [kind,title]of Object.entries(stages)){const item=el('li',(by[kind]?'✓ ':'')+title,$('stages'));if(by[kind])item.className='done'}
 for(const [index,c]of (by.design_options?.payload.concepts||[]).entries()){const selected=plan.selected_concept_id===c.id,card=el('article','',$('concepts'));card.className='card'+(selected?' selected':'');el('p',selected?'Выбранная концепция':'Вариант 0'+(index+1),card).className='concept-number';el('h2',c.name,card);el('p',c.description,card);const palette=el('div','',card);palette.className='palette';el('p','Палитра концепции',palette);const chips=el('div','',palette);chips.className='color-chips';for(const color of c.colors){if(/^#[0-9a-f]{6}$/i.test(color)){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 40 40');svg.setAttribute('role','img');svg.setAttribute('aria-label',color);const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');circle.setAttribute('cx','20');circle.setAttribute('cy','20');circle.setAttribute('r','19');circle.setAttribute('fill',color);svg.append(circle);chips.append(svg)}else el('span',color,chips)}el('p',c.id==='accent'?'Диагональная укладка · запас пола 15% · 12 часов':'Прямая укладка · запас пола 10% · 8 часов',card).className='concept-meta';const button=el('button',selected?'Пересчитать этот вариант':'Выбрать и рассчитать',card);if(selected)button.className='secondary';button.onclick=()=>safe(()=>start(c.id))}
 if(by.work_plan){$('result').hidden=false;el('h2','Ваш план ремонта',$('result')).className='result-heading';const grid=el('div','',$('result'));grid.className='result-grid';
 if(plan.basket_attempts?.length){const history=panel('Проверка корзины',grid,'wide');if(plan.revision_note)el('p',plan.revision_note,history);const details=el('details','',history);el('summary','Варианты расчёта: '+plan.basket_attempts.length,details);for(const attempt of plan.basket_attempts){row('Вариант '+attempt.number,money(attempt.total_minor)+' · '+date(attempt.finish_at),details);el('p',attempt.reason,details);el('p',labels[attempt.status]||attempt.status,details)}}
 if(by.audit){const audit=by.audit.payload,box=panel('Независимый аудит: '+(verdicts[audit.status]||audit.status),grid,'wide audit-card'+(audit.status==='passed'?'':' needs-attention'));if(audit.findings.length){const list=el('ul','',box);for(const f of audit.findings)el('li',f.message,list);el('p','Уточните условия и пересчитайте проект. Непроверенные позиции нельзя считать готовым решением.',box);const a=el('a','Открыть требования →',box);a.href=back;a.className='button secondary'}else el('p','Проверки пройдены. Цены и нормы учебные — перед закупкой их нужно подтвердить.',box)}
+if(!plan.stale && plan.status==='constraints_unresolved')renderTradeoffs(plan.tradeoffs,by.brief.payload,grid);
 const work=panel('Состав работ',grid);for(const t of by.work_plan.payload.tasks)row(t.title,t.quantity.value+' '+(units[t.quantity.unit]||t.quantity.unit)+' · '+t.labor_hours+' ч',work);if(by.work_plan.assumptions.length){const details=el('details','',work);el('summary','Условия расчёта',details);for(const a of by.work_plan.assumptions)el('p',a,details)}
-if(by.estimate){const box=panel('Стоимость ремонта',grid);el('p',money(by.estimate.payload.total_minor),box).className='amount';el('p','Бюджет: '+money(project.draft.values.budget_minor)+' · '+(verdicts[by.estimate.payload.budget_status]||by.estimate.payload.budget_status),box);for(const l of plan.purchases?.lines||[]){const purchase=plan.purchases.purchases.find(p=>p.id===l.reference_id);const label=purchase?({preparation:'Комплект подготовки',paint:'Краска',laminate:'Ламинат'}[purchase.category]||purchase.category)+' · '+purchase.pack_count+' уп. по '+purchase.pack_quantity.value+' '+(units[purchase.pack_quantity.unit]||purchase.pack_quantity.unit):l.label;row(label,money(l.amount_minor),box)}row('Резерв '+by.estimate.payload.reserve_percent+'%',money(by.estimate.payload.reserve_minor),box);el('p','Цены из демонстрационного каталога.',box)}
+if(by.estimate){const box=panel('Стоимость ремонта',grid);el('p',money(by.estimate.payload.total_minor),box).className='amount';el('p','Бюджет: '+money(by.brief.payload.budget_minor)+' · '+(verdicts[by.estimate.payload.budget_status]||by.estimate.payload.budget_status),box);for(const l of plan.purchases?.lines||[]){const purchase=plan.purchases.purchases.find(p=>p.id===l.reference_id);const label=purchase?({preparation:'Комплект подготовки',paint:'Краска',laminate:'Ламинат'}[purchase.category]||purchase.category)+' · '+purchase.pack_count+' уп. по '+purchase.pack_quantity.value+' '+(units[purchase.pack_quantity.unit]||purchase.pack_quantity.unit):l.label;row(label,money(l.amount_minor),box)}row('Резерв '+by.estimate.payload.reserve_percent+'%',money(by.estimate.payload.reserve_minor),box);el('p','Цены из демонстрационного каталога.',box)}
 if(by.schedule){const box=panel('График работ',grid,'wide');el('p','Плановое завершение: '+date(by.schedule.payload.finish_at),box);for(const item of by.schedule.payload.items){const r=el('div','',box);r.className='schedule-item';el('h3',by.work_plan.payload.tasks.find(t=>t.id===item.task_id)?.title||item.task_id,r);el('p',date(item.start_at)+' → '+date(item.finish_at),r)}}}
 $('documents').textContent=JSON.stringify({run_id:plan.run_id,revision:plan.revision,model_log:plan.model_log,bundle:plan.bundle},null,2);controls()}
-async function start(concept=null){const e=epoch,p=project;await api('/api/projects/'+p.project_id+'/plan',{action_id:crypto.randomUUID(),expected_version:p.state_version,concept_id:concept,expected_run:concept?plan.run_id:null});if(e===epoch){await refresh();$('status').scrollIntoView({behavior:'smooth',block:'center'})}}
-$('design').onclick=()=>safe(()=>start());$('cancel').onclick=()=>safe(async()=>{await api('/api/projects/'+project.project_id+'/plan/cancel',{});await refresh()});
+async function start(concept=null, resume=!concept&&canResumeResolution()){const e=epoch,p=project;await api('/api/projects/'+p.project_id+'/plan',{action_id:crypto.randomUUID(),expected_version:p.state_version,concept_id:concept,expected_run:concept?plan.run_id:null,resume_resolution:resume});if(e===epoch){await refresh();$('status').scrollIntoView({behavior:'smooth',block:'center'})}}
+$('design').onclick=()=>safe(()=>start());$('new-concepts').onclick=()=>safe(()=>start(null,false));$('cancel').onclick=()=>safe(async()=>{await api('/api/projects/'+project.project_id+'/plan/cancel',{});await refresh()});
 function remember(id){if(id)localStorage.setItem('filipp-project',id);const url=new URL(location.href);if(id)url.searchParams.set('project',id);history.replaceState(null,'',url)}
 $('projects').onchange=()=>safe(async()=>{epoch++;clearTimeout(timer);const id=$('projects').value;project=id?await api('/api/projects/'+id):null;remember(id);plan=null;render();await refresh()});
 $('download').onclick=()=>{if(!plan)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(plan.bundle,null,2)],{type:'application/json'}));a.href=url;a.download='renovation-'+plan.run_id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};

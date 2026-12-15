@@ -1,0 +1,1527 @@
+{
+  "existing_pipeline": [
+    {
+      "case": "already_fits",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        0,
+        0
+      ],
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "elapsed_s": 0.037
+    },
+    {
+      "case": "automatic_basket_fits",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        0,
+        0
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "incomplete",
+      "elapsed_s": 0.469
+    },
+    {
+      "case": "budget_only",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        985000,
+        0
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "incomplete",
+      "elapsed_s": 0.854
+    },
+    {
+      "case": "deadline_only",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        0,
+        147600.000001
+      ],
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "elapsed_s": 0.432
+    },
+    {
+      "case": "both_constraints",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        985000,
+        147600.000001
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "incomplete",
+      "elapsed_s": 0.852
+    },
+    {
+      "case": "cheap_late_or_expensive_fast",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        425000,
+        0
+      ],
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "elapsed_s": 0.435
+    },
+    {
+      "case": "unfulfilled_hard_requirement",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        985000,
+        147600.000001
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "failed",
+      "elapsed_s": 0.897
+    },
+    {
+      "case": "incomplete_delivery_data",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": null,
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "elapsed_s": 0.034
+    }
+  ],
+  "codex_repeat_1": [
+    {
+      "case": "already_fits",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        0,
+        0
+      ],
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "elapsed_s": 0.034
+    },
+    {
+      "case": "automatic_basket_fits",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        0,
+        0
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "incomplete",
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "elapsed_s": 0.477
+    },
+    {
+      "case": "budget_only",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        985000,
+        0
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "incomplete",
+      "model": {
+        "verified": [
+          {
+            "changes": [
+              6985000,
+              "2026-10-30"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": [
+          {
+            "patch": {
+              "budget_minor": 6985000
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            }
+          }
+        ]
+      },
+      "elapsed_s": 7.445
+    },
+    {
+      "case": "deadline_only",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        0,
+        147600.000001
+      ],
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "model": {
+        "verified": [
+          {
+            "changes": [
+              8000000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": [
+          {
+            "patch": {
+              "deadline": "2026-10-28"
+            },
+            "choices": {
+              "prep-req": "primer",
+              "paint-req": "paint",
+              "floor-req": "floor"
+            }
+          }
+        ]
+      },
+      "elapsed_s": 4.755
+    },
+    {
+      "case": "both_constraints",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        985000,
+        147600.000001
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "incomplete",
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": []
+      },
+      "elapsed_s": 4.702
+    },
+    {
+      "case": "cheap_late_or_expensive_fast",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        425000,
+        0
+      ],
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": []
+      },
+      "elapsed_s": 5.374
+    },
+    {
+      "case": "unfulfilled_hard_requirement",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        985000,
+        147600.000001
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "failed",
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": []
+      },
+      "elapsed_s": 3.663
+    },
+    {
+      "case": "incomplete_delivery_data",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": null,
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "elapsed_s": 0.053
+    }
+  ],
+  "paired_repeat_2": [
+    {
+      "case": "already_fits",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        0,
+        0
+      ],
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "fixed_basket": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "search": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 0,
+        "state": "not_needed",
+        "proposals": []
+      },
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "elapsed_s": 0.035
+    },
+    {
+      "case": "automatic_basket_fits",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        0,
+        0
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "incomplete",
+      "fixed_basket": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "search": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 0,
+        "state": "not_needed",
+        "proposals": []
+      },
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "elapsed_s": 0.478
+    },
+    {
+      "case": "budget_only",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        985000,
+        0
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "incomplete",
+      "fixed_basket": {
+        "verified": [
+          {
+            "changes": [
+              6985000,
+              "2026-10-30"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": [
+          {
+            "patch": {
+              "budget_minor": 6985000
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            }
+          }
+        ]
+      },
+      "search": {
+        "verified": [
+          {
+            "changes": [
+              6963000,
+              "2026-11-02"
+            ],
+            "audit": "incomplete"
+          },
+          {
+            "changes": [
+              6985000,
+              "2026-10-30"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 27,
+        "state": "options",
+        "proposals": [
+          {
+            "id": "8f6756e788ba50ea7d6a",
+            "patch": {
+              "budget_minor": 6963000,
+              "deadline": "2026-11-02"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer-s2"
+            },
+            "total_minor": 6963000,
+            "finish_at": "2026-11-02T17:00:00+03:00",
+            "audit_status": "incomplete",
+            "findings": [
+              {
+                "code": "UNVERIFIED_FINISH",
+                "severity": "warning",
+                "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+              },
+              {
+                "code": "UNDISCLOSED_PREPARATION_KIT",
+                "severity": "warning",
+                "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+              }
+            ]
+          },
+          {
+            "id": "dba470f64702f1cabc26",
+            "patch": {
+              "budget_minor": 6985000
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            },
+            "total_minor": 6985000,
+            "finish_at": "2026-10-28T17:00:00+03:00",
+            "audit_status": "incomplete",
+            "findings": [
+              {
+                "code": "UNVERIFIED_FINISH",
+                "severity": "warning",
+                "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+              },
+              {
+                "code": "UNDISCLOSED_PREPARATION_KIT",
+                "severity": "warning",
+                "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+              }
+            ]
+          }
+        ]
+      },
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": []
+      },
+      "elapsed_s": 10.315
+    },
+    {
+      "case": "deadline_only",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        0,
+        147600.000001
+      ],
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "fixed_basket": {
+        "verified": [
+          {
+            "changes": [
+              8000000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": [
+          {
+            "patch": {
+              "deadline": "2026-10-28"
+            },
+            "choices": {
+              "prep-req": "primer",
+              "paint-req": "paint",
+              "floor-req": "floor"
+            }
+          }
+        ]
+      },
+      "search": {
+        "verified": [
+          {
+            "changes": [
+              8000000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 27,
+        "state": "options",
+        "proposals": [
+          {
+            "id": "823f3afd9196833596d5",
+            "patch": {
+              "deadline": "2026-10-28"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            },
+            "total_minor": 6985000,
+            "finish_at": "2026-10-28T17:00:00+03:00",
+            "audit_status": "incomplete",
+            "findings": [
+              {
+                "code": "UNVERIFIED_FINISH",
+                "severity": "warning",
+                "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+              },
+              {
+                "code": "UNDISCLOSED_PREPARATION_KIT",
+                "severity": "warning",
+                "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+              }
+            ]
+          }
+        ]
+      },
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": []
+      },
+      "elapsed_s": 7.683
+    },
+    {
+      "case": "both_constraints",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        985000,
+        147600.000001
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "incomplete",
+      "fixed_basket": {
+        "verified": [
+          {
+            "changes": [
+              6985000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": [
+          {
+            "patch": {
+              "budget_minor": 6985000,
+              "deadline": "2026-10-28"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            }
+          }
+        ]
+      },
+      "search": {
+        "verified": [
+          {
+            "changes": [
+              6963000,
+              "2026-11-02"
+            ],
+            "audit": "incomplete"
+          },
+          {
+            "changes": [
+              6985000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 27,
+        "state": "options",
+        "proposals": [
+          {
+            "id": "8f6756e788ba50ea7d6a",
+            "patch": {
+              "budget_minor": 6963000,
+              "deadline": "2026-11-02"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer-s2"
+            },
+            "total_minor": 6963000,
+            "finish_at": "2026-11-02T17:00:00+03:00",
+            "audit_status": "incomplete",
+            "findings": [
+              {
+                "code": "UNVERIFIED_FINISH",
+                "severity": "warning",
+                "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+              },
+              {
+                "code": "UNDISCLOSED_PREPARATION_KIT",
+                "severity": "warning",
+                "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+              }
+            ]
+          },
+          {
+            "id": "08de0f9fb8644bc73333",
+            "patch": {
+              "budget_minor": 6985000,
+              "deadline": "2026-10-28"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            },
+            "total_minor": 6985000,
+            "finish_at": "2026-10-28T17:00:00+03:00",
+            "audit_status": "incomplete",
+            "findings": [
+              {
+                "code": "UNVERIFIED_FINISH",
+                "severity": "warning",
+                "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+              },
+              {
+                "code": "UNDISCLOSED_PREPARATION_KIT",
+                "severity": "warning",
+                "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+              }
+            ]
+          }
+        ]
+      },
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": []
+      },
+      "elapsed_s": 5.623
+    },
+    {
+      "case": "cheap_late_or_expensive_fast",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        425000,
+        0
+      ],
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "fixed_basket": {
+        "verified": [
+          {
+            "changes": [
+              7425000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": [
+          {
+            "patch": {
+              "budget_minor": 7425000
+            },
+            "choices": {
+              "prep-req": "primer",
+              "paint-req": "paint",
+              "floor-req": "floor"
+            }
+          }
+        ]
+      },
+      "search": {
+        "verified": [
+          {
+            "changes": [
+              7000000,
+              "2026-11-02"
+            ],
+            "audit": "incomplete"
+          },
+          {
+            "changes": [
+              7425000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 27,
+        "state": "options",
+        "proposals": [
+          {
+            "id": "764a24927632d0222ba1",
+            "patch": {
+              "deadline": "2026-11-02"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer-s2"
+            },
+            "total_minor": 6963000,
+            "finish_at": "2026-11-02T17:00:00+03:00",
+            "audit_status": "incomplete",
+            "findings": [
+              {
+                "code": "UNVERIFIED_FINISH",
+                "severity": "warning",
+                "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+              },
+              {
+                "code": "UNDISCLOSED_PREPARATION_KIT",
+                "severity": "warning",
+                "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+              }
+            ]
+          },
+          {
+            "id": "ef1aa551de2a8d5f94a1",
+            "patch": {
+              "budget_minor": 7425000
+            },
+            "choices": {
+              "floor-req": "floor",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            },
+            "total_minor": 7425000,
+            "finish_at": "2026-10-28T17:00:00+03:00",
+            "audit_status": "incomplete",
+            "findings": [
+              {
+                "code": "UNVERIFIED_FINISH",
+                "severity": "warning",
+                "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+              },
+              {
+                "code": "UNDISCLOSED_PREPARATION_KIT",
+                "severity": "warning",
+                "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+              }
+            ]
+          }
+        ]
+      },
+      "model": {
+        "verified": [
+          {
+            "changes": [
+              7425000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": [
+          {
+            "patch": {
+              "budget_minor": 7425000
+            },
+            "choices": {
+              "prep-req": "primer",
+              "paint-req": "paint",
+              "floor-req": "floor"
+            }
+          }
+        ]
+      },
+      "elapsed_s": 7.076
+    },
+    {
+      "case": "unfulfilled_hard_requirement",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        985000,
+        147600.000001
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "failed",
+      "fixed_basket": {
+        "verified": [],
+        "rejected": 1,
+        "calls": 0,
+        "proposals": [
+          {
+            "patch": {
+              "budget_minor": 6985000,
+              "deadline": "2026-10-28"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            }
+          }
+        ]
+      },
+      "search": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 0,
+        "state": "blocked_by_design",
+        "proposals": []
+      },
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": []
+      },
+      "elapsed_s": 4.213
+    },
+    {
+      "case": "incomplete_delivery_data",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": null,
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "fixed_basket": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "search": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 0,
+        "state": "missing_data",
+        "proposals": []
+      },
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "elapsed_s": 0.04
+    }
+  ],
+  "paired_repeat_3": [
+    {
+      "case": "already_fits",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        0,
+        0
+      ],
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "fixed_basket": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "search": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 0,
+        "state": "not_needed",
+        "proposals": []
+      },
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "elapsed_s": 0.034
+    },
+    {
+      "case": "automatic_basket_fits",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        0,
+        0
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "incomplete",
+      "fixed_basket": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "search": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 0,
+        "state": "not_needed",
+        "proposals": []
+      },
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "elapsed_s": 0.485
+    },
+    {
+      "case": "budget_only",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        985000,
+        0
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "incomplete",
+      "fixed_basket": {
+        "verified": [
+          {
+            "changes": [
+              6985000,
+              "2026-10-30"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": [
+          {
+            "patch": {
+              "budget_minor": 6985000
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            }
+          }
+        ]
+      },
+      "search": {
+        "verified": [
+          {
+            "changes": [
+              6963000,
+              "2026-11-02"
+            ],
+            "audit": "incomplete"
+          },
+          {
+            "changes": [
+              6985000,
+              "2026-10-30"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 27,
+        "state": "options",
+        "proposals": [
+          {
+            "id": "8f6756e788ba50ea7d6a",
+            "patch": {
+              "budget_minor": 6963000,
+              "deadline": "2026-11-02"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer-s2"
+            },
+            "total_minor": 6963000,
+            "finish_at": "2026-11-02T17:00:00+03:00",
+            "audit_status": "incomplete",
+            "findings": [
+              {
+                "code": "UNVERIFIED_FINISH",
+                "severity": "warning",
+                "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+              },
+              {
+                "code": "UNDISCLOSED_PREPARATION_KIT",
+                "severity": "warning",
+                "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+              }
+            ]
+          },
+          {
+            "id": "dba470f64702f1cabc26",
+            "patch": {
+              "budget_minor": 6985000
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            },
+            "total_minor": 6985000,
+            "finish_at": "2026-10-28T17:00:00+03:00",
+            "audit_status": "incomplete",
+            "findings": [
+              {
+                "code": "UNVERIFIED_FINISH",
+                "severity": "warning",
+                "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+              },
+              {
+                "code": "UNDISCLOSED_PREPARATION_KIT",
+                "severity": "warning",
+                "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+              }
+            ]
+          }
+        ]
+      },
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": []
+      },
+      "elapsed_s": 5.881
+    },
+    {
+      "case": "deadline_only",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        0,
+        147600.000001
+      ],
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "fixed_basket": {
+        "verified": [
+          {
+            "changes": [
+              8000000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": [
+          {
+            "patch": {
+              "deadline": "2026-10-28"
+            },
+            "choices": {
+              "prep-req": "primer",
+              "paint-req": "paint",
+              "floor-req": "floor"
+            }
+          }
+        ]
+      },
+      "search": {
+        "verified": [
+          {
+            "changes": [
+              8000000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 27,
+        "state": "options",
+        "proposals": [
+          {
+            "id": "823f3afd9196833596d5",
+            "patch": {
+              "deadline": "2026-10-28"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            },
+            "total_minor": 6985000,
+            "finish_at": "2026-10-28T17:00:00+03:00",
+            "audit_status": "incomplete",
+            "findings": [
+              {
+                "code": "UNVERIFIED_FINISH",
+                "severity": "warning",
+                "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+              },
+              {
+                "code": "UNDISCLOSED_PREPARATION_KIT",
+                "severity": "warning",
+                "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+              }
+            ]
+          }
+        ]
+      },
+      "model": {
+        "verified": [
+          {
+            "changes": [
+              8000000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": [
+          {
+            "patch": {
+              "deadline": "2026-10-28"
+            },
+            "choices": {
+              "prep-req": "primer",
+              "paint-req": "paint",
+              "floor-req": "floor"
+            }
+          }
+        ]
+      },
+      "elapsed_s": 5.714
+    },
+    {
+      "case": "both_constraints",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        985000,
+        147600.000001
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "incomplete",
+      "fixed_basket": {
+        "verified": [
+          {
+            "changes": [
+              6985000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": [
+          {
+            "patch": {
+              "budget_minor": 6985000,
+              "deadline": "2026-10-28"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            }
+          }
+        ]
+      },
+      "search": {
+        "verified": [
+          {
+            "changes": [
+              6963000,
+              "2026-11-02"
+            ],
+            "audit": "incomplete"
+          },
+          {
+            "changes": [
+              6985000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 27,
+        "state": "options",
+        "proposals": [
+          {
+            "id": "8f6756e788ba50ea7d6a",
+            "patch": {
+              "budget_minor": 6963000,
+              "deadline": "2026-11-02"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer-s2"
+            },
+            "total_minor": 6963000,
+            "finish_at": "2026-11-02T17:00:00+03:00",
+            "audit_status": "incomplete",
+            "findings": [
+              {
+                "code": "UNVERIFIED_FINISH",
+                "severity": "warning",
+                "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+              },
+              {
+                "code": "UNDISCLOSED_PREPARATION_KIT",
+                "severity": "warning",
+                "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+              }
+            ]
+          },
+          {
+            "id": "08de0f9fb8644bc73333",
+            "patch": {
+              "budget_minor": 6985000,
+              "deadline": "2026-10-28"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            },
+            "total_minor": 6985000,
+            "finish_at": "2026-10-28T17:00:00+03:00",
+            "audit_status": "incomplete",
+            "findings": [
+              {
+                "code": "UNVERIFIED_FINISH",
+                "severity": "warning",
+                "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+              },
+              {
+                "code": "UNDISCLOSED_PREPARATION_KIT",
+                "severity": "warning",
+                "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+              }
+            ]
+          }
+        ]
+      },
+      "model": {
+        "verified": [
+          {
+            "changes": [
+              6985000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": [
+          {
+            "patch": {
+              "budget_minor": 6985000,
+              "deadline": "2026-10-28"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            }
+          }
+        ]
+      },
+      "elapsed_s": 7.489
+    },
+    {
+      "case": "cheap_late_or_expensive_fast",
+      "expected_actionable": true,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        425000,
+        0
+      ],
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "fixed_basket": {
+        "verified": [
+          {
+            "changes": [
+              7425000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": [
+          {
+            "patch": {
+              "budget_minor": 7425000
+            },
+            "choices": {
+              "prep-req": "primer",
+              "paint-req": "paint",
+              "floor-req": "floor"
+            }
+          }
+        ]
+      },
+      "search": {
+        "verified": [
+          {
+            "changes": [
+              7000000,
+              "2026-11-02"
+            ],
+            "audit": "incomplete"
+          },
+          {
+            "changes": [
+              7425000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 27,
+        "state": "options",
+        "proposals": [
+          {
+            "id": "764a24927632d0222ba1",
+            "patch": {
+              "deadline": "2026-11-02"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer-s2"
+            },
+            "total_minor": 6963000,
+            "finish_at": "2026-11-02T17:00:00+03:00",
+            "audit_status": "incomplete",
+            "findings": [
+              {
+                "code": "UNVERIFIED_FINISH",
+                "severity": "warning",
+                "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+              },
+              {
+                "code": "UNDISCLOSED_PREPARATION_KIT",
+                "severity": "warning",
+                "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+              }
+            ]
+          },
+          {
+            "id": "ef1aa551de2a8d5f94a1",
+            "patch": {
+              "budget_minor": 7425000
+            },
+            "choices": {
+              "floor-req": "floor",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            },
+            "total_minor": 7425000,
+            "finish_at": "2026-10-28T17:00:00+03:00",
+            "audit_status": "incomplete",
+            "findings": [
+              {
+                "code": "UNVERIFIED_FINISH",
+                "severity": "warning",
+                "message": "В каталоге не подтверждены оттенки краски и декор ламината для выбранной концепции. Уточните соответствие палитре и стоимость колеровки; до этого план неполный."
+              },
+              {
+                "code": "UNDISCLOSED_PREPARATION_KIT",
+                "severity": "warning",
+                "message": "Состав подготовительного комплекта не раскрыт. Подтвердите защитные расходники и необходимые комплектующие для пола: что включено, уже есть или не требуется. До подтверждения комплектность и итоговая стоимость предварительные."
+              }
+            ]
+          }
+        ]
+      },
+      "model": {
+        "verified": [
+          {
+            "changes": [
+              7425000,
+              "2026-10-28"
+            ],
+            "audit": "incomplete"
+          }
+        ],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": [
+          {
+            "patch": {
+              "budget_minor": 7425000
+            },
+            "choices": {
+              "prep-req": "primer",
+              "paint-req": "paint",
+              "floor-req": "floor"
+            }
+          }
+        ]
+      },
+      "elapsed_s": 7.839
+    },
+    {
+      "case": "unfulfilled_hard_requirement",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": [
+        985000,
+        147600.000001
+      ],
+      "basket_attempts": 2,
+      "baseline_audit": "failed",
+      "fixed_basket": {
+        "verified": [],
+        "rejected": 1,
+        "calls": 0,
+        "proposals": [
+          {
+            "patch": {
+              "budget_minor": 6985000,
+              "deadline": "2026-10-28"
+            },
+            "choices": {
+              "floor-req": "floor-s1-oak",
+              "paint-req": "paint",
+              "prep-req": "primer"
+            }
+          }
+        ]
+      },
+      "search": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 0,
+        "state": "blocked_by_design",
+        "proposals": []
+      },
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 1,
+        "proposals": []
+      },
+      "elapsed_s": 4.504
+    },
+    {
+      "case": "incomplete_delivery_data",
+      "expected_actionable": false,
+      "baseline_status": "constraints_unresolved",
+      "limits_after_basket_revision": null,
+      "basket_attempts": 1,
+      "baseline_audit": "incomplete",
+      "fixed_basket": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "search": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "checked_baskets": 0,
+        "state": "missing_data",
+        "proposals": []
+      },
+      "model": {
+        "verified": [],
+        "rejected": 0,
+        "calls": 0,
+        "proposals": []
+      },
+      "elapsed_s": 0.035
+    }
+  ]
+}
