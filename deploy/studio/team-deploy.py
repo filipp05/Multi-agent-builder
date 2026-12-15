@@ -203,7 +203,8 @@ def build(sha, folder):
         DOCKER,
         "build",
         "--target",
-        "runtime",
+        # Legacy Docker builds every stage up to the target, including the heavy test stage.
+        "base",
         "--tag",
         candidate,
         "--label",

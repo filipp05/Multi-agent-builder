@@ -101,6 +101,11 @@ def test_build_uses_frozen_support_files_and_isolated_smoke(monkeypatch, tmp_pat
     monkeypatch.setattr(d, "run", runner)
     assert d.build(SHA, tmp_path) == NEW
     assert (tmp_path / "Dockerfile").read_bytes() == (ROOT / "Dockerfile").read_bytes()
+    build = runner.call_args_list[0].args
+    assert build[build.index("--target") + 1] == "base"
+    dockerfile = (ROOT / "Dockerfile").read_text()
+    assert dockerfile.index(" AS base") < dockerfile.index(" AS test")
+    assert dockerfile.strip().endswith("FROM base AS runtime")
     smoke = runner.call_args.args
     assert "--read-only" in smoke and "--cap-drop=ALL" in smoke
     assert smoke[smoke.index("--user") + 1] == "10001"
