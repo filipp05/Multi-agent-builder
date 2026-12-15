@@ -1,0 +1,18 @@
+{"id":"train-advance","split":"train","text":"Аванс 15 000 ₽, общий бюджет до 81 000 ₽.","field":"budget_minor","value":"8100000","evidence":"81 000"}
+{"id":"train-owner","split":"train","text":"Бригадир советует заложить 110 тысяч, но я разрешаю потратить не более 64 тысяч рублей.","field":"budget_minor","value":"6400000","evidence":"64 тысяч"}
+{"id":"train-without-budget","split":"train","text":"Маляр оценил только свои работы в 42 тысячи рублей. Общий предел я пока не определил.","field":"budget_minor","value":null,"evidence":null}
+{"id":"train-start-vs-handover","split":"train","text":"Ключи дают 10 февраля 2027, а ремонт начинаем 14 февраля 2027.","field":"start_date","value":"2027-02-14","evidence":"14 февраля"}
+{"id":"train-past-height","split":"train","text":"В старой квартире потолок 3,1 м. В этой комнате высота 2,55 м.","field":"room.height_m","value":"2.55","evidence":"2,55"}
+{"id":"train-compare-opening","split":"train","text":"Площадь окна 1,4 м², двери 1,8 м², суммарно проёмы 3,2 м².","field":"room.openings_m2","value":"3.2","evidence":"3,2"}
+{"id":"train-hard-date","split":"train","text":"Хотелось бы закончить 16 марта 2027. Абсолютный крайний срок — 21 марта 2027 включительно.","field":"deadline","value":"2027-03-21","evidence":"21 марта"}
+{"id":"train-none-height","split":"train","text":"Обои продаются рулонами высотой 2,8 м. Высоту самой комнаты ещё не измерил.","field":"room.height_m","value":null,"evidence":null}
+{"id":"val-proposal","split":"validation","text":"Предварительное предложение подрядчика — 78 тысяч. Выше 69 тысяч рублей по всему ремонту я не согласен.","field":"budget_minor","value":"6900000","evidence":"69 тысяч"}
+{"id":"val-delivery","split":"validation","text":"Доставка 4 200 ₽. Общего лимита на ремонт ещё нет.","field":"budget_minor","value":null,"evidence":null}
+{"id":"val-soft-date","split":"validation","text":"18 апреля 2027 — желательная дата. Ключи отдаём владельцу после ремонта, крайний срок работ — 22 апреля 2027 включительно.","field":"deadline","value":"2027-04-22","evidence":"22 апреля"}
+{"id":"val-excluded-height","split":"validation","text":"2,65 м — высота в коридоре, который не ремонтируем. В самой комнате 2,93 м от пола до потолка.","field":"room.height_m","value":"2.93","evidence":"2,93"}
+{"id":"test-increment","split":"test","text":"В смете поставщика 72 500 ₽. На весь проект у меня 67 000 ₽ и ни рублём больше.","field":"budget_minor","value":"6700000","evidence":"67 000"}
+{"id":"test-contractor-no-cap","split":"test","text":"Подрядчик предложил 54 000 ₽ за работы. Максимальный бюджет дома пока не обсуждали.","field":"budget_minor","value":null,"evidence":null}
+{"id":"test-weekend","split":"test","text":"Последний день работы 29 мая 2027 включительно. 30 мая 2027 я уже уезжаю.","field":"deadline","value":"2027-05-29","evidence":"29 мая"}
+{"id":"test-ceiling-object","split":"test","text":"Шкаф 2,2 м, до потолка над ним ещё 34 см. Полная высота комнаты 2,54 м.","field":"room.height_m","value":"2.54","evidence":"2,54"}
+{"id":"test-warranty","split":"test","text":"Окно 1,3 м². Площадь всех проёмов вместе с дверью измерил, вышло 2,45 м².","field":"room.openings_m2","value":"2.45","evidence":"2,45"}
+{"id":"test-start","split":"test","text":"Материалы привезут 3 июня 2027. Работы должны начаться 8 июня 2027.","field":"start_date","value":"2027-06-08","evidence":"8 июня"}

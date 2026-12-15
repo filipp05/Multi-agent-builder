@@ -146,7 +146,7 @@ def summarize(rows, planned):
 
 
 async def run(args):
-    data = CASES.read_bytes()
+    data = args.cases.read_bytes()
     cases = [json.loads(line) for line in data.splitlines()]
     if args.family:
         cases = [case for case in cases if case['family'] == args.family]
@@ -163,7 +163,7 @@ async def run(args):
         'files': {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths},
         'data_sha256': hashlib.sha256(data).hexdigest(),
         'model': RecordedModel().real.model, 'concurrency': args.concurrency,
-        'repeats': args.repeats, 'family': args.family,
+        'repeats': args.repeats, 'family': args.family, 'dataset': args.cases.name,
     }
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / 'metadata.json').write_text(json.dumps(metadata, indent=2) + '\n')
@@ -194,6 +194,7 @@ if __name__ == '__main__':
     parser.add_argument('--repeats', type=int, default=3)
     parser.add_argument('--concurrency', type=int, default=3)
     parser.add_argument('--family')
+    parser.add_argument('--cases', type=Path, default=CASES)
     arguments = parser.parse_args()
     if arguments.repeats < 1 or arguments.concurrency < 1:
         parser.error('repeats and concurrency must be positive')
