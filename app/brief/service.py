@@ -62,6 +62,36 @@ class Service:
         if new: self._launch(s)
         return s
 
+    async def stage_plan_resolution(self, pid, meta, resolution):
+        """Stage a server-computed patch through the same brief confirmation gate."""
+        patch = resolution['patch']
+        if not patch or set(patch) - {'budget_minor', 'deadline'}:
+            raise ValueError('Недопустимое изменение плана')
+
+        def change(state):
+            if (state['status'] != 'confirmed' or
+                    state['accepted_artifact_id'] != resolution['source_brief_id']):
+                raise Conflict('Требования изменились. Получите актуальный план.')
+            state['previous_confirmed_values'] = state['draft']['values']
+            state['revision'] += 1
+            item = new_input('Выбран просчитанный вариант пересмотра плана.', fields=patch)
+            item['is_edit'] = True
+            item['plan_resolution'] = True
+            state['inputs'].append(item)
+            state['active_input_start'] = len(state['inputs']) - 1
+            state['draft'] = prepare_review(with_form(state['draft'], patch, item['id']))
+            if not state['draft']['ready']:
+                raise Conflict('Изменения не прошли проверку требований.')
+            state['plan_resolution'] = resolution
+            self._enqueue(state)
+            state['status'] = 'ready_to_confirm'
+            return state
+
+        body = {'kind': 'plan_resolution', **resolution}
+        state, _ = await asyncio.to_thread(
+            self.repo.command, pid, meta.action_id, meta.expected_version, body, change)
+        return state
+
     async def act(self,pid,kind,meta,extra=None):
         extra=extra or {}
         body={'kind':kind,'expected_version':meta.expected_version,**extra}
@@ -86,6 +116,7 @@ class Service:
                     s['inputs'].append(new_input(answer['text'],field_path=q['field_path']))
                 self._enqueue(s)
             elif kind=='edit':
+                s.pop('plan_resolution', None)
                 item=new_input(extra['input']['text'],extra['input']['fields'])
                 item['is_edit']=True
                 if s['status']=='confirmed':

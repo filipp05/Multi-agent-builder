@@ -41,7 +41,8 @@ def revision_changes(snapshot):
         origin = inputs.get(draft['origins'].get(field))
         source = None
         if origin:
-            source = 'Поле формы' if field in origin['fields'] else origin['text']
+            source = ('Поле формы' if field in origin['fields'] and not origin.get('plan_resolution')
+                      else origin['text'])
         changes.append({
             'field': field, 'label': labels.get(field, field), 'before': before, 'after': value,
             'before_display': format_field_value(field, before) if field in previous else 'Не указано',

@@ -89,3 +89,44 @@ def test_revised_basket_history_and_incomplete_export(tmp_path):
         page.reload()
         expect(page.locator('#result')).to_contain_text('Варианты расчёта: 2')
         browser.close()
+
+
+def test_tradeoff_confirmation_and_exact_recalculation_on_mobile(tmp_path):
+    from test_integration_repairs import confirmed
+    from test_plan_tradeoffs import start_plan
+
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as client, sync_playwright() as pw:
+        brief = confirmed(client, 1)
+        url, initial = start_plan(client, brief)
+        first = initial['tradeoffs']['options'][0]
+        browser = pw.chromium.launch(headless=True)
+        page = browser.new_page(viewport={'width': 390, 'height': 844})
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+
+        def route(r):
+            req = r.request
+            response = client.request(req.method, urlsplit(req.url).path, content=req.post_data,
+                                      headers={'content-type': 'application/json'})
+            r.fulfill(status=response.status_code, body=response.content,
+                      headers={'content-type': response.headers.get('content-type', 'text/plain')})
+
+        page.route('**/*', route)
+        page.goto('http://localhost/plan?project=' + brief['project_id'])
+        expect(page.get_by_text('Варианты пересмотра плана', exact=True)).to_be_visible()
+        expect(page.get_by_text('Окончательный план пока не подтверждён аудитом.', exact=False).first).to_be_visible()
+        assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+        page.locator('[data-tradeoff="' + first['id'] + '"]').click()
+        expect(page.locator('#revision-changes')).to_be_visible()
+        expect(page.locator('#revision-changes')).to_contain_text('Смета и проверка бюджета')
+        expect(page.locator('#status')).to_have_text('Проверьте сводку')
+        assert client.get(url).json()['artifact'] is None
+        page.get_by_role('button', name='Подтвердить требования').click()
+        page.get_by_role('link', name='К пересчёту выбранного варианта').click()
+        page.get_by_role('button', name='Пересчитать выбранный вариант').click()
+        expect(page.locator('#status')).to_have_text('План рассчитан: есть ограничения', timeout=20000)
+        final = client.get(url + '/plan').json()
+        assert final['basket_attempts'][0]['choices'] == first['choices']
+        assert final['run_id'] != initial['run_id']
+        assert not errors
+        browser.close()

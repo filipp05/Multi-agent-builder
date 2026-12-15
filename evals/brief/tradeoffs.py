@@ -1,13 +1,14 @@
 """Measure remedies against the same procurement, schedule and independent audit."""
 import argparse
 import asyncio
+from datetime import datetime
 from copy import deepcopy
 import json
 from pathlib import Path
 import time
 
 from app.basket_revision import alternative, documents, limits
-from app.brief.model import CodexModel, ModelRequest
+from app.brief.model import CodexModel, ModelError, ModelRequest
 from app.planning import service as planning
 from app.procurement import service as procurement
 from contracts.validate import validate_bundle
@@ -90,11 +91,11 @@ async def score(bundle, proposals):
             rejected += 1
             continue
         preview = await calculate(bundle, proposal['choices'], patch)
-        validate_bundle(preview)
         audit = documents(preview)['audit']
         if limits(preview) != (0, 0) or audit['status'] == 'failed':
             rejected += 1
             continue
+        validate_bundle(preview)
         valid.append({'changes': list(metric_key(proposal, brief)), 'audit': audit['status']})
     return {'verified': valid, 'rejected': rejected}
 
@@ -124,6 +125,17 @@ async def run(args):
         row = {'case': name, 'expected_actionable': expected, 'baseline_status': current['status'],
                'limits_after_basket_revision': limits(current), 'basket_attempts': attempts,
                'baseline_audit': documents(current)['audit']['status']}
+        docs = documents(current)
+        ceiling = docs['estimate']['total_minor']
+        finish = docs['schedule']['finish_at']
+        fixed_patch = {}
+        if limits(current) is not None:
+            if ceiling > budget:
+                fixed_patch['budget_minor'] = ceiling
+            if finish and datetime.fromisoformat(finish).date().isoformat() > deadline:
+                fixed_patch['deadline'] = datetime.fromisoformat(finish).date().isoformat()
+        fixed = [{'patch': fixed_patch, 'choices': choices}] if fixed_patch else []
+        row['fixed_basket'] = {**await score(current, fixed), 'calls': 0, 'proposals': fixed}
         if args.search:
             from app.plan_tradeoffs import search
             report = await search(current)
@@ -131,8 +143,13 @@ async def run(args):
                              'checked_baskets': report['checked_baskets'], 'state': report['state'],
                              'proposals': report['options']}
         if model:
-            proposals, calls = await advise(model, current, choices)
-            row['model'] = {**await score(current, proposals), 'calls': calls, 'proposals': proposals}
+            try:
+                proposals, calls = await advise(model, current, choices)
+            except ModelError as error:
+                row['model'] = {'verified': [], 'rejected': 0, 'calls': 1,
+                                'proposals': [], 'provider_error': error.code}
+            else:
+                row['model'] = {**await score(current, proposals), 'calls': calls, 'proposals': proposals}
         row['elapsed_s'] = round(time.monotonic() - started, 3)
         rows.append(row)
         print(name, row['limits_after_basket_revision'], flush=True)
