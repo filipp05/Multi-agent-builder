@@ -8,6 +8,7 @@ import hashlib
 import os
 from pathlib import Path
 import signal
+import subprocess
 import tempfile
 import time
 from typing import Callable
@@ -88,11 +89,28 @@ async def run_process(argv: list[str], *, stdin: bytes = b'', timeout: float = 1
     finally:
         # Own group only. Cleanup also runs on cancellation and output overflow.
         if process.returncode is None:
-            try: os.killpg(process.pid, signal.SIGTERM)
+            try:
+                if os.name == 'nt':
+                    # The Windows venv launcher and CLI shims can own a separate worker.
+                    tool = Path(os.environ['SystemRoot']) / 'System32' / 'taskkill.exe'
+                    try:
+                        await asyncio.to_thread(subprocess.run, [str(tool), '/PID', str(process.pid), '/T', '/F'],
+                                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                                timeout=3, creationflags=subprocess.CREATE_NO_WINDOW)
+                    except (OSError, subprocess.TimeoutExpired):
+                        pass
+                    if process.returncode is None:
+                        process.terminate()
+                else:
+                    os.killpg(process.pid, signal.SIGTERM)
             except ProcessLookupError: pass
             try: await asyncio.wait_for(process.wait(), 1)
             except TimeoutError:
-                try: os.killpg(process.pid, signal.SIGKILL)
+                try:
+                    if os.name == 'nt':
+                        process.kill()
+                    else:
+                        os.killpg(process.pid, signal.SIGKILL)
                 except ProcessLookupError: pass
                 await process.wait()
 

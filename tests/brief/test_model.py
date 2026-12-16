@@ -13,14 +13,32 @@ def request():
     return ModelRequest(instruction='extract', data={}, schema={'type': 'object', 'properties': {'ok': {'type': 'boolean'}}, 'required': ['ok'], 'additionalProperties': False}, timeout_s=2)
 
 
+def assert_stopped(pidfile):
+    pid = int(pidfile.read_text())
+    if os.name != 'nt':
+        with pytest.raises(ProcessLookupError):
+            os.kill(pid, 0)
+        return
+    # os.kill(pid, 0) terminates the process on Windows. Only request synchronization.
+    import _winapi
+    try:
+        handle = _winapi.OpenProcess(0x00100000, False, pid)
+    except OSError as exc:
+        assert exc.winerror == 87  # no process with this ID
+    else:
+        try:
+            assert _winapi.WaitForSingleObject(handle, 1000) == _winapi.WAIT_OBJECT_0
+        finally:
+            _winapi.CloseHandle(handle)
+
+
 @pytest.mark.asyncio
 async def test_timeout_terminates_process(tmp_path):
     pidfile = tmp_path / 'pid'
     code = f'import os,time;open({str(pidfile)!r},"w").write(str(os.getpid()));time.sleep(20)'
     with pytest.raises(ModelError, match='timeout'):
         await run_process([sys.executable, '-c', code], timeout=.2)
-    with pytest.raises(ProcessLookupError):
-        os.kill(int(pidfile.read_text()), 0)
+    assert_stopped(pidfile)
 
 
 @pytest.mark.asyncio
@@ -32,7 +50,7 @@ async def test_cancel_rejects_late_output(tmp_path):
         await asyncio.sleep(.01)
     task.cancel()
     with pytest.raises(asyncio.CancelledError): await task
-    with pytest.raises(ProcessLookupError): os.kill(int(pidfile.read_text()), 0)
+    assert_stopped(pidfile)
 
 
 @pytest.mark.asyncio
