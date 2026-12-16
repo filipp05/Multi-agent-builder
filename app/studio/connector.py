@@ -50,9 +50,10 @@ def tool(name, description, props, required, view=False, readonly=False):
 TOOLS = [
     tool(
         "apartment",
-        "Все комнаты владельца и общая предварительная сумма. Не придумывай недостающие цены.",
+        "Все комнаты, общая закупка и календарь одной бригады. Показать по запросу всей квартиры. Цены не складывать с базовой сметой.",
         {},
         [],
+        view=True,
         readonly=True,
     ),
     tool(
@@ -89,6 +90,10 @@ TOOLS = [
         "choose принимает target=calm или accent. style меняет интерьер по text без изменения договора. "
         "product добавляет или убирает артикул target. restore возвращает оформление по номеру target. "
         "render делает платную картинку по просьбе. resolve готовит изменение лимита или даты по target=id варианта. "
+        "delay по подтверждённой задержке для конкретной комнаты принимает target=floor-req (ламинат), "
+        "paint-req (краска) или prep-req (подготовка) и text=новая дата ГГГГ-ММ-ДД. "
+        "Для обоев сначала рассчитай базу окраски и ламината, затем product с id обоев. paint возвращает окраску. "
+        "Для текущего варианта используй quote.grand_total_minor и schedule_view, при null запроси данные. "
         "Для смены бюджета и сроков снова требуется confirm. retry повторяет бриф, cancel прерывает расчёт.",
         {
             "room_id": ID,
@@ -107,7 +112,12 @@ TOOLS = [
 @lru_cache(maxsize=1)
 def widget():
     page = (WEB / "widget.html").read_text()
-    for token, name in [("/*THREE_BUNDLE*/", "vendor/three.js"), ("/*ROOM_BUNDLE*/", "room.js")]:
+    for token, name in [
+        ("/*STUDIO_REPORT*/", "report.js"),
+        ("/*REPORT_CSS*/", "report.css"),
+        ("/*THREE_BUNDLE*/", "vendor/three.js"),
+        ("/*ROOM_BUNDLE*/", "room.js"),
+    ]:
         page = page.replace(token, (WEB / name).read_text().replace("</script", "<\\/script"))
     return page
 
@@ -142,7 +152,7 @@ async def call(studio, owner, name, args):
     if not spec or not Draft202012Validator(spec["inputSchema"]).is_valid(args):
         raise ValueError("Проверьте название инструмента и параметры.")
     if name == "apartment":
-        return pack(studio.apartment(owner))
+        return pack({**studio.apartment(owner), "view": "apartment"})
     if name == "products":
         return pack({"products": product_list()})
     if name == "new_room":
@@ -153,7 +163,14 @@ async def call(studio, owner, name, args):
         data = await studio.change(owner, args["room_id"], command)
     else:
         data = studio.view(owner, args["room_id"])
-    return pack(await wait_room(studio, owner, data))
+    result = await wait_room(studio, owner, data)
+    plan = result.get("plan")
+    if plan:
+        result["plan"] = {
+            k: v for k, v in plan.items() if k not in ("work_plan", "schedule", "brief")
+        }
+        result["timeline"] = result["timeline"][:3]
+    return pack(result)
 
 
 def failure(i, code, message):

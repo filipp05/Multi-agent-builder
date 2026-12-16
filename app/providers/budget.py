@@ -1,12 +1,12 @@
 """Common spending guard for the Studio text and image clients."""
 
 import asyncio
-from contextlib import closing
-from decimal import Decimal, ROUND_CEILING
 import json
 import os
-from pathlib import Path
 import sqlite3
+from contextlib import closing
+from decimal import ROUND_CEILING, Decimal
+from pathlib import Path
 
 import httpx
 
@@ -16,11 +16,17 @@ from app.brief.model import ModelError
 class Budget:
     """Reserve integer microdollars before I/O, including other workers' reservations."""
 
-    def __init__(self, path: Path, limit_usd: str):
+    def __init__(self, path: Path, limit_usd: str, *, provider_limits=None):
         amount = Decimal(limit_usd)
         if not amount.is_finite() or not 0 <= amount <= 1_000_000:
             raise ValueError("Invalid MODEL_BUDGET_USD")
         self.limit = int(amount * 1_000_000)
+        self.provider_limits = {}
+        for provider, value in (provider_limits or {}).items():
+            limit = Decimal(value)
+            if not limit.is_finite() or not 0 <= limit <= 1_000_000:
+                raise ValueError("Invalid provider budget")
+            self.provider_limits[provider] = int(limit * 1_000_000)
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path)) as db:
@@ -36,7 +42,15 @@ class Budget:
 
     @classmethod
     def from_env(cls, data_dir):
-        return cls(Path(data_dir) / "studio-usage.sqlite3", os.getenv("MODEL_BUDGET_USD", "5"))
+        return cls(
+            Path(data_dir) / "studio-usage.sqlite3",
+            os.getenv("MODEL_BUDGET_USD", "5"),
+            provider_limits={
+                p: os.environ[p + "_BUDGET_USD"]
+                for p in ("GEMINI", "OPENAI")
+                if p + "_BUDGET_USD" in os.environ
+            },
+        )
 
     def reserve(self, model: str, micros: int) -> int:
         with closing(sqlite3.connect(self.path)) as db, db:
@@ -44,6 +58,14 @@ class Budget:
             (spent,) = db.execute("SELECT coalesce(sum(micros), 0) FROM studio_spend").fetchone()
             if spent + micros > self.limit:
                 raise ModelError("quota", {"reason": "deployment_budget"})
+            provider = "GEMINI" if model.lower().startswith("gemini-") else "OPENAI"
+            if provider in self.provider_limits:
+                (usage,) = db.execute(
+                    "SELECT coalesce(sum(micros),0) FROM studio_spend WHERE (model LIKE 'gemini-%')=?",
+                    (provider == "GEMINI",),
+                ).fetchone()
+                if usage + micros > self.provider_limits[provider]:
+                    raise ModelError("quota", {"reason": "provider_budget"})
             return db.execute(
                 "INSERT INTO studio_spend(model, micros, status) VALUES (?, ?, 'reserved')",
                 (model, micros),

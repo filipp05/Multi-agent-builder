@@ -2,8 +2,8 @@
 
 import hmac
 import os
-from pathlib import Path
 import re
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -11,8 +11,9 @@ from pydantic import Field
 
 from app.brief.model import ModelError
 from app.pipeline import ERRORS
-from app.studio.schema import Change, NewRoom
+from app.project_evidence import Document, Quotes, compare_quotes, measurements
 from app.studio.catalog import product_list
+from app.studio.schema import Change, NewRoom
 
 WEB = Path(__file__).with_name("web")
 router = APIRouter()
@@ -51,7 +52,15 @@ async def page(request: Request):
 @router.get("/studio/assets/{name:path}", include_in_schema=False)
 async def asset(request: Request, name: str):
     identity(request)
-    if name not in {"studio.css", "studio.js", "vendor/three.js", "room.js"}:
+    if name not in {
+        "documents.js",
+        "report.css",
+        "report.js",
+        "studio.css",
+        "studio.js",
+        "vendor/three.js",
+        "room.js",
+    }:
         raise HTTPException(404)
     return FileResponse(WEB / name)
 
@@ -87,3 +96,15 @@ async def update(request: Request, rid: str, command: Change):
         return await request.app.state.studio.change(identity(request), rid, command)
     except ModelError as e:
         raise HTTPException(503, ERRORS.get(e.code, "Провайдер временно недоступен")) from None
+
+
+@router.post("/studio/api/documents/measure")
+def measure(request: Request, document: Document):
+    identity(request)
+    return measurements(document)
+
+
+@router.post("/studio/api/documents/compare")
+def compare_documents(request: Request, quotes: Quotes):
+    identity(request)
+    return compare_quotes(quotes.documents)

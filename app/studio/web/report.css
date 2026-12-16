@@ -1,0 +1,161 @@
+.rr-report {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 14px 0;
+  color: #25392f;
+  font:
+    14px/1.48 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.rr-report * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.rr-report .rr-hero {
+  padding: 20px;
+  border-radius: 20px;
+  background: linear-gradient(122deg, #163d32, #376758);
+  color: #fff;
+}
+.rr-eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.07em;
+  color: #e3efda;
+}
+.rr-price {
+  font-size: clamp(23px, 5vw, 36px);
+  font-weight: 620;
+  letter-spacing: -0.04em;
+  margin: 4px 0;
+}
+.rr-balance,
+.rr-end {
+  font-size: 13px;
+}
+.rr-track {
+  height: 5px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #ffffff30;
+  margin: 9px 0 12px;
+}
+.rr-under,
+.rr-over {
+  height: 100%;
+  background: #c9e6be;
+}
+.rr-over {
+  background: #ffbb98;
+}
+.rr-compare,
+.rr-report details {
+  background: #f5f7f2;
+  border: 1px solid #e1e6de;
+  padding: 13px 15px;
+  border-radius: 15px;
+}
+.rr-report details details,
+.rr-compare details {
+  border: none;
+  padding: 8px 0 0;
+}
+.rr-report summary {
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  min-height: 26px;
+}
+.rr-small {
+  color: #53665c;
+  font-size: 12px;
+  line-height: 1.55;
+  margin-top: 3px;
+}
+.rr-warn {
+  padding: 10px 13px;
+  border-radius: 10px;
+  color: #794224;
+  background: #fff0df;
+}
+.rr-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 3px 12px;
+  border-bottom: 1px solid #dfe5dc;
+  padding: 9px 0;
+}
+.rr-row > div {
+  flex: 1 1 155px;
+}
+.rr-row > b {
+  font-variant-numeric: tabular-nums;
+}
+.rr-row:last-child {
+  border: 0;
+}
+.rr-task {
+  position: relative;
+  margin: 0 6px;
+  padding: 12px 0 4px 20px;
+  border-left: 1px solid #abbfb2;
+  font-size: 13px;
+}
+.rr-task:before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 17px;
+  width: 9px;
+  height: 9px;
+  background: #336450;
+  border-radius: 50%;
+}
+.rr-task:last-of-type {
+  margin-bottom: 10px;
+}
+.rr-dot {
+  display: inline-block;
+  width: 25px;
+  height: 25px;
+  border: 1px solid #0002;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+.rr-inputs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.rr-report :is(select, input, textarea, button) {
+  border: 1px solid #c9d6cd;
+  padding: 10px;
+  border-radius: 10px;
+  max-width: 100%;
+  color: #214433;
+  background: white;
+  font: inherit;
+}
+.rr-report button {
+  cursor: pointer;
+  font-weight: 600;
+}
+.rr-report button:hover {
+  background: #e8f1e7;
+}
+@media print {
+  .rr-report button,
+  .rr-inputs {
+    display: none;
+  }
+  .rr-task,
+  .rr-row {
+    break-inside: avoid;
+  }
+}

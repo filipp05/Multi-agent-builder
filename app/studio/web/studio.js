@@ -125,8 +125,8 @@ async function load() {
       const root = $("flat");
       root.replaceChildren();
       add(root, "h1", "Моя квартира");
-      add(root, "h2", money(f.total_minor));
-      note(root, f.note);
+      add(root, "h2", money(f.portfolio?.selected?.grand_total_minor));
+      window.StudioReport.apartment(root, f, true);
       if (f.missing.length)
         note(
           root,
@@ -426,7 +426,7 @@ function controls(r, previous) {
             );
           if (!preview.deadline_met) note(row, "Позже срока", "warn");
         }
-        if (p.concept !== option.id)
+        if (p.concept !== option.id || (p.total_minor && !r.quote))
           button(
             row,
             preview?.choices ? "Выбрать эту корзину" : "Рассчитать вариант",
@@ -506,7 +506,13 @@ function report(r) {
     ),
   );
   if (!p.total_minor) return;
-  const grid = add(root, "div", "", "grid");
+  window.StudioDocs.actions(root, r);
+  const details = add(root, "div");
+  window.StudioReport.room(details, r, { act });
+
+  const base = add(root, "details");
+  add(base, "summary", "Исходный расчёт и контроль");
+  const grid = add(base, "div", "", "grid");
   const a = add(grid, "div", "", "card pad");
   add(a, "h3", "Расчёт под окраску · учебные цены");
   line(a, "С резервом", money(p.total_minor));
@@ -568,7 +574,7 @@ function catalog(r) {
   add(root, "h2", "Товары из магазинов");
   note(
     root,
-    "Цены из снимка 16 декабря 2026 года. Подборка не меняет учебную смету и график. Наличие уточните у продавца.",
+    "Цены из снимка 16 декабря 2026 года. Вариант подставляет товары вместо учебных позиций. Наличие уточните у продавца.",
   );
   const list = r.shopping.items;
   if (list.length) {
@@ -641,13 +647,15 @@ function render(data) {
     }[data.plan?.status] || data.label;
   const amount = $("amount");
   amount.replaceChildren();
-  if (data.total_minor != null) {
-    add(amount, "strong", money(data.total_minor));
-    add(amount, "small", "Учебная смета · с резервом");
+  if (data.quote?.grand_total_minor != null) {
+    add(amount, "strong", money(data.quote.grand_total_minor));
+    add(amount, "small", "Ваш вариант · предварительно");
   } else if (data.budget_minor)
     add(amount, "small", "Бюджет " + money(data.budget_minor));
   media(data);
   controls(data, previous);
+  if (data.scene?.wallpaper)
+    button($("flow"), "Вернуться к окраске", () => act("paint"));
   report(data);
   catalog(data);
   checkLater();
@@ -655,6 +663,7 @@ function render(data) {
 $("new").onclick = () => {
   location.hash = "new";
   $("create").reset();
+  $("extracted").replaceChildren();
 };
 $("example").onclick = () => {
   const f = $("create").elements;
@@ -683,7 +692,7 @@ $("create").onsubmit = async (e) => {
   for (const k in fields) if (!fields[k]) delete fields[k];
   if (rub) fields.budget_minor = Number(rub) * 100;
   busy = true;
-  const btn = e.target.querySelector("button");
+  const btn = e.target.querySelector("button.primary");
   btn.disabled = true;
   try {
     const r = await request("/rooms", {

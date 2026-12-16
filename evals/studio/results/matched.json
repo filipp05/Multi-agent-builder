@@ -1,0 +1,517 @@
+{
+  "version": 1,
+  "started_utc": "2026-12-16T00:34:15.059146+00:00",
+  "model": "gpt-6.1-terra",
+  "protocol_sha256": "864731c012dc3c9b58cf7312d4f7f27bb3a582353c3dbd7eeb19cce8e897bea8",
+  "max_output_tokens_per_turn": 1536,
+  "arm_timeout_s": 120,
+  "arm_reservation_micros": 80000,
+  "ledger_limit_micros": 1000000,
+  "planned_pairs": 12,
+  "pairs": [
+    {
+      "case": "accent-affordable",
+      "repeat": 1,
+      "order": [
+        "single",
+        "team"
+      ],
+      "input_sha256": "17c1195ab4c069075391a2cbc83209fb31bc20d7f88eadc41cd33964486c059d",
+      "basket_count": 54,
+      "oracle": [
+        "B03"
+      ],
+      "single": {
+        "input_tokens": 3188,
+        "output_tokens": 90,
+        "draft": "B03",
+        "final": "B03",
+        "error": null,
+        "wall_ms": 7830,
+        "calls": 2,
+        "charged_or_reserved_micros": 3638,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      },
+      "team": {
+        "input_tokens": 3154,
+        "output_tokens": 93,
+        "draft": "B03",
+        "final": "B03",
+        "error": null,
+        "wall_ms": 5596,
+        "calls": 2,
+        "charged_or_reserved_micros": 3619,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      }
+    },
+    {
+      "case": "tight-budget",
+      "repeat": 1,
+      "order": [
+        "team",
+        "single"
+      ],
+      "input_sha256": "9f4bd3cc76932851b3e52fc465f6678b9a0c14533ec5fda399d50f363555865d",
+      "basket_count": 54,
+      "oracle": [
+        "B28"
+      ],
+      "team": {
+        "input_tokens": 3154,
+        "output_tokens": 113,
+        "draft": "B28",
+        "final": "B28",
+        "error": null,
+        "wall_ms": 4955,
+        "calls": 2,
+        "charged_or_reserved_micros": 3719,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      },
+      "single": {
+        "input_tokens": 3187,
+        "output_tokens": 104,
+        "draft": "B28",
+        "final": "B28",
+        "error": null,
+        "wall_ms": 6023,
+        "calls": 2,
+        "charged_or_reserved_micros": 3707,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      }
+    },
+    {
+      "case": "tight-deadline",
+      "repeat": 1,
+      "order": [
+        "single",
+        "team"
+      ],
+      "input_sha256": "0879a6194ec653fd05fcf4b0ef2f7d00a5c52e7c46397b39bebf6908ca3f08c2",
+      "basket_count": 54,
+      "oracle": [
+        "B28"
+      ],
+      "single": {
+        "input_tokens": 3200,
+        "output_tokens": 110,
+        "draft": "B28",
+        "final": "B28",
+        "error": null,
+        "wall_ms": 6838,
+        "calls": 2,
+        "charged_or_reserved_micros": 3750,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      },
+      "team": {
+        "input_tokens": 3154,
+        "output_tokens": 95,
+        "draft": "B28",
+        "final": "B28",
+        "error": null,
+        "wall_ms": 5651,
+        "calls": 2,
+        "charged_or_reserved_micros": 3629,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      }
+    },
+    {
+      "case": "late-start",
+      "repeat": 1,
+      "order": [
+        "team",
+        "single"
+      ],
+      "input_sha256": "b0464ce3fdff85ec6ed6666a0d07f734a2324a7b4204f074653f91df5fea3f76",
+      "basket_count": 54,
+      "oracle": [
+        "B24"
+      ],
+      "team": {
+        "input_tokens": 3154,
+        "output_tokens": 93,
+        "draft": "B24",
+        "final": "B24",
+        "error": null,
+        "wall_ms": 6728,
+        "calls": 2,
+        "charged_or_reserved_micros": 3619,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      },
+      "single": {
+        "input_tokens": 3196,
+        "output_tokens": 102,
+        "draft": "B24",
+        "final": "B24",
+        "error": null,
+        "wall_ms": 7438,
+        "calls": 2,
+        "charged_or_reserved_micros": 3706,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      }
+    },
+    {
+      "case": "cannot-afford",
+      "repeat": 1,
+      "order": [
+        "single",
+        "team"
+      ],
+      "input_sha256": "3ccfcf5a1dfdb596517d8592a44f7cbbb66864d2c8e59f9aea5ff8a6f44dadb7",
+      "basket_count": 54,
+      "oracle": [
+        "adjust"
+      ],
+      "single": {
+        "input_tokens": 3183,
+        "output_tokens": 80,
+        "draft": "adjust",
+        "final": "adjust",
+        "error": null,
+        "wall_ms": 4311,
+        "calls": 2,
+        "charged_or_reserved_micros": 3583,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      },
+      "team": {
+        "input_tokens": 3151,
+        "output_tokens": 75,
+        "draft": "adjust",
+        "final": "adjust",
+        "error": null,
+        "wall_ms": 4213,
+        "calls": 2,
+        "charged_or_reserved_micros": 3526,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      }
+    },
+    {
+      "case": "no-confirmed-delivery",
+      "repeat": 1,
+      "order": [
+        "team",
+        "single"
+      ],
+      "input_sha256": "bf31abc7b5dfb4c07223ecdf81491a147fb51808689e4435c38cc07da4d2289b",
+      "basket_count": 0,
+      "oracle": [
+        "clarify"
+      ],
+      "team": {
+        "input_tokens": 615,
+        "output_tokens": 109,
+        "draft": "clarify",
+        "final": "clarify",
+        "error": null,
+        "wall_ms": 3472,
+        "calls": 2,
+        "charged_or_reserved_micros": 1160,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      },
+      "single": {
+        "input_tokens": 633,
+        "output_tokens": 83,
+        "draft": "clarify",
+        "final": "clarify",
+        "error": null,
+        "wall_ms": 4438,
+        "calls": 2,
+        "charged_or_reserved_micros": 1048,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      }
+    },
+    {
+      "case": "accent-affordable",
+      "repeat": 2,
+      "order": [
+        "team",
+        "single"
+      ],
+      "input_sha256": "17c1195ab4c069075391a2cbc83209fb31bc20d7f88eadc41cd33964486c059d",
+      "basket_count": 54,
+      "oracle": [
+        "B03"
+      ],
+      "team": {
+        "input_tokens": 3154,
+        "output_tokens": 97,
+        "draft": "B03",
+        "final": "B03",
+        "error": null,
+        "wall_ms": 4730,
+        "calls": 2,
+        "charged_or_reserved_micros": 3639,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      },
+      "single": {
+        "input_tokens": 3189,
+        "output_tokens": 88,
+        "draft": "B03",
+        "final": "B03",
+        "error": null,
+        "wall_ms": 5313,
+        "calls": 2,
+        "charged_or_reserved_micros": 3629,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      }
+    },
+    {
+      "case": "tight-budget",
+      "repeat": 2,
+      "order": [
+        "single",
+        "team"
+      ],
+      "input_sha256": "9f4bd3cc76932851b3e52fc465f6678b9a0c14533ec5fda399d50f363555865d",
+      "basket_count": 54,
+      "oracle": [
+        "B28"
+      ],
+      "single": {
+        "input_tokens": 3200,
+        "output_tokens": 109,
+        "draft": "B28",
+        "final": "B28",
+        "error": null,
+        "wall_ms": 7241,
+        "calls": 2,
+        "charged_or_reserved_micros": 3745,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      },
+      "team": {
+        "input_tokens": 3154,
+        "output_tokens": 97,
+        "draft": "B28",
+        "final": "B28",
+        "error": null,
+        "wall_ms": 5589,
+        "calls": 2,
+        "charged_or_reserved_micros": 3639,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      }
+    },
+    {
+      "case": "tight-deadline",
+      "repeat": 2,
+      "order": [
+        "team",
+        "single"
+      ],
+      "input_sha256": "0879a6194ec653fd05fcf4b0ef2f7d00a5c52e7c46397b39bebf6908ca3f08c2",
+      "basket_count": 54,
+      "oracle": [
+        "B28"
+      ],
+      "team": {
+        "input_tokens": 3154,
+        "output_tokens": 94,
+        "draft": "B28",
+        "final": "B28",
+        "error": null,
+        "wall_ms": 4934,
+        "calls": 2,
+        "charged_or_reserved_micros": 3624,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      },
+      "single": {
+        "input_tokens": 3193,
+        "output_tokens": 100,
+        "draft": "B28",
+        "final": "B28",
+        "error": null,
+        "wall_ms": 5768,
+        "calls": 2,
+        "charged_or_reserved_micros": 3693,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      }
+    },
+    {
+      "case": "late-start",
+      "repeat": 2,
+      "order": [
+        "single",
+        "team"
+      ],
+      "input_sha256": "b0464ce3fdff85ec6ed6666a0d07f734a2324a7b4204f074653f91df5fea3f76",
+      "basket_count": 54,
+      "oracle": [
+        "B24"
+      ],
+      "single": {
+        "input_tokens": 3198,
+        "output_tokens": 106,
+        "draft": "B24",
+        "final": "B24",
+        "error": null,
+        "wall_ms": 6156,
+        "calls": 2,
+        "charged_or_reserved_micros": 3728,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      },
+      "team": {
+        "input_tokens": 3154,
+        "output_tokens": 91,
+        "draft": "B24",
+        "final": "B24",
+        "error": null,
+        "wall_ms": 4730,
+        "calls": 2,
+        "charged_or_reserved_micros": 3609,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      }
+    },
+    {
+      "case": "cannot-afford",
+      "repeat": 2,
+      "order": [
+        "team",
+        "single"
+      ],
+      "input_sha256": "3ccfcf5a1dfdb596517d8592a44f7cbbb66864d2c8e59f9aea5ff8a6f44dadb7",
+      "basket_count": 54,
+      "oracle": [
+        "adjust"
+      ],
+      "team": {
+        "input_tokens": 3151,
+        "output_tokens": 69,
+        "draft": "adjust",
+        "final": "adjust",
+        "error": null,
+        "wall_ms": 4135,
+        "calls": 2,
+        "charged_or_reserved_micros": 3496,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      },
+      "single": {
+        "input_tokens": 3185,
+        "output_tokens": 84,
+        "draft": "adjust",
+        "final": "adjust",
+        "error": null,
+        "wall_ms": 3937,
+        "calls": 2,
+        "charged_or_reserved_micros": 3605,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      }
+    },
+    {
+      "case": "no-confirmed-delivery",
+      "repeat": 2,
+      "order": [
+        "single",
+        "team"
+      ],
+      "input_sha256": "bf31abc7b5dfb4c07223ecdf81491a147fb51808689e4435c38cc07da4d2289b",
+      "basket_count": 0,
+      "oracle": [
+        "clarify"
+      ],
+      "single": {
+        "input_tokens": 633,
+        "output_tokens": 88,
+        "draft": "clarify",
+        "final": "clarify",
+        "error": null,
+        "wall_ms": 3634,
+        "calls": 2,
+        "charged_or_reserved_micros": 1073,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      },
+      "team": {
+        "input_tokens": 615,
+        "output_tokens": 96,
+        "draft": "clarify",
+        "final": "clarify",
+        "error": null,
+        "wall_ms": 4233,
+        "calls": 2,
+        "charged_or_reserved_micros": 1095,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      }
+    }
+  ],
+  "complete": true,
+  "summary": {
+    "single": {
+      "draft_optimal": 12,
+      "admissible": 12,
+      "optimal": 12,
+      "calls": 24,
+      "input_tokens": 33185,
+      "output_tokens": 1144,
+      "wall_ms": 68927,
+      "charged_or_reserved_micros": 38905,
+      "errors": 0,
+      "corrected": 0,
+      "regressed": 0
+    },
+    "team": {
+      "draft_optimal": 12,
+      "admissible": 12,
+      "optimal": 12,
+      "calls": 24,
+      "input_tokens": 32764,
+      "output_tokens": 1122,
+      "wall_ms": 58966,
+      "charged_or_reserved_micros": 38374,
+      "errors": 0,
+      "corrected": 0,
+      "regressed": 0
+    },
+    "paired_optimal": {
+      "single_only": 0,
+      "team_only": 0,
+      "both": 12,
+      "neither": 0,
+      "errors": 0
+    }
+  }
+}

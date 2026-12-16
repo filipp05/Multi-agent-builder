@@ -68,6 +68,8 @@ class Change(Strict):
         "restore",
         "render",
         "resolve",
+        "delay",
+        "paint",
         "cancel",
     ]
     version: int = Field(ge=1)

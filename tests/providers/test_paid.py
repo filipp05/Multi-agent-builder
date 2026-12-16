@@ -346,3 +346,20 @@ async def test_request_and_response_size_limits(budget):
     with pytest.raises(ModelError, match="output_limit"):
         await client.generate(ModelRequest("", {}, DELAY_SCHEMA))
     assert charges(budget) == [("reserved", charges(budget)[0][1])]
+
+
+def test_provider_ledgers_include_inflight_models_and_restarts(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODEL_BUDGET_USD", "3")
+    monkeypatch.setenv("OPENAI_BUDGET_USD", "1")
+    monkeypatch.setenv("GEMINI_BUDGET_USD", "2.5")
+    b = Budget.from_env(tmp_path)
+    b.reserve("gpt-example", 999999)
+    with pytest.raises(ModelError):
+        Budget.from_env(tmp_path).reserve("gpt-other", 2)
+    hold = b.reserve("gemini-example", 2000000)
+    with pytest.raises(ModelError):
+        b.reserve("gemini-example", 2)
+    b.settle(hold, 1000)
+    monkeypatch.setenv("GEMINI_BUDGET_USD", "0")
+    with pytest.raises(ModelError):
+        Budget.from_env(tmp_path).reserve("gemini-example", 1)

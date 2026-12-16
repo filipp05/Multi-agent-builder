@@ -7,6 +7,9 @@
     <link rel="stylesheet" href="/studio/assets/studio.css" />
     <script defer src="/studio/assets/vendor/three.js"></script>
     <script defer src="/studio/assets/room.js"></script>
+    <link rel="stylesheet" href="/studio/assets/report.css" />
+    <script defer src="/studio/assets/report.js"></script>
+    <script defer src="/studio/assets/documents.js"></script>
     <script defer src="/studio/assets/studio.js"></script>
   </head>
   <body>
@@ -27,6 +30,21 @@
           <button id="example">Заполнить пример гостиной</button>
         </div>
         <form id="create">
+          <details class="wide" id="import">
+            <summary>Есть обмер или две сметы? Загрузить документы</summary>
+            <p>
+              Один обмер или 2–3 сметы в PDF с текстом до 10 страниц и 750 КБ
+              каждый. Данные разбираются на сервере без передачи PDF в модель.
+              Удалите персональные данные.
+            </p>
+            <input id="files" type="file" accept="application/pdf" multiple />
+            <textarea
+              id="measures"
+              placeholder="Или вставьте обмер. Например, длина 5 м, ширина 4 м, высота 2,7 м, проёмы 3 м²"
+            ></textarea>
+            <button type="button" id="extract">Разобрать</button>
+            <div id="extracted" aria-live="polite"></div>
+          </details>
           <label
             >Название<input
               name="name"
@@ -100,9 +118,9 @@
           </details>
           <button class="primary wide">Создать и уточнить требования</button>
           <small class="wide"
-            >Учебные расценки для окраски и ламината. Товары из магазинов можно
-            подобрать отдельно. Текст будет передан выбранной модели. Не вводите
-            личные данные.</small
+            >Учебные расценки для окраски и ламината. Вариант с обоями и
+            товарами магазина можно рассчитать после выбора концепции. Текст
+            будет передан выбранной модели. Не вводите личные данные.</small
           >
         </form>
       </section>

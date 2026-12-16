@@ -4,6 +4,7 @@ import asyncio
 import base64
 import binascii
 import json
+from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
@@ -12,8 +13,12 @@ from app.brief.model import ModelError, ModelRequest
 from app.brief.presentation import present
 from app.brief.repository import Conflict
 from app.brief.types import CommandMeta
+from app.execution import Event, forecast, record_event
 from app.pipeline import ACTIVE, ERRORS
+from app.studio.apartment import portfolio
 from app.studio.catalog import product_list, shopping
+from app.studio.quote import quote
+from app.studio.reporting import compact_plan, compare, timeline_entry
 from app.studio.schema import Change, Finish, NewRoom, scene_from
 from app.studio.store import Store, digest
 
@@ -73,6 +78,13 @@ def summary(plan):
     d = documents(plan["bundle"])
     complete = plan["status"] in {"constraints_unresolved", "completed"}
     return dict(
+        brief=d.get("brief", {}),
+        work_plan=d.get("work_plan", {}),
+        estimate=d.get("estimate", {}),
+        schedule=d.get("schedule", {}),
+        offers=plan["bundle"].get("offers", []),
+        sources=plan["bundle"].get("sources", []),
+        attempts=plan.get("basket_attempts", []),
         status=plan["status"],
         run=plan["run_id"],
         error=plan.get("error"),
@@ -110,7 +122,8 @@ class Studio:
         room = self.store.room(owner, rid)
         pid = room["project"]
         brief = present(self.state.repo.get_project(pid))
-        plan = summary(self.state.pipeline.current(pid))
+        current = self.state.pipeline.current(pid)
+        plan = summary(current)
         versions = self.store.versions(rid)
         finish = versions[0]["finish"]
         values = brief["draft"]["values"]
@@ -122,12 +135,25 @@ class Studio:
         key = visual_key(rid, raw, self.images.model)
         job = self.store.job(rid, key)
         latest = self.store.job(rid)
+        # Reuse an already paid plan only within the very same confirmed brief.
+        if (
+            plan
+            and plan["total_minor"] is not None
+            and (plan["concept"] == "accent") != (finish["layout"] == "diagonal")
+        ):
+            for old in self.state.pipeline.store.history(pid):
+                if (
+                    old["source_brief_id"] == current["source_brief_id"]
+                    and old["status"] in {"completed", "constraints_unresolved"}
+                    and (old["selected_concept_id"] == "accent") == (finish["layout"] == "diagonal")
+                ):
+                    plan = summary(old)
+                    plan["tradeoffs"] = []
+                    break
         price = plan["total_minor"] if plan else None
         message = None
         if raw and raw["wallpaper"]:
-            message = (
-                "Для обоев пересчитайте работы и клей. Базовый план под окраску сохранён отдельно."
-            )
+            message = "Для обоев используйте вариант с отделкой. Базовый план под окраску сохранён отдельно."
         elif (
             plan
             and plan["concept"]
@@ -136,7 +162,7 @@ class Studio:
             message = "Укладка изменилась. Выберите соответствующий расчёт для новой сметы."
         if message:
             price = None
-        return dict(
+        result = dict(
             id=rid,
             name=room["name"],
             version=room["version"],
@@ -162,19 +188,34 @@ class Studio:
             resume=bool(brief.get("plan_resolution")),
         )
 
+        result.update(quote=None, delays={}, alternatives=[], timeline=[], comparison=None)
+        if plan and plan["total_minor"] is not None and raw:
+            result["delays"], result["alternatives"] = self.store.deliveries(rid, plan["run"])
+            if (plan["concept"] == "accent") == (finish["layout"] == "diagonal"):
+                result["quote"] = quote(raw, plan)
+            result["schedule_view"] = portfolio([result])["selected"]["schedule"]
+        if plan:
+            compact_plan(plan)
+        result["timeline"] = self.store.comparisons(rid)
+        result["comparison"] = compare(result)
+        return result
+
     def apartment(self, owner):
         states = [self.view(owner, x["id"]) for x in self.store.rooms(owner)]
         rooms = [
             {k: v[k] for k in ("id", "name", "version", "total_minor", "label", "budget_minor")}
             for v in states
         ]
+        for card, room in zip(rooms, states):
+            card["total_minor"] = room["quote"]["grand_total_minor"] if room.get("quote") else None
         missing = [v["name"] for v in rooms if v["total_minor"] is None]
         total = sum(v["total_minor"] for v in rooms) if rooms and not missing else None
         return dict(
+            portfolio=portfolio(states[::-1]) if states else None,
             rooms=rooms,
             missing=missing,
             total_minor=total,
-            note="Сумма учебных смет комнат с резервом и раздельной доставкой. Витрина считается отдельно.",
+            note="Сумма вариантов с резервом, отдельными доставками и выбранной мебелью. Общая закупка показана до подтверждения.",
         )
 
     async def create(self, owner, body: NewRoom, aid: str):
@@ -264,9 +305,18 @@ class Studio:
         raw = state["scene"]
         note = cmd.text
         render = None
-        if a in {"confirm", "design", "choose", "render", "product", "restore", "style"} and (
-            state["status"] in {"running", "queued"} or plan and plan["status"] in ACTIVE
-        ):
+        delivery_update = None
+        if a in {
+            "confirm",
+            "design",
+            "choose",
+            "render",
+            "product",
+            "restore",
+            "style",
+            "paint",
+            "delay",
+        } and (state["status"] in {"running", "queued"} or plan and plan["status"] in ACTIVE):
             raise Conflict("Дождитесь текущего расчёта")
         if a in {"confirm", "retry", "edit", "answer", "cancel"}:
             extra = {}
@@ -304,7 +354,10 @@ class Studio:
                     raise ValueError("Нужен существующий вариант")
                 style = dict(self.store.versions(rid)[0]["finish"])
                 style.update(layout="diagonal" if cmd.target == "accent" else "straight")
-                if len(self.store.versions(rid)) == 1 and concept["colors"]:
+                existing_palettes = {c["colors"][0] for c in plan["options"] if c.get("colors")}
+                if concept["colors"] and (
+                    style["wall"] == Finish().wall or style["wall"] in existing_palettes
+                ):
                     colour = concept["colors"][0]
                     if isinstance(colour, str) and colour.startswith("#") and len(colour) == 7:
                         style["wall"] = colour
@@ -315,7 +368,7 @@ class Studio:
                 meta.action_id,
                 v,
                 cmd.target if choose else None,
-                plan["run"] if choose else None,
+                self.state.pipeline.current(pid)["run_id"] if choose else None,
                 use_preview=bool(
                     choose
                     and any(
@@ -330,6 +383,57 @@ class Studio:
             if not style:
                 raise ValueError("Версия не найдена")
             note = "Возврат к интерьеру " + cmd.target
+        elif a == "paint":
+            style = dict(self.store.versions(rid)[0]["finish"])
+            style.update(
+                wallpaper=False,
+                products=[i for i in style["products"] if PRODUCTS[i]["category"] != "wallpaper"],
+            )
+            note = "Вернуться к окраске"
+        elif a == "delay":
+            if not plan or plan["total_minor"] is None:
+                raise Conflict("Сначала рассчитайте базовый план")
+            if cmd.target not in {"prep-req", "paint-req", "floor-req"}:
+                raise ValueError("Укажите позицию поставки из базовой сметы")
+            try:
+                delivery = date.fromisoformat(cmd.text)
+            except ValueError:
+                raise ValueError("Дата поставки нужна в формате ГГГГ-ММ-ДД") from None
+            if delivery.isoformat() <= plan["brief"]["start_date"]:
+                raise ValueError("Укажите дату позже начала ремонта")
+            dates = dict(state["delays"])
+            if delivery.isoformat() <= dates.get(cmd.target, ""):
+                raise ValueError("Новая дата должна быть позже зарегистрированной")
+            dates[cmd.target] = delivery.isoformat()
+            source = self.state.pipeline.store.get(pid, plan["run"])["bundle"]
+            # Forecast on a temporary journal. Save room dates and version atomically.
+            journal = {"events": [], "version": 0, "selected": None, "forecast": None}
+            for key, day in dates.items():
+                event = Event(
+                    run_id=plan["run"],
+                    version=journal["version"],
+                    kind="delayed",
+                    target=key,
+                    available_on=date.fromisoformat(day),
+                    action_id=meta.action_id,
+                )
+                try:
+                    record_event(source, journal, event)
+                except ValueError:
+                    if key == cmd.target:
+                        raise
+                    # A different offer can already have a later delivery.
+            options = (await forecast(source, journal))["options"]
+            fields = (
+                "finish_at",
+                "total_minor",
+                "changed_purchases",
+                "deadline_status",
+                "budget_status",
+                "audit_status",
+            )
+            delivery_update = (dates, plan["run"], [{k: x[k] for k in fields} for x in options])
+            note = "Новая дата поставки " + cmd.text
         elif a == "product":
             style = select_product(self.store.versions(rid)[0]["finish"], cmd.target)
             note = PRODUCTS[cmd.target]["name"]
@@ -346,7 +450,19 @@ class Studio:
             if state["previous_image"]:
                 refs.append(self.picture(owner, rid, state["previous_image"]).read_bytes())
             render = visual_key(rid, raw, self.images.model)
-        self.store.apply(room, cmd.action_id, fingerprint, style, note, render)
+        if style and a == "choose":
+            style["description"] = concept["description"]
+        previous = timeline_entry(state) if state["quote"] else None
+        self.store.apply(
+            room,
+            cmd.action_id,
+            fingerprint,
+            style,
+            note,
+            render,
+            before=previous,
+            delivery=delivery_update,
+        )
         if render:
             task = asyncio.create_task(self._render(raw, render, refs))
             self.rendering[rid] = task

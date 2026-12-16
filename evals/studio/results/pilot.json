@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "started_utc": "2026-12-16T00:33:30.125411+00:00",
+  "model": "gpt-6.1-terra",
+  "protocol_sha256": "864731c012dc3c9b58cf7312d4f7f27bb3a582353c3dbd7eeb19cce8e897bea8",
+  "max_output_tokens_per_turn": 1536,
+  "arm_timeout_s": 120,
+  "arm_reservation_micros": 80000,
+  "ledger_limit_micros": 1000000,
+  "planned_pairs": 1,
+  "pairs": [
+    {
+      "case": "accent-affordable",
+      "repeat": 1,
+      "order": [
+        "single",
+        "team"
+      ],
+      "input_sha256": "17c1195ab4c069075391a2cbc83209fb31bc20d7f88eadc41cd33964486c059d",
+      "basket_count": 54,
+      "oracle": [
+        "B03"
+      ],
+      "single": {
+        "input_tokens": 3183,
+        "output_tokens": 88,
+        "draft": "B03",
+        "final": "B03",
+        "error": null,
+        "wall_ms": 8271,
+        "calls": 2,
+        "charged_or_reserved_micros": 3623,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      },
+      "team": {
+        "input_tokens": 3154,
+        "output_tokens": 94,
+        "draft": "B03",
+        "final": "B03",
+        "error": null,
+        "wall_ms": 5742,
+        "calls": 2,
+        "charged_or_reserved_micros": 3624,
+        "draft_optimal": true,
+        "optimal": true,
+        "admissible": true
+      }
+    }
+  ],
+  "complete": true,
+  "summary": {
+    "single": {
+      "draft_optimal": 1,
+      "admissible": 1,
+      "optimal": 1,
+      "calls": 2,
+      "input_tokens": 3183,
+      "output_tokens": 88,
+      "wall_ms": 8271,
+      "charged_or_reserved_micros": 3623,
+      "errors": 0,
+      "corrected": 0,
+      "regressed": 0
+    },
+    "team": {
+      "draft_optimal": 1,
+      "admissible": 1,
+      "optimal": 1,
+      "calls": 2,
+      "input_tokens": 3154,
+      "output_tokens": 94,
+      "wall_ms": 5742,
+      "charged_or_reserved_micros": 3624,
+      "errors": 0,
+      "corrected": 0,
+      "regressed": 0
+    },
+    "paired_optimal": {
+      "single_only": 0,
+      "team_only": 0,
+      "both": 1,
+      "neither": 0,
+      "errors": 0
+    }
+  }
+}
