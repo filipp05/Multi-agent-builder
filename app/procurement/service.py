@@ -145,7 +145,24 @@ async def run(bundle, *, choices=None, model=None, rates=None, new_id=lambda: st
 
 def verify(bundle, procurement, estimate, rates=None):
     rates = rates or load('rates.json')
-    _, _, _, context = contexts_from(bundle, rates)
+    identity, upstream, _, context = contexts_from(bundle, rates)
+    schema = schema_items('artifacts')
+    for kind, doc in [('procurement', procurement), ('estimate', estimate)]:
+        if doc.get('kind') != kind:
+            raise ValueError(f'Ожидается документ {kind}')
+        # The top-level oneOf reports the entire artifact as the offending value.
+        variant = next(item for item in schema.schema['oneOf'] if kind in item['properties']['kind']['enum'])
+        error = next(schema.evolve(schema=variant).iter_errors(doc), None)
+        if error:
+            raise ValueError(f'Некорректное поле {kind}{error.json_path[1:]} — {error.message[:180]}')
+        if any(doc[key] != value for key, value in identity.items()):
+            raise ValueError(f'{kind} относится к другому запуску или версии')
+    index([*upstream, procurement, estimate], 'artifact_id')
+    parents = set(context['input_artifact_ids'])
+    if set(procurement['input_artifact_ids']) != parents:
+        raise ValueError('Закупки не связаны с текущим планом работ')
+    if set(estimate['input_artifact_ids']) != parents | {procurement['artifact_id']}:
+        raise ValueError('Смета не связана с текущим планом работ и закупками')
     return check.verify(context, procurement, estimate, rates)
 
 
