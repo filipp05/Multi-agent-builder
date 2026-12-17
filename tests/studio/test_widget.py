@@ -143,7 +143,7 @@ def test_missing_geometry_limits_and_safe_history(host):
             "name": unsafe,
             "limits": "Смета устарела",
             "questions": [{"message": "Какая высота стен?"}],
-            "versions": [{"revision": 1, "note": unsafe}],
+            "versions": [{"revision": 1, "note": unsafe, "detail": "Обои · Диагональная укладка"}],
         },
     )
     expect(f.locator("#title")).to_have_text(unsafe)
@@ -152,6 +152,7 @@ def test_missing_geometry_limits_and_safe_history(host):
     expect(f.locator("#scope")).to_contain_text("Смета устарела")
     f.get_by_text("История оформления").click()
     expect(f.locator("#history")).to_contain_text(unsafe)
+    expect(f.locator("#history")).to_contain_text("Обои · Диагональная укладка")
     assert f.locator("#title img,#history img,canvas").count() == 0
     assert f.locator("body").evaluate("b=>b.scrollWidth <= 320")
     f.get_by_text("Интерьер", exact=True).click()

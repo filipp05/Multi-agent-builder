@@ -2,6 +2,7 @@
 
 import sys
 import time
+from itertools import product
 from pathlib import Path
 from uuid import uuid4
 
@@ -9,6 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.studio.catalog import product_list
+from app.studio.schema import Finish
+from app.studio.service import look_summaries, select_product
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "design"))
 try:
@@ -225,6 +229,19 @@ def test_reselecting_materials_and_layout_reuses_matching_look(tmp_path):
         assert saved["scene"] == diagonal["scene"]
 
 
+def test_same_concept_with_different_materials_has_distinct_labels(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        base = create(c, "Гостиная")
+        paper = act(c, base, "product", "paper-leaves")
+        first = act(c, paper, "choose", "accent")
+        second = act(c, act(c, first, "restore", str(base["active_revision"])), "choose", "accent")
+        a, b = first["versions"][0], second["versions"][0]
+        assert a["note"] == b["note"]
+        assert a["detail"] == "Обои · Диагональная укладка"
+        assert b["detail"] == "Окраска · Диагональная укладка"
+        assert a in second["versions"] and a["revision"] != b["revision"]
+
+
 def test_legacy_product_copies_and_reordered_products_keep_old_references(tmp_path):
     with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
         base = create(c, "Комната")
@@ -249,3 +266,71 @@ def test_legacy_product_copies_and_reordered_products_keep_old_references(tmp_pa
         back = act(c, other, "restore", str(old))
         assert back["active_revision"] == oak["active_revision"]
         assert back["scene"] == oak["scene"]
+
+
+def catalog_groups():
+    groups = {}
+    for item in product_list():
+        groups.setdefault(item["category"], []).append(item["id"])
+    return groups
+
+
+def test_catalog_round_trips_keep_one_look_per_selection(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        room = create(c, "Гостиная")
+        base_revision = room["active_revision"]
+        for group in catalog_groups().values():
+            room = act(c, room, "restore", str(base_revision))
+            chosen = {}
+            for sku in group:
+                room = act(c, room, "product", sku)
+                assert room["scene"]["products"] == [sku]
+                chosen[sku] = room
+                removed = act(c, room, "product", sku)
+                assert removed["scene"]["products"] == []
+                room = act(c, removed, "product", sku)
+                assert room["active_revision"] == chosen[sku]["active_revision"]
+                assert room["versions"] == removed["versions"]
+            count = len(room["versions"])
+            for sku in group:
+                if room["scene"]["products"] != [sku]:
+                    room = act(c, room, "product", sku)
+                assert room["active_revision"] == chosen[sku]["active_revision"]
+                assert room["shopping"] == chosen[sku]["shopping"]
+                assert room["quote"] == chosen[sku]["quote"]
+                assert len(room["versions"]) == count
+        with c.app.state.studio.store.db() as db:
+            rows = db.execute("SELECT COUNT(*) FROM looks WHERE room=?", (room["id"],)).fetchone()
+            assert rows[0] == len(room["versions"])
+
+
+@pytest.mark.parametrize("item", product_list(), ids=lambda item: item["id"])
+def test_product_labels_distinguish_other_selections(item):
+    groups = catalog_groups()
+    del groups[item["category"]]
+    looks = []
+    for selection in product(*([None, *ids] for ids in groups.values())):
+        finish = Finish().model_dump()
+        for sku in selection:
+            if sku:
+                finish = select_product(finish, sku)
+        # Adding and then removing this product both use its name as the note.
+        for _ in range(2):
+            finish = select_product(finish, item["id"])
+            looks.append(dict(revision=len(looks) + 1, note=item["name"], finish=finish))
+    labels = {(v["note"], v["detail"]) for v in look_summaries(looks)}
+    assert len(labels) == len(looks)
+
+
+def test_same_products_on_original_and_neutral_walls_show_the_style(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        room = create(c, "Гостиная")
+        neutral = room["active_revision"]
+        for item in product_list():
+            for revision in (neutral, 1):
+                room = act(c, room, "restore", str(revision))
+                room = act(c, room, "product", item["id"])
+            matches = [v for v in room["versions"] if v["note"] == item["name"]]
+            assert len(matches) == 2
+            assert "Исходный интерьер" in matches[0]["detail"]
+            assert "Нейтральный" in matches[1]["detail"]

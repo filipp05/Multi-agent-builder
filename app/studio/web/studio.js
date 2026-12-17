@@ -349,18 +349,20 @@ function media(r) {
       "primary",
     );
   }
-  add(h, "small", "Версии интерьера");
+  add(h, "small", "Версии интерьера · " + r.versions.length);
   for (const v of r.versions) {
     const selected = v.revision === r.active_revision;
     const b = button(
       h,
-      "v" + v.revision + " · " + v.note,
+      "",
       () => act("restore", { target: String(v.revision) }),
       selected ? "on" : "",
     );
     b.disabled = selected;
     if (selected) b.setAttribute("aria-current", "true");
-    b.title = v.note;
+    add(b, "span", "v" + v.revision + " · " + v.note);
+    if (v.detail) add(b, "small", v.detail);
+    b.title = [v.note, v.detail].filter(Boolean).join(" · ");
   }
 }
 function controls(r, previous) {

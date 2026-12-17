@@ -164,8 +164,10 @@ def test_studio_room_to_purchase_restore_and_reload(studio):
     expect(page.locator("#flow")).to_contain_text("Для обоев")
     expect(page.locator("#shop")).to_contain_text("Оформление комнаты сохранится")
     paper = page.locator("#shop article").filter(has_text="Stenova")
+    expect(page.locator("#history button:disabled")).to_contain_text("Обои · Прямая укладка")
     button(paper, "Убрать из покупок").click()
     expect(button(paper, "Примерить")).to_be_visible()
+    expect(page.locator("#history button:disabled")).to_contain_text("Без «Victoria Stenova Green»")
     expect(page.locator("#shop")).not_to_contain_text("Stenova Green ×")
     expect(page.locator("#visual")).to_contain_text("Обои")
     expect(page.locator("#amount strong")).to_have_count(0)
@@ -258,3 +260,32 @@ def test_background_render_preserves_draft_mode(studio):
     expect(page.locator("#stage img")).to_be_visible(timeout=12000)
     expect(page.locator("#mode")).to_have_value("edit")
     expect(page.locator("#message")).to_have_value("Бюджет 82 000 рублей")
+
+
+def test_history_distinguishes_the_same_paint_on_different_floors(studio):
+    page, _ = studio
+    example(page)
+    button(page, "Товары").click()
+    shop = page.locator("#shop article")
+    paint = shop.filter(has_text="Finncolor Oasis")
+    for floor in ("Дуб Натур", "Дуб Смоук"):
+        product = shop.filter(has_text=floor)
+        button(product, "Примерить").click()
+        expect(button(product, "Убрать из покупок")).to_be_visible()
+        button(paint, "Примерить").click()
+        expect(button(paint, "Убрать из покупок")).to_be_visible()
+        if floor == "Дуб Натур":
+            button(paint, "Убрать из покупок").click()
+            expect(button(paint, "Примерить")).to_be_visible()
+    versions = page.locator("#history button").filter(has_text="Finncolor Oasis")
+    expect(versions).to_have_count(2)
+    expect(versions.first).to_contain_text("Дуб Смоук")
+    expect(versions.last).to_contain_text("Дуб Натур")
+    fits(page, 320)
+    assert versions.last.locator("span").evaluate("el => el.scrollWidth <= el.clientWidth")
+    versions.last.click()
+    expect(versions.last).to_be_disabled()
+    expect(button(shop.filter(has_text="Дуб Натур"), "Убрать из покупок")).to_be_visible()
+    page.reload()
+    expect(versions.last).to_be_disabled()
+    expect(versions).to_have_count(2)

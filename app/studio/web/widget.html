@@ -648,6 +648,7 @@
               node(
                 "section",
                 "№ " + rev.revision + " · " + rev.note +
+                  (rev.detail ? " · " + rev.detail : "") +
                   (rev.revision === v.active_revision ? " · выбран" : ""),
               ),
             );
