@@ -59,6 +59,74 @@ async def test_output_limit():
         await run_process([sys.executable, '-c', 'print("x"*10000)'], timeout=2, limit=100)
 
 
+@pytest.mark.skipif(os.name != 'nt', reason='Windows job objects')
+@pytest.mark.asyncio
+@pytest.mark.parametrize('stop', ['cancel', 'timeout', 'output_limit'])
+async def test_stops_child_when_taskkill_is_blocked(tmp_path, monkeypatch, stop):
+    def blocked(*args, **kwargs):
+        raise PermissionError('taskkill disabled')
+
+    # Simulate the scheduling gap while asyncio is connecting the child's pipes.
+    spawn = asyncio.create_subprocess_exec
+
+    async def delayed_spawn(*args, **kwargs):
+        process = await spawn(*args, **kwargs)
+        await asyncio.sleep(.2)
+        return process
+
+    if stop == 'timeout':
+        monkeypatch.setattr(asyncio, 'create_subprocess_exec', delayed_spawn)
+    monkeypatch.setattr('subprocess.run', blocked)
+    pidfile = tmp_path / 'worker'
+    worker = (f'import os,time,pathlib;pathlib.Path({str(pidfile)!r}).write_text(str(os.getpid()));'
+              'print("x"*1024, flush=True);time.sleep(8)')
+    launcher = f'import subprocess,sys;subprocess.call([sys.executable, "-c", {worker!r}])'
+    task = asyncio.create_task(run_process(
+        [sys.executable, '-c', launcher], env=safe_environment(),
+        timeout=1.5 if stop == 'timeout' else 5, limit=100 if stop == 'output_limit' else 4096,
+    ))
+    if stop == 'cancel':
+        for _ in range(200):
+            if pidfile.exists() and pidfile.stat().st_size:
+                break
+            await asyncio.sleep(.01)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    else:
+        with pytest.raises(ModelError, match=stop):
+            await task
+    assert_stopped(pidfile)
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows job objects')
+@pytest.mark.asyncio
+async def test_parallel_runs_have_separate_jobs(tmp_path):
+    ready, finish = tmp_path / 'ready', tmp_path / 'finish'
+    worker = f"""import pathlib, sys, time
+pathlib.Path({str(ready)!r}).touch()
+while not pathlib.Path({str(finish)!r}).exists():
+    time.sleep(.01)
+sys.stdout.buffer.write(sys.stdin.buffer.read())
+"""
+    other = asyncio.create_task(run_process(
+        [sys.executable, '-c', worker], stdin=b'complete', timeout=6,
+    ))
+    try:
+        for _ in range(200):
+            if ready.exists():
+                break
+            await asyncio.sleep(.01)
+        assert ready.exists()
+        with pytest.raises(ModelError, match='output_limit'):
+            await run_process([sys.executable, '-c', 'import time;print("overflow",flush=True);time.sleep(3)'],
+                              limit=1, timeout=2)
+    finally:
+        finish.touch()
+        result = await other
+    assert result == (0, b'complete', b'')
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize('error,expected', [('401 Unauthorized','auth'), ('usage limit reached','quota'), ('nonsense','execution')])
 async def test_auth_and_quota_do_not_retry(error, expected):
