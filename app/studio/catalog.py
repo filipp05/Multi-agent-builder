@@ -118,6 +118,11 @@ def shopping(scene: dict) -> dict:
         categories.add(category)
         quantity, note = _quantity(product, scene)
         total = None if quantity is None else quantity * product["price_minor"]
+        stock = product.get("sale_rolls_at_capture")
+        if stock is not None and quantity is not None and quantity > stock:
+            total = None
+            note += f" Нужно {quantity} рул., на распродаже было {stock}. Уточните цену всей партии."
+            warnings.append(note)
         items.append(
             {**deepcopy(product), "quantity": quantity, "total_minor": total, "note": note}
         )

@@ -48,6 +48,31 @@ def room(name, products=(), **style):
     return result
 
 
+def test_sale_lot_does_not_hide_known_cost_for_another_room_with_the_same_name():
+    rooms = [room(key, ["paper-leaves"], wallpaper=True) for key in ("first", "second")]
+    rooms.append(room("third"))
+    for item in rooms:
+        item["name"] = "Комната"
+    selected = portfolio(rooms)["selected"]
+    assert selected["total_minor"] is None
+    assert selected["known_minor"] == rooms[2]["quote"]["total_minor"] == 7425000
+    assert selected["missing_room_ids"] == ["first", "second"]
+    assert len(selected["missing"]) == 2
+    wallpaper = next(row for row in selected["items"] if row["category"] == "wallpaper")
+    assert wallpaper["room_ids"] == ["first", "second"]
+
+
+def test_sale_lot_is_shared_across_rooms():
+    rooms = [room(name, ["paper-leaves"], wallpaper=True) for name in ("a", "b")]
+    assert all(r["quote"]["total_minor"] for r in rooms)
+    result = portfolio(rooms)
+    assert result["base"]["total_minor"] == 14850000
+    assert result["selected"]["total_minor"] is None
+    assert result["selected"]["consolidated_minor"] is None
+    assert result["selected"]["budget_status"] == "unknown"
+    assert any("На квартиру нужно 4" in warning for warning in result["warnings"])
+
+
 def test_single_crew_shift_weekend_and_individual_deadlines():
     rooms = [room("a"), room("b")]
     before = deepcopy(rooms)

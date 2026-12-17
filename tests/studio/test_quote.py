@@ -35,6 +35,18 @@ def plan():
     }
 
 
+def test_sale_price_does_not_cover_more_rolls_than_the_snapshot(plan):
+    from app.studio.catalog import shopping
+
+    scene = {**ROOM, "length": 7, "width": 3, "wallpaper": True, "products": ["paper-leaves"]}
+    receipt = shopping(scene)
+    assert receipt["items"][0]["quantity"] == 3
+    assert receipt["subtotal_minor"] is None
+    result = quote(scene, plan)
+    assert result["partial"] and result["total_minor"] is None
+    assert any("Нужно 3" in text for text in result["warnings"])
+
+
 def rows(result):
     by_id = {row["id"]: row for row in result["lines"]}
     assert len(by_id) == len(result["lines"])

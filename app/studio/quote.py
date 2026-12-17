@@ -301,6 +301,9 @@ def quote(scene: dict, plan: dict) -> dict:
     for item in selected.values():
         stock = item.get("sale_rolls_at_capture")
         if stock is not None and room.wallpaper:
+            if item["quantity"] is not None and item["quantity"] > stock:
+                warnings.append(item["note"])
+                continue
             warnings.append(
                 f"Распродажа. В снимке доступно всего {stock} рулона. Проверьте одну партию."
             )

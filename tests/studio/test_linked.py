@@ -87,6 +87,23 @@ def local(monkeypatch):
     monkeypatch.delenv("RENOVATION_MCP_SECRET", raising=False)
 
 
+def test_short_sale_lot_cannot_produce_a_complete_apartment_total(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        assert c.get(API).json()["total_minor"] is None
+        first = act(c, create(c, "Спальня"), "product", "paper-leaves")
+        second = act(c, create(c, "Зал"), "product", "paper-leaves")
+        assert first["quote"]["grand_total_minor"] and second["quote"]["grand_total_minor"]
+        result = c.get(API).json()
+        assert result["total_minor"] is None
+        assert result["missing"] == result["portfolio"]["selected"]["missing"]
+        assert set(result["missing"]) == {"Спальня", "Зал"}
+        act(c, second, "paint")
+        updated = c.get(API).json()
+        assert not updated["missing"]
+        assert updated["total_minor"] == updated["portfolio"]["selected"]["grand_total_minor"]
+        assert updated["total_minor"] == sum(card["total_minor"] for card in updated["rooms"])
+
+
 def test_retail_replaces_once_and_missing_sku_keeps_unknown(tmp_path):
     with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
         s = create(c, "Гостиная")

@@ -280,13 +280,13 @@ class Studio:
         ]
         for card, room in zip(rooms, states):
             card["total_minor"] = room["quote"]["grand_total_minor"] if room.get("quote") else None
-        missing = [v["name"] for v in rooms if v["total_minor"] is None]
-        total = sum(v["total_minor"] for v in rooms) if rooms and not missing else None
+        summary = portfolio(states[::-1]) if states else None
+        selected = summary["selected"] if summary else {}
         return dict(
-            portfolio=portfolio(states[::-1]) if states else None,
+            portfolio=summary,
             rooms=rooms,
-            missing=missing,
-            total_minor=total,
+            missing=selected.get("missing", []),
+            total_minor=selected.get("grand_total_minor"),
             note="Сумма вариантов с резервом, отдельными доставками и выбранной мебелью. Общая закупка показана до подтверждения.",
         )
 
