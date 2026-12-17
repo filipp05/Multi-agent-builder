@@ -309,12 +309,14 @@ def test_exports_match_current_api_quote_and_incomplete_selection(studio):
         data = json.loads(download("Скачать сводку JSON"))
         assert data["version"] == api["version"] and data["quote"] == quote
         rows = list(csv.reader(io.StringIO(download("Скачать CSV")), delimiter=";"))
-        assert rows[1][1].startswith("'=1+2") and rows[1][5] == f"Версия {api['version']}"
+        label = f"Смета №{api['plan']['revision']} · версия комнаты {api['version']}"
+        expect(page.locator("#results .rr-eyebrow")).to_contain_text(label)
+        assert rows[1][1].startswith("'=1+2") and rows[1][5] == label
         assert all(len(row) == 10 for row in rows)
         printed = page.context.browser.new_page()
         printed.set_content(download("HTML для печати"))
         expect(printed.locator("h1 b")).to_have_count(0)
-        expect(printed.locator("h1")).to_contain_text(f"версия {api['version']}")
+        expect(printed.locator("h1")).to_contain_text(label)
         table = printed.locator("table").first.locator("tbody tr").evaluate_all(
             "rows => rows.map(row => Array.from(row.cells, cell => cell.textContent))"
         )

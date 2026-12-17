@@ -349,7 +349,7 @@
     const { items, jobs, notices } = report(room);
     const rows = [
       items[0],
-      ["Комната", room.name, "", "", "", "Версия " + room.version],
+      ["Комната", room.name, "", "", "", window.StudioReport.versionLabel(room)],
       ...items.slice(1),
     ];
     for (const [title, start, end, minutes, wait] of jobs)
@@ -393,7 +393,7 @@
       "@page{size:A4 landscape;margin:12mm}body{font:14px/1.45 system-ui;color:#162d28;margin:2em}table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;vertical-align:top;padding:6px;border-bottom:1px solid #bbb;overflow-wrap:anywhere}tr{break-inside:avoid}th{background:#edf4ee}h2{break-after:avoid}@media print{body{margin:0}}",
     );
     const root = doc.body;
-    add(root, "h1", room.name + " · версия " + room.version);
+    add(root, "h1", room.name + " · " + window.StudioReport.versionLabel(room));
     add(
       root,
       "p",

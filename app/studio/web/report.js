@@ -101,6 +101,12 @@
     }
     note(d, "Московское время · одна бригада");
   }
+  function versionLabel(room) {
+    const revision = room.plan?.revision;
+    return Number.isInteger(revision)
+      ? "Смета №" + revision + " · версия комнаты " + room.version
+      : "Версия комнаты " + room.version;
+  }
   function compare(p, v) {
     const c = v.comparison;
     if (!c) return;
@@ -108,7 +114,7 @@
     el(
       box,
       "b",
-      "Сравнение · v" + c.previous.version + " → v" + c.current.version,
+      "Сравнение версий комнаты · v" + c.previous.version + " → v" + c.current.version,
     );
     line(
       box,
@@ -405,9 +411,10 @@
       else preview(p, v);
       return;
     }
+    const title = v.name + " · " + versionLabel(v);
     header(
       p,
-      v.name + " · версия " + v.version,
+      title,
       q.grand_total_minor,
       v.budget_minor,
       q.total_minor,
@@ -473,7 +480,7 @@
     for (const w of q.warnings) note(d, w);
     calendar(p, v.schedule_view);
     delay(p, v, act);
-    exportText(p, v.name);
+    exportText(p, title);
   }
   function apartment(root, v, append = false) {
     const p = start(root, append),
@@ -524,5 +531,5 @@
     calendar(p, q.schedule, true);
     exportText(p, "Вся квартира");
   }
-  window.StudioReport = { room, apartment };
+  window.StudioReport = { room, apartment, versionLabel };
 })();

@@ -214,7 +214,8 @@ def test_csv_print_escape_and_include_schedule(page):
     preview = page.context.browser.new_page()
     preview.set_content(html)
     preview.emulate_media(media="print")
-    expect(preview.locator("h1")).to_contain_text("версия 4")
+    assert rows[1][5] == "Версия комнаты 4"
+    expect(preview.locator("h1")).to_contain_text("Версия комнаты 4")
     expect(preview.locator("table")).to_have_count(2)
     assert preview.evaluate("typeof window.bad === 'undefined'")
     preview.close()
