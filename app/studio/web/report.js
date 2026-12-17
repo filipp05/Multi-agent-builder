@@ -196,8 +196,14 @@
       "Поставка задержалась",
       !!Object.keys(v.delays || {}).length,
     );
-    for (const [key, value] of Object.entries(v.delays || {}))
-      line(d, supplies[key], value);
+    for (const [key, value] of Object.entries(v.delays || {})) {
+      const req = v.plan?.work_plan?.requirements.find(item => item.id === key);
+      const replaced = v.quote?.lines.some(item =>
+        item.kind === "material" && item.product_id && item.category === req?.category);
+      line(d, supplies[key], value, replaced
+        ? "Дата исходного товара сохранена. Срок поставки замены уточняется."
+        : "Дата учтена в графике.");
+    }
     note(
       d,
       "Укажите новую дату для позиции базового плана. Перед сменой плана проверьте поставки.",

@@ -160,12 +160,17 @@ def _jobs(room, selected, delay_days):
         for slot in plan["schedule"]["items"]
     }
     delays = room.get("delays") or {}
+    quote = room["quote"] if selected else {}
+    replacements = {
+        row["category"] for row in quote.get("lines", [])
+        if row.get("product_id") and row["kind"] == "material"
+    }
     for req in work["requirements"]:
-        if req["id"] in delays:
+        # A recorded delay concerns the original order. Retail delivery is unconfirmed.
+        if req["id"] in delays and req["category"] not in replacements:
             delivery = cal.day_start(date.fromisoformat(delays[req["id"]]))
             for tid in req["task_ids"]:
                 floors[tid] = max(floors[tid], delivery)
-    quote = room["quote"] if selected else {}
     minutes = quote.get("task_minutes", {})
     paper = minutes.get("wallpaper-task", quote.get("wallpaper_minutes", 0))
     tasks = list(work["tasks"])

@@ -96,6 +96,21 @@ def test_single_crew_shift_weekend_and_individual_deadlines():
         assert [x["delay_days"] for x in schedule["rooms"]] == [0, 3]
 
 
+def test_original_floor_delay_is_preserved_but_does_not_apply_to_retail_floor():
+    selected = room("room", ["oak-natural"])
+    before = portfolio([selected])["selected"]["schedule"]
+    selected["delays"] = {"floor-req": "2026-12-10"}
+    comparison = portfolio([selected])
+    assert comparison["base"]["schedule"]["finish_at"].startswith("2026-12-10")
+    assert comparison["selected"]["schedule"] == before
+    assert before["provisional"] and before["deadline_status"] == "unknown"
+    assert selected["delays"] == {"floor-req": "2026-12-10"}
+    selected["delays"]["paint-req"] = "2026-11-05"
+    updated = portfolio([selected])["selected"]["schedule"]
+    start = next(x["start_at"] for x in updated["items"] if x["task_id"] == "paint-task")
+    assert start.startswith("2026-11-05")
+
+
 def test_delayed_floor_does_not_block_other_room():
     rooms = [room("a"), room("b")]
     rooms[0]["delays"] = {"floor-req": "2026-11-07"}
