@@ -6,6 +6,7 @@
 <title>Закупки и смета</title>
 <link rel="stylesheet" href="/oleg/static/style.css">
 <script src="/oleg/static/app.js" defer></script>
+<script src="/oleg/static/comparison.js" defer></script>
 </head>
 <body>
 <main>
@@ -32,6 +33,10 @@
     <dl id="totals" class="totals"></dl>
     <p id="partial" class="warning" hidden></p>
     <p id="summary" hidden></p>
+    <div class="buttons" id="compare-actions">
+      <button id="alternatives" type="button">Сравнить аналоги</button>
+    </div>
+    <div id="comparison" aria-live="polite"></div>
 
     <h2>Покупки</h2>
     <div class="scroll"><table id="purchases"><thead><tr>

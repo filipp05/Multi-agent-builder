@@ -63,3 +63,15 @@ def test_late_response_cannot_restore_previous_estimate(page):
     page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
     expect(page.locator('#result')).to_be_hidden()
     expect(page.locator('#status')).to_be_empty()
+
+
+def test_choose_compatible_floor(page):
+    import re
+    page.click('#manual')
+    page.click('#alternatives')
+    expect(page.locator('#comparison')).to_contain_text('Разница неизвестна')
+    expect(page.locator('#comparison')).not_to_contain_text('floor-s1-wet')
+    page.get_by_role('button', name='Выбрать floor-s1-oak').click()
+    expect(page.locator('.total')).to_have_text(re.compile(r'69\s*850,00\s*₽'))
+    expect(page.locator('#purchases')).to_contain_text('floor-s1-oak')
+    expect(page.locator('#comparison')).to_be_empty()

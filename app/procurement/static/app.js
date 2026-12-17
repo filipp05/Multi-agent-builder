@@ -31,6 +31,7 @@ function term(dl, name, value, cls) {
 
 function render(data) {
   const v = data.view, cur = v.currency;
+  setupComparison(data);
   $('result').hidden = false;
   $('mode').textContent = data.mode === 'model' ? 'выбор и пояснения: модель' : 'выбор задан вручную, модель не вызывалась';
   const totals = $('totals'); totals.replaceChildren();
