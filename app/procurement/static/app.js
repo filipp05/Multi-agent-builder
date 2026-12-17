@@ -78,33 +78,67 @@ function parse(id, name) {
   try { return JSON.parse(text); } catch { throw new Error(`Поле «${name}» не является JSON`); }
 }
 
+let revision = 0;
+
+function invalidate() {
+  revision++;
+  $('result').hidden = true;
+  $('status').textContent = '';
+  $('status').className = '';
+  $('manual').disabled = $('model').disabled = false;
+}
+
 async function send(withChoices) {
+  invalidate();
+  const current = revision;
+  $('manual').disabled = $('model').disabled = true;
   const status = $('status');
   status.textContent = withChoices ? 'Считаю…' : 'Вызываю модель: выбор и пояснения могут занять до нескольких минут…';
   status.className = '';
   try {
     const body = {bundle: parse('bundle', 'Комплект'), choices: withChoices ? parse('choices', 'Выбор') : null};
+    if (withChoices && body.choices === null) throw new Error('Для ручного расчёта укажите выбор предложений');
     const response = await fetch('/oleg/api/run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     const data = await response.json();
+    if (current !== revision) return;
     if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail));
     render(data);
     status.textContent = 'Готово.';
   } catch (error) {
+    if (current !== revision) return;
+    $('result').hidden = true;
     status.textContent = `Отказ: ${error.message}`;
     status.className = 'error';
+  } finally {
+    if (current === revision) $('manual').disabled = $('model').disabled = false;
   }
 }
 
-async function loadExample() {
-  const data = await (await fetch('/oleg/api/example')).json();
-  $('bundle').value = JSON.stringify(data.bundle, null, 2);
-  $('choices').value = JSON.stringify(data.choices, null, 2);
-  $('label').textContent = data.label;
-  $('label').hidden = false;
+async function loadExample(url = '/oleg/api/example') {
+  invalidate();
+  const current = revision;
+  $('status').textContent = 'Загружаю пример…';
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Не удалось загрузить пример');
+    const data = await response.json();
+    if (current !== revision) return;
+    $('bundle').value = JSON.stringify(data.bundle, null, 2);
+    $('choices').value = JSON.stringify(data.choices, null, 2);
+    $('label').textContent = data.label;
+    $('label').hidden = false;
+    $('status').textContent = '';
+  } catch (error) {
+    if (current !== revision) return;
+    $('status').textContent = error.message;
+    $('status').className = 'error';
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  $('load').addEventListener('click', loadExample);
+  $('bundle').addEventListener('input', () => { invalidate(); $('label').hidden = true; });
+  $('choices').addEventListener('input', invalidate);
+  $('load').addEventListener('click', () => loadExample());
   $('manual').addEventListener('click', () => send(true));
   $('model').addEventListener('click', () => send(false));
   loadExample();
