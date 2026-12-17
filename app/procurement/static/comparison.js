@@ -1,5 +1,7 @@
 'use strict';
 
+$('expanded').onclick = () => loadExample('/oleg/api/example?expanded=true');
+
 function setupComparison(data) {
   const box = $('comparison');
   box.replaceChildren();
@@ -25,6 +27,7 @@ function setupComparison(data) {
     };
   }
   bind('alternatives', showAlternatives);
+  bind('baskets', showBaskets);
 }
 
 function compareRow(box, title, details, basket, currency, label) {
@@ -32,14 +35,27 @@ function compareRow(box, title, details, basket, currency, label) {
   const heading = document.createElement('h3');
   heading.textContent = title;
   article.append(heading);
-  const info = document.createElement('p');
-  info.textContent = details;
-  article.append(info);
+  if (typeof details === 'string') {
+    const info = document.createElement('p');
+    info.textContent = details;
+    article.append(info);
+  } else {
+    article.append(details);
+  }
+  const shipments = document.createElement('div');
+  shipments.className = 'shipments';
+  article.append(shipments);
   for (const delivery of basket.deliveries) {
     const line = document.createElement('div');
-    line.textContent = `${delivery.supplier_id} · Доставка ${money(delivery.amount_minor, currency)} · Доступно с ${delivery.available_on || 'неизвестной даты'}`;
+    const date = delivery.available_on ? delivery.available_on.split('-').reverse().join('.') : 'Дата неизвестна';
+    const fee = delivery.amount_minor === null ? 'Тариф неизвестен' : money(delivery.amount_minor, currency);
+    for (const text of [delivery.supplier_id, date, fee]) {
+      const field = document.createElement('span');
+      field.textContent = text;
+      line.append(field);
+    }
     if (delivery.available_on === null || delivery.amount_minor === null) line.className = 'warning';
-    article.append(line);
+    shipments.append(line);
   }
   if (basket.late) {
     const warning = document.createElement('p');
@@ -58,6 +74,7 @@ function compareRow(box, title, details, basket, currency, label) {
     article.append(action);
   }
   box.append(article);
+  return article;
 }
 
 function showAlternatives(box, result, currency) {
@@ -70,4 +87,34 @@ function showAlternatives(box, result, currency) {
       (delta_minor === null ? 'Разница неизвестна.' : `Разница ${money(delta_minor, currency)}.`);
     compareRow(box, title, details, basket, currency, 'Выбрать ' + option.offer_id);
   }
+}
+
+function showBaskets(box, result, currency) {
+  const info = document.createElement('p');
+  info.className = 'notice';
+  info.textContent = `Проверено ${result.checked} из ${result.combinations} сочетаний. ` +
+    `У ${result.incomplete_count} альтернатив нет полной цены или даты. ` +
+    'Показаны до трёх вариантов с учётом срока поставки и суммы. Срок завершения работ требует отдельного расчёта.';
+  box.append(info);
+  function draw(basket, title, action) {
+    const cost = key => money(basket[key + '_minor'], currency);
+    const details = document.createElement('dl');
+    for (const p of basket.purchases) term(details, p.offer_id, p.pack_count + ' уп.');
+    term(details, 'Материалы', cost('materials'));
+    term(details, 'Работы', cost('labor'));
+    term(details, 'Доставка', cost('delivery'));
+    term(details, 'Резерв', cost('reserve'));
+    const card = compareRow(box, title + ' · ' + cost('total'), details, basket, currency, action);
+    if (action && result.current.total_minor !== null && basket.total_minor !== null) {
+      const delta = basket.total_minor - result.current.total_minor;
+      const note = document.createElement('div');
+      note.textContent = delta === 0 ? 'Та же сумма' :
+        (delta < 0 ? 'Дешевле на ' : 'Дороже на ') + money(Math.abs(delta), currency);
+      if (delta < 0) note.className = 'satisfied';
+      details.before(note);
+    }
+  }
+  draw(result.current, 'Текущая корзина');
+  result.ranked.forEach((basket, i) => draw(basket, 'Вариант ' + (i + 1), 'Применить вариант ' + (i + 1)));
+  if (result.incomplete.length) draw(result.incomplete[0], 'Пример с неполными данными');
 }

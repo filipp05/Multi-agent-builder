@@ -39,8 +39,14 @@ async def page():
 
 
 @router.get('/api/example')
-async def example():
-    return {'label': service.EXAMPLE_LABEL, 'bundle': service.example_bundle(), 'choices': service.example_choices()}
+async def example(expanded: bool = False):
+    bundle, label = service.example_bundle(), service.EXAMPLE_LABEL
+    if expanded:
+        extra = service.load('comparison.json')
+        bundle['sources'] = service.merge_sources(bundle['sources'], extra['sources'])
+        bundle['offers'].extend(extra['offers'])
+        label += ' Расширенный пример с 24 предложениями. У store-4 заказ от 12 000 ₽, доставка 4 500 ₽.'
+    return {'label': label, 'bundle': bundle, 'choices': service.example_choices()}
 
 
 @router.post('/api/run')
@@ -51,6 +57,14 @@ async def run(request: Request, body: RunCommand):
         return JSONResponse({'detail': str(e), 'result': e.result}, status_code=422)
     except ModelError as e:
         return JSONResponse({'detail': f'Модель недоступна или ответила некорректно: {e.code}', 'code': e.code}, status_code=503)
+    except (ValueError, KeyError, TypeError) as e:
+        return JSONResponse({'detail': str(e)}, status_code=422)
+
+
+@router.post('/api/baskets')
+def baskets(body: CompareCommand):
+    try:
+        return comparison.baskets(body.bundle, body.choices)
     except (ValueError, KeyError, TypeError) as e:
         return JSONResponse({'detail': str(e)}, status_code=422)
 

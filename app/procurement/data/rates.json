@@ -7,6 +7,7 @@
   "suppliers": [
     {"id": "store-1", "delivery_minor": 250000, "source_ids": ["oleg-rates-2026-10-21"]},
     {"id": "store-2", "delivery_minor": 0, "source_ids": ["oleg-rates-2026-10-21"]},
+    {"id": "store-4", "delivery_minor": 450000, "minimum_minor": 1200000, "source_ids": ["oleg-rates-2026-10-21"]},
     {"id": "store-3", "delivery_minor": null, "source_ids": ["oleg-rates-2026-10-21"]}
   ],
   "labor": [

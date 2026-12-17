@@ -75,3 +75,20 @@ def test_choose_compatible_floor(page):
     expect(page.locator('.total')).to_have_text(re.compile(r'69\s*850,00\s*₽'))
     expect(page.locator('#purchases')).to_contain_text('floor-s1-oak')
     expect(page.locator('#comparison')).to_be_empty()
+
+
+def test_compare_and_apply_expanded_basket(page):
+    page.set_viewport_size({'width': 320, 'height': 780})
+    page.click('#expanded')
+    expect(page.locator('#label')).to_contain_text('24 предложениями')
+    page.click('#manual')
+    page.click('#baskets')
+    expect(page.locator('#comparison')).to_contain_text('Проверено 128')
+    expect(page.locator('#comparison')).to_contain_text('неполными данными')
+    first = page.locator('#comparison article').nth(1)
+    expect(first).to_contain_text('Дешевле на')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    expect(first.locator('.shipments')).to_contain_text('10.2026')
+    expected = first.locator('h3').text_content().split(' · ')[1]
+    first.locator('button').click()
+    expect(page.locator('.total')).to_have_text(expected)
