@@ -6,6 +6,8 @@ from uuid import uuid4
 
 from jsonschema import Draft202012Validator, FormatChecker
 
+from app.procurement.calendar_preview import CalendarPreview
+
 from contracts.handoff import IDENTITY, call_stage, make_context
 from contracts.validate import ROOT as CONTRACTS, index, validate_bundle
 from app.procurement import agents, calc, check
@@ -86,7 +88,7 @@ class StageFailed(ValueError):
         self.result = result
 
 
-async def run(bundle, *, choices=None, model=None, rates=None, new_id=lambda: str(uuid4())):
+async def run(bundle, *, choices=None, model=None, rates=None, new_id=lambda: str(uuid4()), preview_schedule=False):
     """choices=None — выбор делает модель; иначе явный выбор {requirement_id: offer_id} человека или примера."""
     rates = rates or load('rates.json')
     identity, upstream, sources, context = contexts_from(bundle, rates)
@@ -103,13 +105,17 @@ async def run(bundle, *, choices=None, model=None, rates=None, new_id=lambda: st
     est_result, est = call_stage(estimate_handler(rates, new_id), est_context)
     if est_result['status'] != 'ok':
         raise StageFailed(est_result)
+    view = present(est_context, proc, est, rates)
+    if preview_schedule:
+        deadline = artifact_of(context, 'brief')['payload']['deadline']
+        view['schedule'] = {'deadline': deadline, **CalendarPreview(context).schedule_for(proc)}
     explanations = None
     if reasons:
         explanations, meta = await agents.explain_estimate(model, est_context, proc, est)
         log.append({'agent': 'сметчик', **meta})
     return {'mode': 'model' if reasons else 'manual', 'choices': choices, 'reasons': reasons,
             'explanations': explanations, 'model_log': log, 'results': [result, est_result],
-            'procurement': proc, 'estimate': est, 'sources': sources, 'view': present(est_context, proc, est, rates)}
+            'procurement': proc, 'estimate': est, 'sources': sources, 'view': view}
 
 
 def verify(bundle, procurement, estimate, rates=None):

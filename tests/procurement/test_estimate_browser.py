@@ -65,6 +65,20 @@ def test_late_response_cannot_restore_previous_estimate(page):
     expect(page.locator('#status')).to_be_empty()
 
 
+def test_compare_deadlines_before_applying(page):
+    page.click('#expanded')
+    expect(page.locator('#label')).to_contain_text('24 предложениями')
+    page.click('#manual')
+    page.click('#baskets')
+    cards = page.locator('#comparison article')
+    expect(cards.nth(1).locator('.finish')).to_contain_text('02.11.2026 · позже срока на 3 дн.')
+    expect(page.locator('#comparison article:has(button) .finish.satisfied').first).to_contain_text('в срок')
+    cards.nth(1).locator('button').click()
+    expect(page.locator('#totals')).to_contain_text('02.11.2026 · позже срока на 3 дн.')
+    page.click('#alternatives')
+    expect(page.locator('#comparison')).to_contain_text('Срок работ пока неизвестен')
+
+
 def test_choose_compatible_floor(page):
     import re
     page.click('#manual')

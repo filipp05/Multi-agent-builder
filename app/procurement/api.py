@@ -52,7 +52,8 @@ async def example(expanded: bool = False):
 @router.post('/api/run')
 async def run(request: Request, body: RunCommand):
     try:
-        return await service.run(body.bundle, choices=body.choices, model=None if body.choices is not None else request.app.state.oleg_model)
+        return await service.run(body.bundle, choices=body.choices, preview_schedule=True,
+                                 model=None if body.choices is not None else request.app.state.oleg_model)
     except service.StageFailed as e:
         return JSONResponse({'detail': str(e), 'result': e.result}, status_code=422)
     except ModelError as e:

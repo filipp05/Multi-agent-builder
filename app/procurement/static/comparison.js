@@ -57,6 +57,19 @@ function compareRow(box, title, details, basket, currency, label) {
     if (delivery.available_on === null || delivery.amount_minor === null) line.className = 'warning';
     shipments.append(line);
   }
+  const timing = document.createElement('p');
+  timing.className = 'finish';
+  if (basket.finish_at) {
+    const day = basket.finish_at.slice(0, 10).split('-').reverse().join('.');
+    const late = basket.deadline_status === 'violated';
+    timing.textContent = 'Окончание работ ' + day +
+      (late ? ' · позже срока на ' + basket.delay_days + ' дн.' : ' · в срок');
+    timing.classList.add(late ? 'violated' : 'satisfied');
+  } else {
+    timing.textContent = basket.schedule_limit ? 'График выходит за пределы года.' : 'Срок работ пока неизвестен.';
+    timing.classList.add('warning');
+  }
+  article.append(timing);
   if (basket.late) {
     const warning = document.createElement('p');
     warning.className = 'violated';
@@ -93,8 +106,8 @@ function showBaskets(box, result, currency) {
   const info = document.createElement('p');
   info.className = 'notice';
   info.textContent = `Проверено ${result.checked} из ${result.combinations} сочетаний. ` +
-    `У ${result.incomplete_count} альтернатив нет полной цены или даты. ` +
-    'Показаны до трёх вариантов с учётом срока поставки и суммы. Срок завершения работ требует отдельного расчёта.';
+    `У ${result.incomplete_count} альтернатив нет полной цены или графика. ` +
+    'Если среди проверенных вариантов есть подходящий по сроку, в списке показан самый доступный из них. Даты предварительные.';
   box.append(info);
   function draw(basket, title, action) {
     const cost = key => money(basket[key + '_minor'], currency);

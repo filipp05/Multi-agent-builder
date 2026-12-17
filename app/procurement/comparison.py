@@ -2,6 +2,7 @@
 from math import prod
 
 from app.procurement import agents, service
+from app.procurement.calendar_preview import CalendarPreview
 from app.procurement.stages import MinimumOrderError, artifact_of, build_estimate, build_procurement, load
 
 
@@ -28,7 +29,8 @@ def price(context, rates, choices):
 def alternatives(bundle, choices):
     rates = load('rates.json')
     *_, context = service.contexts_from(bundle, rates)
-    current = price(context, rates, choices)
+    calendar = CalendarPreview(context)
+    current = calendar.add_schedule(price(context, rates, choices))
     result = []
     for rid, options in agents.candidates(context, rates).items():
         for option in options:
@@ -36,7 +38,7 @@ def alternatives(bundle, choices):
             if oid == choices[rid]:
                 continue
             try:
-                updated = price(context, rates, {**choices, rid: oid})
+                updated = calendar.add_schedule(price(context, rates, {**choices, rid: oid}))
             except MinimumOrderError:
                 continue
             previous, total = current['total_minor'], updated['total_minor']
@@ -89,7 +91,8 @@ def baskets(bundle, choices):
     """Compare at most MAX_COMPARISONS baskets, including the current selection."""
     rates = load('rates.json')
     *_, context = service.contexts_from(bundle, rates)
-    current = price(context, rates, choices)
+    calendar = CalendarPreview(context)
+    current = calendar.add_schedule(price(context, rates, choices))
     options = agents.candidates(context, rates)
     count = prod(len(group) for group in options.values())
     valid, incomplete = [], []
@@ -97,13 +100,17 @@ def baskets(bundle, choices):
     for candidate in sampled_choices(options, choices, count, min(count, MAX_COMPARISONS)):
         checked += 1
         try:
-            result = price(context, rates, candidate)
+            result = calendar.add_schedule(price(context, rates, candidate))
         except MinimumOrderError:
             continue
-        if result['total_minor'] is None or result['available_on'] is None:
+        if result['total_minor'] is None or result['deadline_status'] == 'unknown':
             incomplete.append(result)
         else:
             valid.append(result)
     valid.sort(key=lambda x: (x['late'], x['total_minor'], x['available_on'], len(x['deliveries'])))
+    ranked = valid[:3]
+    timely = next((item for item in valid if item['deadline_status'] == 'satisfied'), None)
+    if timely and timely not in ranked:
+        ranked[-1] = timely
     return {'current': current, 'checked': checked, 'combinations': count,
-            'ranked': valid[:3], 'incomplete_count': len(incomplete), 'incomplete': incomplete[:1]}
+            'ranked': ranked, 'incomplete_count': len(incomplete), 'incomplete': incomplete[:1]}

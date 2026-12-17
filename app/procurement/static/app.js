@@ -42,6 +42,15 @@ function render(data) {
   term(totals, `Резерв ${v.reserve_percent}% (правило ${v.reserve_rule})`, money(v.reserve_minor, cur));
   term(totals, 'Общий итог', money(v.total_minor, cur), 'total');
   term(totals, 'Бюджет', money(v.budget_minor, cur));
+  const schedule = v.schedule;
+  const day = value => value.slice(0, 10).split('-').reverse().join('.');
+  let finish = schedule.schedule_limit ? 'График выходит за пределы года' : 'Дата поставки неизвестна';
+  if (schedule.finish_at) {
+    finish = day(schedule.finish_at) + (schedule.deadline_status === 'satisfied'
+      ? ' · в срок' : ' · позже срока на ' + schedule.delay_days + ' дн.');
+  }
+  term(totals, 'Срок по брифу', day(schedule.deadline));
+  term(totals, 'Прогноз окончания работ', finish, schedule.deadline_status === 'unknown' ? 'warning' : schedule.deadline_status);
   term(totals, 'Статус', STATUS[v.budget_status], v.budget_status);
   term(totals, 'Нехватка бюджета', money(v.shortfall_minor, cur), v.shortfall_minor ? 'violated' : '');
   $('partial').hidden = v.partial_known_minor === null;
