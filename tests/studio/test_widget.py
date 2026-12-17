@@ -195,3 +195,39 @@ def test_no_external_or_mismatched_images(host):
     }""")
     expect(f.locator("#renderState")).to_contain_text("недоступна")
     assert not f.locator("#image").get_attribute("src")
+
+
+def test_apartment_report_does_not_show_previous_room(host):
+    page, frame = host
+    page.set_viewport_size({"width": 320, "height": 920})
+    page.evaluate("show", VIEW)
+    expect(frame.locator("#project")).to_be_visible()
+    title = "<img src=x onerror=alert(1)>"
+    page.evaluate(
+        "show",
+        {
+            "view": "apartment",
+            "rooms": [{"name": title, "version": 3, "total_minor": None}],
+            "portfolio": {
+                "count": 1,
+                "budget_minor": 12000000,
+                "warnings": [],
+                "selected": {
+                    "total_minor": None,
+                    "grand_total_minor": None,
+                    "missing": [title],
+                    "known_minor": 0,
+                    "items": [],
+                    "schedule": {"items": []},
+                },
+            },
+        },
+    )
+    expect(frame.locator("#project")).to_be_hidden()
+    expect(frame.locator("#apartment")).to_contain_text(title)
+    expect(frame.locator("#apartment img")).to_have_count(0)
+    expect(frame.locator("#apartment")).to_contain_text("Уточняется")
+    expect(frame.locator("canvas")).to_have_count(0)
+    page.evaluate("show", VIEW)
+    expect(frame.locator("#apartment")).to_be_hidden()
+    expect(frame.locator("#project")).to_be_visible()

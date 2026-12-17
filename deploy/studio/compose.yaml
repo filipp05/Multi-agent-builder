@@ -34,6 +34,8 @@ services:
       RENOVATION_DATA_DIR: /data
       MODEL_PROVIDER: openai
       MODEL_BUDGET_USD: "${MODEL_BUDGET_USD:-30}"
+      OPENAI_BUDGET_USD: "${OPENAI_BUDGET_USD:-4}"
+      GEMINI_BUDGET_USD: "${GEMINI_BUDGET_USD:-4.50}"
       OPENAI_MODEL_ID: "${OPENAI_MODEL_ID:-gpt-6.1-terra}"
       GEMINI_IMAGE_MODEL_ID: gemini-nano-banana-3
       ALLOWED_HOSTS: "localhost,127.0.0.1,renovation,${STUDIO_HOST}"

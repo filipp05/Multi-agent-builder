@@ -98,7 +98,7 @@
         font-size: 13px;
         padding: 4px;
       }
-      nav button[aria-pressed='true'] {
+      nav button[aria-pressed="true"] {
         background: white;
         box-shadow: 0 1px 5px #1e352513;
         color: var(--green);
@@ -254,11 +254,13 @@
           transition: background 0.18s ease;
         }
       }
+      /*REPORT_CSS*/
     </style>
   </head>
   <body>
     <main>
       <p id="status" role="status" class="message">Открываем комнату…</p>
+      <section id="apartment" hidden></section>
       <article id="project" hidden>
         <header>
           <h1 id="title"></h1>
@@ -268,14 +270,20 @@
         <nav aria-label="Вид комнаты">
           <button data-panel="space">Комната</button>
           <button data-panel="illustration">Интерьер</button>
+          <button data-panel="estimate">План</button>
           <button data-panel="goods">Покупки</button>
           <button data-panel="path">Проверка</button>
         </nav>
         <div id="space"><div id="room"></div></div>
         <div id="illustration" hidden>
-          <img id="image" alt="Визуализация интерьера по текущей версии" hidden />
+          <img
+            id="image"
+            alt="Визуализация интерьера по текущей версии"
+            hidden
+          />
           <p id="renderState" class="message" role="status"></p>
         </div>
+        <div id="estimate" hidden></div>
         <div id="goods" hidden></div>
         <div id="path" hidden></div>
         <div id="caption"></div>
@@ -285,7 +293,10 @@
           <summary>История оформления</summary>
           <div id="revisions"></div>
         </details>
-        <p id="footer">Здесь показана версия из сообщения. Чтобы изменить комнату, напишите прорабу в чат.</p>
+        <p id="footer">
+          Здесь показана версия из сообщения. Чтобы изменить комнату, напишите
+          прорабу в чат.
+        </p>
       </article>
     </main>
     <script>
@@ -293,18 +304,20 @@
     </script>
     <script>
       /*ROOM_BUNDLE*/
+      /*STUDIO_REPORT*/
     </script>
     <script>
       (() => {
-        'use strict';
+        "use strict";
         const $ = (id) => document.getElementById(id);
         const put = (id, text) => {
           $(id).textContent = text;
         };
         const list = (v) => (Array.isArray(v) ? v : []);
         const known = (n) => Number.isSafeInteger(n) && n >= 0;
-        const number = (n) => n.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
-        const rub = (n) => (known(n) ? number(n / 100) + ' ₽' : 'Уточняется');
+        const number = (n) =>
+          n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
+        const rub = (n) => (known(n) ? number(n / 100) + " ₽" : "Уточняется");
         function node(tag, value, cls) {
           const el = document.createElement(tag);
           if (value != null) el.textContent = String(value);
@@ -312,22 +325,22 @@
           return el;
         }
         const labels = {
-          brief: 'Бриф',
-          design_options: 'Дизайн',
-          design_selection: 'Выбор',
-          work_plan: 'Работы',
-          procurement: 'Закупки',
-          estimate: 'Смета',
-          schedule: 'Сроки',
-          audit: 'Контроль',
+          brief: "Бриф",
+          design_options: "Дизайн",
+          design_selection: "Выбор",
+          work_plan: "Работы",
+          procurement: "Закупки",
+          estimate: "Смета",
+          schedule: "Сроки",
+          audit: "Контроль",
         };
         const audit = {
-          passed: 'Проверки пройдены',
-          incomplete: 'Есть непроверенные условия',
-          failed: 'Обнаружены противоречия',
+          passed: "Проверки пройдены",
+          incomplete: "Есть непроверенные условия",
+          failed: "Обнаружены противоречия",
         };
         let ready = false,
-          origin = '*',
+          origin = "*",
           nextId = 1,
           current,
           viewer,
@@ -336,12 +349,14 @@
           canRead = false;
         const initId = nextId++;
         function send(data) {
-          window.parent.postMessage({ jsonrpc: '2.0', ...data }, origin);
+          window.parent.postMessage({ jsonrpc: "2.0", ...data }, origin);
         }
         function notifySize() {
           if (!ready) return;
-          const height = Math.ceil(document.querySelector('main').getBoundingClientRect().height);
-          send({ method: 'ui/notifications/size-changed', params: { height } });
+          const height = Math.ceil(
+            document.querySelector("main").getBoundingClientRect().height,
+          );
+          send({ method: "ui/notifications/size-changed", params: { height } });
         }
         const observer = new ResizeObserver(notifySize);
         function clear() {
@@ -350,96 +365,132 @@
           current = null;
           request = null;
           clearTimeout(resourceTimer);
-          $('image').hidden = true;
-          $('image').removeAttribute('src');
-          $('renderState').hidden = false;
-          $('history').open = false;
-          $('project').hidden = true;
+          $("image").hidden = true;
+          $("image").removeAttribute("src");
+          $("renderState").hidden = false;
+          $("history").open = false;
+          $("apartment").hidden = true;
+          $("apartment").replaceChildren();
+          $("project").hidden = true;
         }
         function message(text) {
           clear();
-          $('status').hidden = false;
-          put('status', text);
+          $("status").hidden = false;
+          put("status", text);
         }
         function money(title, sum, cls) {
-          const item = node('div');
-          item.append(node('small', title), node('strong', sum, cls));
-          $('summary').append(item);
+          const item = node("div");
+          item.append(node("small", title), node("strong", sum, cls));
+          $("summary").append(item);
         }
         function shopping(shop) {
-          const goods = $('goods');
+          const goods = $("goods");
           goods.replaceChildren();
           const items = list(shop?.items);
           if (!items.length) {
             goods.append(
               node(
-                'p',
-                'Выбранных товаров пока нет. Попросите прораба подобрать покрытие или мебель.',
-                'message',
+                "p",
+                "Выбранных товаров пока нет. Попросите прораба подобрать покрытие или мебель.",
+                "message",
               ),
             );
             return;
           }
           for (const row of items) {
-            const item = node('div', null, 'product');
-            const line = node('div', null, 'product-title');
-            line.append(node('span', row.name), node('strong', rub(row.total_minor)));
+            const item = node("div", null, "product");
+            const line = node("div", null, "product-title");
+            line.append(
+              node("span", row.name),
+              node("strong", rub(row.total_minor)),
+            );
             const count = known(row.quantity)
-              ? row.quantity + ' × ' + rub(row.price_minor)
-              : 'Количество уточняется';
-            item.append(line, node('div', [row.shop, row.sku, count].filter(Boolean).join(' · '), 'quiet'));
-            if (row.note) item.append(node('p', row.note, 'detail'));
+              ? row.quantity + " × " + rub(row.price_minor)
+              : "Количество уточняется";
+            item.append(
+              line,
+              node(
+                "div",
+                [row.shop, row.sku, count].filter(Boolean).join(" · "),
+                "quiet",
+              ),
+            );
+            if (row.note) item.append(node("p", row.note, "detail"));
             goods.append(item);
           }
-          goods.append(node('h2', 'Выбранные товары · ' + rub(shop.subtotal_minor)));
-          for (const note of list(shop.warnings)) goods.append(node('p', note, 'note'));
+          goods.append(
+            node("h2", "Выбранные товары · " + rub(shop.subtotal_minor)),
+          );
+          for (const note of list(shop.warnings))
+            goods.append(node("p", note, "note"));
         }
         function report(v) {
-          const panel = $('path'),
+          const panel = $("path"),
             plan = v.plan;
-          panel.replaceChildren(node('h2', v.label || 'Требования'));
-          for (const q of list(v.questions)) panel.append(node('p', q.message, 'note'));
-          if (v.error?.message) panel.append(node('p', v.error.message, 'note'));
+          panel.replaceChildren(node("h2", v.label || "Требования"));
+          for (const q of list(v.questions))
+            panel.append(node("p", q.message, "note"));
+          if (v.error?.message)
+            panel.append(node("p", v.error.message, "note"));
           if (!plan) {
-            panel.append(node('p', 'Когда расчёт будет готов, здесь появятся этапы и выводы контролёра.'));
+            panel.append(
+              node(
+                "p",
+                "Когда расчёт будет готов, здесь появятся этапы и выводы контролёра.",
+              ),
+            );
             return;
           }
-          const path = node('div', null, 'line');
+          const path = node("div", null, "line");
           for (const [i, key] of list(plan.steps).entries()) {
-            const step = node('span', null, 'step');
+            const step = node("span", null, "step");
             step.append(
-              node('b', i + 1),
-              document.createTextNode(Object.hasOwn(labels, key) ? labels[key] : 'Документ'),
+              node("b", i + 1),
+              document.createTextNode(
+                Object.hasOwn(labels, key) ? labels[key] : "Документ",
+              ),
             );
             path.append(step);
           }
           panel.append(path);
           if (plan.error)
-            panel.append(node('p', plan.error?.message || 'План не удалось завершить.', 'note'));
+            panel.append(
+              node(
+                "p",
+                plan.error?.message || "План не удалось завершить.",
+                "note",
+              ),
+            );
           panel.append(
-            node('h2', Object.hasOwn(audit, plan.audit) ? audit[plan.audit] : 'Проверка ещё не завершена'),
+            node(
+              "h2",
+              Object.hasOwn(audit, plan.audit)
+                ? audit[plan.audit]
+                : "Проверка ещё не завершена",
+            ),
           );
           const seen = new Set();
           for (const f of list(plan.findings)) {
-            if (f.message && !seen.has(f.message)) panel.append(node('p', f.message, 'note'));
+            if (f.message && !seen.has(f.message))
+              panel.append(node("p", f.message, "note"));
             seen.add(f.message);
           }
-          if (plan.end && known(v.total_minor)) {
+          if (plan.end && known(v.total_minor) && !v.quote) {
             const end = new Date(plan.end);
             if (!Number.isNaN(end.getTime()))
               panel.append(
                 node(
-                  'p',
-                  'Окончание работ · ' +
-                    end.toLocaleString('ru-RU', {
-                      timeZone: 'Europe/Moscow',
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
+                  "p",
+                  "Окончание работ · " +
+                    end.toLocaleString("ru-RU", {
+                      timeZone: "Europe/Moscow",
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
                     }) +
-                    ' МСК',
+                    " МСК",
                 ),
               );
           }
@@ -447,20 +498,28 @@
         function renderError() {
           request = null;
           clearTimeout(resourceTimer);
-          $('image').hidden = true;
-          $('renderState').hidden = false;
-          put('renderState', 'Иллюстрация недоступна в этом сообщении. Откройте свежую версию в чате.');
+          $("image").hidden = true;
+          $("renderState").hidden = false;
+          put(
+            "renderState",
+            "Иллюстрация недоступна в этом сообщении. Откройте свежую версию в чате.",
+          );
         }
         function loadImage() {
-          if (request || $('image').hasAttribute('src')) return;
-          if (!canRead || !/^[a-f0-9]{32}$/.test(current.id) || !/^[a-f0-9]{64}$/.test(current.render.id)) {
+          if (request || $("image").hasAttribute("src")) return;
+          if (
+            !canRead ||
+            !/^[a-f0-9]{32}$/.test(current.id) ||
+            !/^[a-f0-9]{64}$/.test(current.render.id)
+          ) {
             renderError();
             return;
           }
-          const uri = 'studio://images/' + current.id + '/' + current.render.id + '.png';
+          const uri =
+            "studio://images/" + current.id + "/" + current.render.id + ".png";
           request = { uri, id: nextId++ };
-          put('renderState', 'Загружаем иллюстрацию…');
-          send({ id: request.id, method: 'resources/read', params: { uri } });
+          put("renderState", "Загружаем иллюстрацию…");
+          send({ id: request.id, method: "resources/read", params: { uri } });
           resourceTimer = setTimeout(renderError, 12000);
         }
         function showImage(payload) {
@@ -469,10 +528,10 @@
           if (
             !img ||
             img.uri !== request.uri ||
-            img.mimeType !== 'image/png' ||
-            typeof img.blob !== 'string' ||
+            img.mimeType !== "image/png" ||
+            typeof img.blob !== "string" ||
             img.blob.length > 12000000 ||
-            !img.blob.startsWith('iVBORw0KGgo') ||
+            !img.blob.startsWith("iVBORw0KGgo") ||
             !/^[A-Za-z0-9+/]+=*$/.test(img.blob)
           ) {
             renderError();
@@ -480,115 +539,151 @@
           }
           request = null;
           const view = current;
-          const image = $('image');
+          const image = $("image");
           image.onload = () => {
             if (current !== view) return;
             image.hidden = false;
-            $('renderState').hidden = true;
+            $("renderState").hidden = true;
           };
           image.onerror = () => {
             if (current === view) renderError();
           };
-          image.src = 'data:image/png;base64,' + img.blob;
+          image.src = "data:image/png;base64," + img.blob;
         }
         function panel(name) {
           const scene = current.scene;
           const descriptions = {
             space: scene
               ? [
-                  scene.wallpaper ? 'Обои' : 'Окраска',
-                  scene.layout === 'diagonal' ? 'Укладка по диагонали' : 'Прямая укладка',
-                  'Поверните схему мышью или пальцем. Предметы и оттенки условны.',
-                ].join(' · ')
-              : '',
-            illustration: 'Иллюстрация создана нейросетью. Размеры и точный цвет проверьте по материалам.',
-            goods: 'Товары из каталога показаны отдельно от учебной сметы. Эти суммы нельзя складывать.',
-            path: 'Этапы с сохранёнными документами. Итог ограничен условиями расчёта.',
+                  scene.wallpaper ? "Обои" : "Окраска",
+                  scene.layout === "diagonal"
+                    ? "Укладка по диагонали"
+                    : "Прямая укладка",
+                  "Поверните схему мышью или пальцем. Предметы и оттенки условны.",
+                ].join(" · ")
+              : "",
+            illustration:
+              "Иллюстрация создана нейросетью. Размеры и точный цвет проверьте по материалам.",
+            estimate:
+              "Сценарий с выбранными товарами. Проверьте стоимость и сроки перед заказом.",
+            goods: "Выбранные позиции уже учтены в варианте на вкладке «План».",
+            path: "Этапы с сохранёнными документами. Итог ограничен условиями расчёта.",
           };
-          for (const btn of document.querySelectorAll('[data-panel]')) {
+          for (const btn of document.querySelectorAll("[data-panel]")) {
             const active = btn.dataset.panel === name;
             $(btn.dataset.panel).hidden = !active;
-            btn.setAttribute('aria-pressed', String(active));
+            btn.setAttribute("aria-pressed", String(active));
           }
-          put('caption', descriptions[name]);
-          if (name === 'space' && scene && !viewer) viewer = window.mountRoom($('room'), scene);
-          if (name === 'illustration' && current.render?.state === 'ready') loadImage();
+          put("caption", descriptions[name]);
+          if (name === "space" && scene && !viewer)
+            viewer = window.mountRoom($("room"), scene);
+          if (name === "illustration" && current.render?.state === "ready")
+            loadImage();
         }
         function display(v) {
           clear();
-          if (!v || typeof v !== 'object' || !v.id) {
-            message('Нет данных комнаты. Откройте результат расчёта в чате.');
+          if (v?.view === "apartment") {
+            $("status").hidden = true;
+            $("apartment").hidden = false;
+            window.StudioReport.apartment($("apartment"), v);
+            return;
+          }
+          if (!v || typeof v !== "object" || !v.id) {
+            message("Нет данных комнаты. Откройте результат расчёта в чате.");
             return;
           }
           current = v;
-          $('status').hidden = true;
-          $('project').hidden = false;
-          put('title', v.name || 'Моя комната');
+          $("status").hidden = true;
+          $("project").hidden = false;
+          put("title", v.name || "Моя комната");
           const s = v.scene;
           put(
-            'source',
+            "source",
             [
-              'Версия ' + v.version,
-              s ? number(s.length * s.width) + ' м²' : null,
-              s ? 'Высота ' + number(s.height) + ' м' : null,
+              "Версия " + v.version,
+              s ? number(s.length * s.width) + " м²" : null,
+              s ? "Высота " + number(s.height) + " м" : null,
             ]
               .filter(Boolean)
-              .join(' · '),
+              .join(" · "),
           );
-          $('swatches').replaceChildren();
+          $("swatches").replaceChildren();
           for (const [label, c] of [
-            ['Стена', s?.wall],
-            ['Пол', s?.floor],
-            ['Мебель', s?.furniture && s.sofa],
+            ["Стена", s?.wall],
+            ["Пол", s?.floor],
+            ["Мебель", s?.furniture && s.sofa],
           ]) {
             if (!/^#[a-f0-9]{6}$/i.test(c)) continue;
-            const el = node('i');
+            const el = node("i");
             el.style.backgroundColor = c;
-            el.title = label + ' · ' + c;
-            $('swatches').append(el);
+            el.title = label + " · " + c;
+            $("swatches").append(el);
           }
-          $('summary').replaceChildren();
-          money('Учебная смета', rub(v.total_minor));
-          money('Бюджет', rub(v.budget_minor));
-          if (known(v.total_minor) && known(v.budget_minor)) {
-            const delta = v.budget_minor - v.total_minor;
-            money(delta < 0 ? 'Не хватает' : 'Остаток', rub(Math.abs(delta)), delta < 0 ? 'warn' : 'good');
+          $("summary").replaceChildren();
+          const total = v.quote ? v.quote.grand_total_minor : v.total_minor;
+          money(v.quote ? "Предварительно" : "Учебная смета", rub(total));
+          money("Бюджет", rub(v.budget_minor));
+          const repair = v.quote ? v.quote.total_minor : total;
+          if (known(repair) && known(v.budget_minor)) {
+            const delta = v.budget_minor - repair;
+            money(
+              delta < 0 ? "Не хватает" : "Остаток",
+              rub(Math.abs(delta)),
+              delta < 0 ? "warn" : "good",
+            );
           }
           const issues = [
             v.scope,
             v.limits,
-            v.plan?.audit && v.plan.audit !== 'passed'
-              ? 'Есть замечания контролёра. Откройте «Проверка».'
+            v.plan?.audit && v.plan.audit !== "passed"
+              ? "Есть замечания контролёра. Откройте «Проверка»."
               : null,
           ].filter(Boolean);
-          put('scope', issues.join(' '));
-          $('scope').hidden = !issues.length;
-          $('revisions').replaceChildren();
-          $('history').hidden = !list(v.versions).length;
+          put("scope", issues.join(" "));
+          $("scope").hidden = !issues.length;
+          $("revisions").replaceChildren();
+          $("history").hidden = !list(v.versions).length;
           for (const rev of list(v.versions))
-            $('revisions').append(node('section', '№ ' + rev.revision + ' · ' + rev.note));
-          $('room').replaceChildren();
+            $("revisions").append(
+              node("section", "№ " + rev.revision + " · " + rev.note),
+            );
+          $("room").replaceChildren();
           if (!s)
-            $('room').append(
-              node('p', 'Для схемы нужно уточнить размеры комнаты и площадь проёмов.', 'message'),
+            $("room").append(
+              node(
+                "p",
+                "Для схемы нужно уточнить размеры комнаты и площадь проёмов.",
+                "message",
+              ),
             );
           const render = v.render;
           put(
-            'renderState',
-            render?.state === 'pending'
-              ? 'Изображение ещё готовится. Откройте новую версию в чате.'
-              : render?.error || 'Для этой версии иллюстрации пока нет. Попросите прораба показать интерьер.',
+            "renderState",
+            render?.state === "pending"
+              ? "Изображение ещё готовится. Откройте новую версию в чате."
+              : render?.error ||
+                  "Для этой версии иллюстрации пока нет. Попросите прораба показать интерьер.",
           );
+          window.StudioReport.room($("estimate"), v);
           shopping(v.shopping);
           report(v);
-          panel(s ? 'space' : 'path');
+          panel(
+            !s
+              ? "path"
+              : v.render?.state === "ready" && v.quote
+                ? "illustration"
+                : v.quote || v.plan?.preview?.length
+                  ? "estimate"
+                  : "space",
+          );
         }
-        for (const btn of document.querySelectorAll('[data-panel]'))
+        for (const btn of document.querySelectorAll("[data-panel]"))
           btn.onclick = () => {
             if (current) panel(btn.dataset.panel);
           };
         const timeout = setTimeout(
-          () => message('Ответ от чата пока не получен. Переоткройте просмотр.'),
+          () =>
+            message("Ответ от чата пока не получен. Переоткройте просмотр."),
           12000,
         );
         function receive(event) {
@@ -596,60 +691,61 @@
           if (
             event.source !== window.parent ||
             !m ||
-            m.jsonrpc !== '2.0' ||
-            (origin !== '*' && event.origin !== origin)
+            m.jsonrpc !== "2.0" ||
+            (origin !== "*" && event.origin !== origin)
           )
             return;
-          if (m.method === 'ui/resource-teardown') {
+          if (m.method === "ui/resource-teardown") {
             clearTimeout(timeout);
             observer.disconnect();
             clear();
             ready = false;
-            window.removeEventListener('message', receive);
+            window.removeEventListener("message", receive);
             if (m.id != null) send({ id: m.id, result: {} });
             return;
           }
           if (!ready) {
             if (m.id !== initId || m.method) return;
-            if (m.result?.protocolVersion !== '2026-01-26') {
+            if (m.result?.protocolVersion !== "2026-01-26") {
               clearTimeout(timeout);
-              message('Чат не поддерживает эту версию просмотра.');
+              message("Чат не поддерживает эту версию просмотра.");
               return;
             }
-            if (event.origin && event.origin !== 'null') origin = event.origin;
+            if (event.origin && event.origin !== "null") origin = event.origin;
             ready = true;
             canRead = Boolean(m.result.hostCapabilities?.serverResources);
-            send({ method: 'ui/notifications/initialized' });
-            observer.observe(document.querySelector('main'));
+            send({ method: "ui/notifications/initialized" });
+            observer.observe(document.querySelector("main"));
             return;
           }
-          if (m.method === 'ui/notifications/tool-result') {
+          if (m.method === "ui/notifications/tool-result") {
             clearTimeout(timeout);
             if (m.params?.isError) {
-              message('Не удалось получить расчёт. Проверьте ответ в чате.');
+              message("Не удалось получить расчёт. Проверьте ответ в чате.");
               return;
             }
             try {
               display(m.params?.structuredContent);
             } catch {
-              message('Не удалось показать комнату. Проверьте данные в чате.');
+              message("Не удалось показать комнату. Проверьте данные в чате.");
             }
           } else if (request && m.id === request.id && !m.method) showImage(m);
-          else if (m.method === 'ping' && m.id != null) send({ id: m.id, result: {} });
+          else if (m.method === "ping" && m.id != null)
+            send({ id: m.id, result: {} });
         }
         if (window.parent === window) {
           clearTimeout(timeout);
-          message('Откройте этот виджет из сообщения прораба в LibreChat.');
+          message("Откройте этот виджет из сообщения прораба в LibreChat.");
           return;
         }
-        window.addEventListener('message', receive);
+        window.addEventListener("message", receive);
         send({
           id: initId,
-          method: 'ui/initialize',
+          method: "ui/initialize",
           params: {
-            appInfo: { name: 'renovation-studio', version: '1.0.0' },
+            appInfo: { name: "renovation-studio", version: "1.0.0" },
             appCapabilities: {},
-            protocolVersion: '2026-01-26',
+            protocolVersion: "2026-01-26",
           },
         });
       })();

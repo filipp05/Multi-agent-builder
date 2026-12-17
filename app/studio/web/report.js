@@ -1,0 +1,385 @@
+(() => {
+  "use strict";
+  const rub = (n) =>
+    Number.isFinite(n)
+      ? (n / 100).toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " ₽"
+      : "Уточняется";
+  const date = (value) =>
+    value
+      ? new Date(value).toLocaleString("ru-RU", {
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZone: "Europe/Moscow",
+        })
+      : "Уточняется";
+  const change = (n) =>
+    Number.isFinite(n)
+      ? n === 0
+        ? "Без изменения цены"
+        : (n > 0 ? "+" : "−") + rub(Math.abs(n))
+      : "Нет полной суммы";
+  function el(p, t, s = "", c = "") {
+    const e = document.createElement(t);
+    e.textContent = s;
+    if (c) e.className = "rr-" + c;
+    p.append(e);
+    return e;
+  }
+  const note = (p, s, w = false) => el(p, "div", s, w ? "warn" : "small");
+  function line(root, l, r, sub) {
+    let row = el(root, "div", "", "row");
+    const label = el(row, "div", l);
+    if (sub) note(label, sub);
+    el(row, "b", r);
+    return row;
+  }
+  function fold(p, label, open = false) {
+    const d = el(p, "details");
+    d.open = open;
+    el(d, "summary", label);
+    return d;
+  }
+  function start(root, append = false) {
+    if (!append) root.replaceChildren();
+    return el(root, "div", "", "report");
+  }
+  function header(p, name, total, budget, amount, schedule) {
+    const hero = el(p, "div", "", "hero");
+    el(hero, "div", name, "eyebrow");
+    el(hero, "div", rub(total), "price");
+    if (Number.isFinite(amount) && Number.isFinite(budget)) {
+      const diff = budget - amount;
+      el(
+        hero,
+        "div",
+        (diff < 0 ? "Сверх бюджета на ремонт " : "Остаток на ремонт ") +
+          rub(Math.abs(diff)),
+        "balance",
+      );
+      const track = el(hero, "div", "", "track");
+      const bar = el(track, "div", "", diff < 0 ? "over" : "under");
+      bar.style.width =
+        Math.min(100, (100 * amount) / Math.max(1, budget)) + "%";
+    }
+    if (schedule?.finish_at)
+      el(
+        hero,
+        "div",
+        "Окончание · " +
+          date(schedule.finish_at) +
+          (schedule.provisional ? " · прогноз" : ""),
+        "end",
+      );
+  }
+  function calendar(p, s, all = false) {
+    if (!s?.items?.length) {
+      note(p, "Срок появится после расчёта всех работ.");
+      return;
+    }
+    for (const room of s.rooms || [])
+      if (room.delay_days)
+        note(
+          p,
+          room.room_name + " · позже срока на " + room.delay_days + " дн.",
+          true,
+        );
+    const d = fold(p, "Календарь бригады · " + s.items.length, true);
+    if (s.provisional) note(d, "Предварительно. Уточните даты поставки.");
+    if (!s.finish_at && s.known_finish_at)
+      note(
+        d,
+        "Только рассчитанные комнаты до " + date(s.known_finish_at),
+        true,
+      );
+    for (const t of s.items) {
+      const item = el(d, "div", "", "task");
+      el(item, "b", (all ? t.room_name + " · " : "") + t.title);
+      el(item, "div", date(t.start_at) + " — " + date(t.finish_at));
+      if (t.wait_minutes > 0) note(item, "Пауза до " + date(t.ready_at));
+    }
+    note(d, "Московское время · одна бригада");
+  }
+  function compare(p, v) {
+    const c = v.comparison;
+    if (!c) return;
+    const box = el(p, "div", "", "compare");
+    el(
+      box,
+      "b",
+      "Сравнение · v" + c.previous.version + " → v" + c.current.version,
+    );
+    line(
+      box,
+      rub(c.previous.total_minor) + " → " + rub(c.current.total_minor),
+      change(c.delta_minor),
+    );
+    if (c.previous.finish_at !== c.current.finish_at)
+      note(
+        box,
+        "Срок · " +
+          date(c.previous.finish_at) +
+          " → " +
+          date(c.current.finish_at),
+      );
+    const names = {
+      wall: "стены",
+      layout: "укладка",
+      products: "товары",
+      wallpaper: "обои",
+      budget_minor: "лимит",
+      brief_version: "бриф",
+      concept: "концепция",
+      delays: "поставка",
+    };
+    note(
+      box,
+      c.changed
+        .map((k) => names[k])
+        .filter(Boolean)
+        .join(" · "),
+    );
+    const past = fold(box, "История расчётов");
+    for (const t of [c.current, ...v.timeline]) {
+      line(
+        past,
+        "v" +
+          t.version +
+          " · " +
+          (t.wallpaper ? "Обои" : "Окраска") +
+          " · " +
+          (t.layout === "diagonal" ? "Диагональ" : "Прямая"),
+        rub(t.total_minor),
+        [date(t.finish_at), ...(t.products || [])].join(" · "),
+      );
+    }
+  }
+  function exportText(root, heading) {
+    const clone = root.cloneNode(true);
+    clone.querySelectorAll("button,form").forEach((e) => e.remove());
+    const text =
+      heading +
+      "\n" +
+      [
+        ...clone.querySelectorAll(
+          ".rr-price,.rr-balance,.rr-end,.rr-row,.rr-task,.rr-warn,summary",
+        ),
+      ]
+        .map((e) => [...e.childNodes].map((n) => n.textContent).join(" · "))
+        .join("\n");
+    const b = el(root, "button", "Скопировать сводку");
+    b.type = "button";
+    b.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        b.textContent = "Скопировано";
+      } catch {
+        const field = el(root, "textarea");
+        field.readOnly = true;
+        field.value = text;
+        field.rows = 7;
+        field.setAttribute("aria-label", "Сводка для копирования");
+        b.remove();
+        field.select();
+      }
+    };
+  }
+  const supplies = {
+    "floor-req": "Ламинат",
+    "paint-req": "Краска",
+    "prep-req": "Подготовительный комплект",
+  };
+  function delay(p, v, act) {
+    const d = fold(
+      p,
+      "Поставка задержалась",
+      !!Object.keys(v.delays || {}).length,
+    );
+    for (const [key, value] of Object.entries(v.delays || {}))
+      line(d, supplies[key], value);
+    note(
+      d,
+      "Укажите новую дату для позиции базового плана. Перед сменой плана проверьте поставки.",
+    );
+    if (act) {
+      const f = el(d, "form", "", "inputs"),
+        select = el(f, "select");
+      select.setAttribute("aria-label", "Материал");
+      for (const [key, name] of Object.entries(supplies))
+        el(select, "option", name).value = key;
+      const input = el(f, "input");
+      input.type = "date";
+      input.required = true;
+      input.setAttribute("aria-label", "Новая дата поставки");
+      el(f, "button", "Пересчитать календарь").type = "submit";
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        act("delay", { target: select.value, text: input.value });
+      };
+    } else
+      note(
+        d,
+        "Напишите в чат, какой материал задержался и когда его привезут.",
+      );
+    if (v.alternatives?.length) {
+      const variants = fold(d, "Прогноз для исходной сметы");
+      note(variants, "Без ваших замен и мебели. Выбор поставщика не изменён.");
+      for (const alt of v.alternatives)
+        line(
+          variants,
+          date(alt.finish_at),
+          rub(alt.total_minor),
+          alt.audit_status === "passed" ? "Проверено" : "Требует проверки",
+        );
+    }
+  }
+  function preview(p, v) {
+    if (!v.plan?.preview?.length) {
+      note(
+        p,
+        v.questions?.[0]?.message ||
+          "Проверьте размеры и бюджет. Подтвердите бриф и попросите рассчитать две концепции.",
+      );
+      return;
+    }
+    el(p, "h3", "Две концепции · базовые цены");
+    for (const o of v.plan.options) {
+      const a = v.plan.preview.find((t) => t.concept_id === o.id);
+      const x = el(p, "div", "", "compare");
+      for (const color of o.colors || [])
+        if (/^#[0-9a-f]{6}$/i.test(color))
+          el(x, "span", "", "dot").style.backgroundColor = color;
+      line(x, o.name, rub(a?.total_minor), date(a?.finish_at));
+      note(x, o.description);
+      if (a?.budget_gap_minor > 0)
+        note(x, "Превышение на " + rub(a.budget_gap_minor), true);
+    }
+    note(p, "Назовите выбранный вариант в чате.");
+  }
+  function room(root, v, { act } = {}) {
+    const p = start(root),
+      q = v.quote;
+    if (!q) {
+      if (v.limits) note(p, v.limits, true);
+      else preview(p, v);
+      return;
+    }
+    header(
+      p,
+      v.name + " · версия " + v.version,
+      q.grand_total_minor,
+      v.budget_minor,
+      q.total_minor,
+      v.schedule_view,
+    );
+    if (q.partial) {
+      note(
+        p,
+        "Известная часть · " +
+          rub(q.known_minor) +
+          ". Нужны данные по оставшимся позициям.",
+        true,
+      );
+      if (v.scene?.wallpaper)
+        note(p, "Выберите рулон в каталоге обоев или вернитесь к окраске.");
+    }
+    if (q.furniture_minor)
+      line(p, "Мебель сверх сметы ремонта", rub(q.furniture_minor));
+    if (v.plan?.audit !== "passed")
+      note(
+        p,
+        "Есть замечания к исходной смете. Проверьте их перед заказом.",
+        true,
+      );
+    compare(p, v);
+    const d = fold(p, "Смета · " + q.lines.length + " поз.", true);
+    if (q.wallpaper_m2)
+      note(
+        d,
+        "Обои на одной стене · " +
+          q.wallpaper_m2 +
+          " м². Окраска · " +
+          q.paint_m2 +
+          " м².",
+      );
+    for (const x of q.lines) {
+      const row = line(
+        d,
+        x.name,
+        rub(x.amount_minor),
+        [
+          x.quantity == null ? "" : [x.quantity, x.unit].join(" "),
+          x.sku,
+          x.checked_on,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      );
+      if (x.note) note(row.firstChild, x.note);
+      if (x.url && /^https:\/\//.test(x.url) && act) {
+        const link = el(row.firstChild, "a", "У продавца ↗");
+        link.href = x.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+      } else if (x.source) note(row.firstChild, x.source);
+    }
+    line(d, "Резерв " + q.reserve_percent + "%", rub(q.reserve_minor));
+    line(d, "Ремонт с резервом", rub(q.total_minor));
+    if (q.delta_minor) line(d, "К исходному плану", change(q.delta_minor));
+    for (const w of q.warnings) note(d, w);
+    calendar(p, v.schedule_view);
+    delay(p, v, act);
+    exportText(p, v.name);
+  }
+  function apartment(root, v, append = false) {
+    const p = start(root, append),
+      f = v.portfolio;
+    if (!f) {
+      note(p, "Здесь появятся комнаты после первого расчёта.");
+      return;
+    }
+    const q = f.selected;
+    if (!append)
+      header(
+        p,
+        "Вся квартира · комнат " + f.count,
+        q.grand_total_minor,
+        f.budget_minor,
+        q.total_minor,
+        q.schedule,
+      );
+    if (q.missing.length)
+      note(
+        p,
+        "Нет расчёта · " +
+          q.missing.join(", ") +
+          ". Известно по ремонту " +
+          rub(q.known_minor),
+        true,
+      );
+    for (const r of v.rooms)
+      line(p, r.name, rub(r.total_minor), "Версия " + r.version);
+    line(p, "Ремонт отдельно по комнатам", rub(q.total_minor));
+    line(
+      p,
+      "При общей закупке",
+      rub(q.consolidated_minor),
+      "Без мебели. Доставки и резерв сохранены.",
+    );
+    if (q.savings_minor) line(p, "Экономия на упаковках", rub(q.savings_minor));
+    const d = fold(p, "Общая закупка · " + q.items.length, true);
+    for (const x of q.items)
+      line(
+        d,
+        x.name + " × " + x.quantity + " " + x.unit,
+        rub(x.amount_minor),
+        x.rooms.join(" · ") +
+          (x.savings_minor ? " · вместо " + x.separate_quantity + " уп." : ""),
+      );
+    for (const w of f.warnings) note(p, w);
+    calendar(p, q.schedule, true);
+    exportText(p, "Вся квартира");
+  }
+  window.StudioReport = { room, apartment };
+})();
