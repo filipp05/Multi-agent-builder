@@ -157,7 +157,7 @@
   }
   function exportText(root, heading) {
     const clone = root.cloneNode(true);
-    clone.querySelectorAll("button,form").forEach((e) => e.remove());
+    clone.querySelectorAll("button,form,.rr-picker").forEach((e) => e.remove());
     const text =
       heading +
       "\n" +
@@ -263,7 +263,119 @@
     }
     note(p, "Назовите выбранный вариант в чате.");
   }
-  function room(root, v, { act } = {}) {
+  function offerLabel(item) {
+    const shop = item.supplier.replace(/^store-(\d+)$/, "Магазин $1");
+    return shop + " · " + item.quantity + " уп. × " + rub(item.price_minor);
+  }
+  function basketPreview(root, v, option) {
+    const q = v.quote;
+    root.replaceChildren();
+    el(root, "b", "Предварительная смета");
+    note(root, "Ваш план и история комнаты остаются без изменений.");
+    for (const item of option.changes) {
+      line(root, item.name, rub(item.amount_minor), offerLabel(item) + " · было " + rub(item.previous_minor));
+    }
+    line(root, "Доставка", rub(option.delivery_minor));
+    line(root, "Резерв", rub(option.reserve_minor));
+    if (q.furniture_minor) line(root, "Мебель сверх сметы", rub(q.furniture_minor));
+    line(root, "Всего", rub(option.total_minor), "Было " + rub(q.grand_total_minor));
+    if (Number.isFinite(v.budget_minor)) {
+      const balance = v.budget_minor - option.repair_minor;
+      line(root, balance < 0 ? "Сверх бюджета на ремонт" : "Остаток на ремонт", rub(Math.abs(balance)));
+    }
+    line(root, "Завершение работ", date(option.finish_at), "Было " + date(v.schedule_view?.finish_at));
+  }
+  function basketCards(root, v, data) {
+    root.replaceChildren();
+    if (data.message) return note(root, data.message, true);
+    el(root, "b", "Сейчас " + rub(v.quote.grand_total_minor) + " · " + date(v.schedule_view?.finish_at));
+    note(root, "Учебные цены с работой, доставкой и резервом. Проверено " +
+      data.checked + " из " + data.combinations + " сочетаний." +
+      (data.incomplete ? " Пропущено из-за неполных данных — " + data.incomplete + "." : ""));
+    if (data.pinned.length)
+      note(root, "Сохраняем ваш выбор · " + data.pinned.join(", ") +
+        ". Доставка из магазинов и даты требуют уточнения.");
+    if (!data.baskets.length)
+      return note(root, "Других вариантов с полной суммой и прогнозом пока нет.");
+    if (data.baskets[0].total_minor >= v.quote.grand_total_minor)
+      note(root, "Среди проверенных вариантов нет более дешёвого.");
+    const controls = el(root, "div", "", "inputs");
+    const cards = el(root, "div", "", "basket-grid");
+    const preview = el(root, "div", "", "basket-preview");
+    preview.setAttribute("aria-live", "polite");
+    function show(key) {
+      cards.replaceChildren();
+      preview.replaceChildren();
+      for (const b of controls.children)
+        b.setAttribute("aria-pressed", String(b.value === key));
+      for (const [index, option] of data[key].entries()) {
+        const card = el(cards, "article", "", "basket");
+        const delta = option.total_minor - v.quote.grand_total_minor;
+        el(card, "b", rub(option.total_minor), "basket-price");
+        el(card, "span", delta < 0 ? "Экономия " + rub(-delta) : change(delta),
+          delta < 0 ? "saving" : "small");
+        for (const item of option.changes) {
+          const label = el(card, "div", item.name);
+          note(label, offerLabel(item));
+        }
+        const timing = option.delay_days
+          ? "Позже срока на " + option.delay_days + " дн."
+          : option.provisional ? "Прогноз" : "В срок";
+        note(card, timing + " · " + date(option.finish_at), option.delay_days > 0);
+        const pick = el(card, "button", "Примерить вариант " + (index + 1));
+        pick.type = "button";
+        pick.dataset.title = pick.textContent;
+        pick.setAttribute("aria-pressed", "false");
+        pick.onclick = () => {
+          const chosen = pick.getAttribute("aria-pressed") !== "true";
+          for (const b of cards.querySelectorAll("button")) {
+            b.setAttribute("aria-pressed", String(b === pick && chosen));
+            b.textContent = b === pick && chosen ? "Закрыть примерку" : b.dataset.title;
+          }
+          preview.replaceChildren();
+          if (chosen) {
+            basketPreview(preview, v, option);
+            const back = el(preview, "button", "Вернуться к вариантам");
+            back.type = "button";
+            back.onclick = () => {
+              pick.click();
+              pick.focus();
+            };
+            preview.scrollIntoView({ block: "nearest" });
+          }
+        };
+      }
+    }
+    for (const [key, title] of [["baskets", "Корзины"], ["alternatives", "По материалам"]]) {
+      if (!data[key].length) continue;
+      const b = el(controls, "button", title);
+      b.type = "button";
+      b.value = key;
+      b.onclick = () => show(key);
+    }
+    show("baskets");
+  }
+  function basketPicker(p, v, load) {
+    if (v.quote.partial || (!load && !v.basket_options)) return;
+    const section = fold(p, "Сравнить корзины");
+    section.className = "rr-picker";
+    const content = el(section, "div");
+    let pending = false;
+    section.ontoggle = async () => {
+      if (!section.open || pending) return;
+      pending = true;
+      content.textContent = "Сравниваем цены и сроки…";
+      try {
+        const data = v.basket_options || await load();
+        if (section.isConnected) basketCards(content, v, data);
+      } catch (error) {
+        content.textContent = error.message || "Не удалось сравнить корзины.";
+      } finally {
+        pending = false;
+      }
+    };
+  }
+  function room(root, v, { act, loadBaskets } = {}) {
     const p = start(root),
       q = v.quote;
     if (!q) {
@@ -301,6 +413,7 @@
         true,
       );
     compare(p, v);
+    basketPicker(p, v, loadBaskets);
     const d = fold(p, "Смета · " + q.lines.length + " поз.", true);
     if (q.wallpaper_m2)
       note(
