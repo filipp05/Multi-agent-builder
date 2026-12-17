@@ -63,6 +63,18 @@ def purchase(requirement, offer):
             'unit_price_minor': offer['price_minor'], 'amount_minor': count*offer['price_minor']}
 
 
+def unmet_minimum(goods, suppliers):
+    """Return the first unmet supplier threshold. Goods exclude delivery and labor."""
+    totals = {}
+    for supplier, amount in goods:
+        totals[supplier] = totals.get(supplier, 0) + amount
+    for supplier, total in totals.items():
+        minimum = suppliers.get(supplier, {}).get('minimum_minor', 0)
+        if total < minimum:
+            return supplier, minimum
+    return None
+
+
 def deliveries(used_offers, suppliers, fallback_source_ids):
     """Одна доставка на каждого использованного поставщика. Неизвестная цена или дата — None, не ноль."""
     by_supplier = {}

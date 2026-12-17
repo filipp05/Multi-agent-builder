@@ -89,14 +89,12 @@ def build_procurement(context, choices, rates):
     rate_sources = [s['id'] for s in rates['sources']]
     known_sources(context, rate_sources, 'Тарифы доставки')
     delivery = calc.deliveries(used, suppliers, rate_sources)
-    for item in delivery:
-        supplier = item['supplier_id']
-        minimum = suppliers.get(supplier, {}).get('minimum_minor', 0)
-        if minimum:
-            subtotal = sum(p['amount_minor'] for p in purchases if offers[p['offer_id']]['supplier_id'] == supplier)
-            if subtotal < minimum:
-                raise MinimumOrderError(f'Минимальный заказ у {supplier} — {minimum / 100:.2f} {brief["currency"]} без доставки',
-                                        ['choices'])
+    goods = ((offers[p['offer_id']]['supplier_id'], p['amount_minor']) for p in purchases)
+    violation = calc.unmet_minimum(goods, suppliers)
+    if violation:
+        supplier, minimum = violation
+        raise MinimumOrderError(f'Минимальный заказ у {supplier} — {minimum / 100:.2f} {brief["currency"]} без доставки',
+                                ['choices'])
     source_ids = {x for o in used for x in o['source_ids']} | {x for d in delivery for x in d['source_ids']}
     assumptions = source_note(context, source_ids)
     for d in delivery:

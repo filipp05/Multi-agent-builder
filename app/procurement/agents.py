@@ -37,6 +37,7 @@ def candidates(context, rates):
                 options.append({'offer_id': offer['id'], 'supplier_id': offer['supplier_id'],
                                 'pack_quantity': offer['pack_quantity'], 'pack_count': bought['pack_count'],
                                 'amount_minor': bought['amount_minor'], 'available_on': offer['available_on'],
+                                'minimum_minor': rate.get('minimum_minor', 0) if rate else None,
                                 'delivery_minor': rate['delivery_minor'] if rate else None})
         if not options:
             raise ValueError(f"Нет совместимого предложения для потребности «{req['id']}» в снимке каталога")
@@ -70,6 +71,11 @@ async def choose_offers(model, context, rates):
         choices[rid], reasons[rid] = oid, item['reason']
     if set(choices) != set(options):
         raise ModelError('invalid_choice', {'missing': sorted(set(options)-set(choices))})
+    goods = ((x['supplier_id'], x['amount_minor']) for rid, group in options.items()
+             for x in group if x['offer_id'] == choices[rid])
+    violation = calc.unmet_minimum(goods, {s['id']: s for s in rates['suppliers']})
+    if violation:
+        raise ModelError('invalid_choice', {'supplier_id': violation[0], 'minimum_minor': violation[1]})
     return choices, reasons, reply.metadata
 
 

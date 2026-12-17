@@ -48,24 +48,54 @@ def alternatives(bundle, choices):
 MAX_COMPARISONS = 128
 
 
-def baskets(bundle, choices):
-    """Evenly sample the Cartesian product without building all combinations."""
-    rates = load('rates.json')
-    *_, context = service.contexts_from(bundle, rates)
-    current = price(context, rates, choices)
-    options = agents.candidates(context, rates)
+def sampled_choices(options, current, count, limit):
+    """Include the current basket and single-supplier options before sampling the rest."""
     groups = {rid: sorted(x['offer_id'] for x in options[rid]) for rid in sorted(options)}
-    count = prod(len(group) for group in groups.values())
-    valid, incomplete = [], []
-    checked = min(count, MAX_COMPARISONS)
-    for i in range(checked):
-        offset = i * (count - 1) // max(checked - 1, 1)
+    seen = {tuple(current[rid] for rid in groups)}
+    if count > limit:
+        stores = {}
+        for rid in groups:
+            for item in options[rid]:
+                if item['delivery_minor'] is None or item['available_on'] is None:
+                    continue
+                store = stores.setdefault(item['supplier_id'], {})
+                score = (item['amount_minor'], item['available_on'], item['offer_id'])
+                if rid not in store or score < store[rid]:
+                    store[rid] = score
+        for supplier in sorted(stores):
+            if len(seen) >= limit:
+                return
+            store = stores[supplier]
+            if len(store) == len(groups):
+                key = tuple(store[rid][2] for rid in groups)
+                if key not in seen:
+                    seen.add(key)
+                    yield dict(zip(groups, key))
+    for i in range(limit):
+        if len(seen) >= limit:
+            return
+        offset = i * (count - 1) // max(limit - 1, 1)
         candidate = {}
         for rid, group in groups.items():
             offset, position = divmod(offset, len(group))
             candidate[rid] = group[position]
-        if candidate == choices:
-            continue
+        key = tuple(candidate.values())
+        if key not in seen:
+            seen.add(key)
+            yield candidate
+
+
+def baskets(bundle, choices):
+    """Compare at most MAX_COMPARISONS baskets, including the current selection."""
+    rates = load('rates.json')
+    *_, context = service.contexts_from(bundle, rates)
+    current = price(context, rates, choices)
+    options = agents.candidates(context, rates)
+    count = prod(len(group) for group in options.values())
+    valid, incomplete = [], []
+    checked = 1
+    for candidate in sampled_choices(options, choices, count, min(count, MAX_COMPARISONS)):
+        checked += 1
         try:
             result = price(context, rates, candidate)
         except MinimumOrderError:
