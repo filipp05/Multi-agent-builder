@@ -61,6 +61,26 @@ async def test_output_limit():
 
 @pytest.mark.skipif(os.name != 'nt', reason='Windows job objects')
 @pytest.mark.asyncio
+@pytest.mark.parametrize('stream', ['stdout', 'stderr'])
+async def test_overflow_releases_buffered_pipes(monkeypatch, stream):
+    spawn = asyncio.create_subprocess_exec
+    process = None
+
+    async def capture(*args, **kwargs):
+        nonlocal process
+        process = await spawn(*args, **kwargs)
+        return process
+
+    monkeypatch.setattr(asyncio, 'create_subprocess_exec', capture)
+    code = f'import sys,time;sys.{stream}.buffer.write(b"x" * (2 * 1024 * 1024));time.sleep(5)'
+    with pytest.raises(ModelError, match='output_limit'):
+        await run_process([sys.executable, '-c', code], timeout=3)
+    assert process.returncode is not None
+    assert process.stdout.at_eof() and process.stderr.at_eof()
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows job objects')
+@pytest.mark.asyncio
 @pytest.mark.parametrize('stop', ['cancel', 'timeout', 'output_limit'])
 async def test_stops_child_when_taskkill_is_blocked(tmp_path, monkeypatch, stop):
     def blocked(*args, **kwargs):

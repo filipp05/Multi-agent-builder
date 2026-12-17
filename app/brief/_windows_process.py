@@ -54,7 +54,26 @@ def start(pid: int) -> int | None:
         _kernel.CloseHandle(handle)
 
 
+async def _discard(stream: asyncio.StreamReader) -> None:
+    try:
+        while await stream.read(65536):
+            pass
+    except OSError:
+        pass  # The worker may already have closed this pipe.
+
+
 async def release(process: asyncio.subprocess.Process, job: int | None, *, completed: bool) -> None:
+    await _stop(process, job, completed=completed)
+    if not completed:
+        # A full pipe pauses asyncio's reader. Drain in bounded chunks after
+        # stopping the worker so the transport can reach EOF and release it.
+        try:
+            await asyncio.wait_for(asyncio.gather(_discard(process.stdout), _discard(process.stderr)), 1)
+        except TimeoutError:
+            pass  # A surviving writer must not block cancellation indefinitely.
+
+
+async def _stop(process: asyncio.subprocess.Process, job: int | None, *, completed: bool) -> None:
     if job is not None:
         try:
             if completed or _kernel.TerminateJobObject(job, 1):
