@@ -15,6 +15,25 @@ def digest(*values):
     ).hexdigest()
 
 
+def _finish_key(finish):
+    # Picking the same products in a different order does not change a look.
+    # Keep the original order in storage, including for previously rendered photos.
+    return json.dumps({**finish, "products": sorted(finish.get("products", []))}, sort_keys=True)
+
+
+def _looks(db, rid):
+    unique, revisions = {}, {}
+    for row in db.execute("SELECT * FROM looks WHERE room=? ORDER BY revision", (rid,)):
+        finish = json.loads(row["finish"])
+        revision = row["revision"]
+        # Older clients saved copies both on restore and on reselecting a product.
+        # All existing revision numbers still resolve to the first matching look.
+        revisions[str(revision)] = unique.setdefault(
+            _finish_key(finish), dict(revision=revision, note=row["note"], finish=finish)
+        )
+    return unique, revisions
+
+
 class Store:
     def __init__(self, path):
         self.path = Path(path)
@@ -31,6 +50,8 @@ class Store:
                 CREATE TABLE IF NOT EXISTS looks(
                   room TEXT, revision INTEGER, finish TEXT, note TEXT,
                   PRIMARY KEY(room,revision));
+                CREATE TABLE IF NOT EXISTS selected_looks(
+                  room TEXT PRIMARY KEY, revision INTEGER NOT NULL);
                 CREATE TABLE IF NOT EXISTS commands(
                   owner TEXT, action TEXT, hash TEXT, room TEXT, PRIMARY KEY(owner,action));
                 CREATE TABLE IF NOT EXISTS renders(
@@ -95,6 +116,7 @@ class Store:
         render=None,
         before=None,
         delivery=None,
+        select_revision=None,
     ):
         with self.db() as db:
             updated = db.execute(
@@ -115,10 +137,21 @@ class Store:
                     (room["id"], room["version"], json.dumps(before, ensure_ascii=False)),
                 )
             if finish is not None:
+                unique, _ = _looks(db, room["id"])
+                match = unique.get(_finish_key(finish))
+                if match is not None:
+                    select_revision = match["revision"]
+            if select_revision is not None:
+                db.execute(
+                    "INSERT OR REPLACE INTO selected_looks(room,revision) VALUES(?,?)",
+                    (room["id"], select_revision),
+                )
+            elif finish is not None:
                 db.execute(
                     "INSERT INTO looks VALUES(?,?,?,?)",
                     (room["id"], room["version"] + 1, json.dumps(finish), note),
                 )
+                db.execute("DELETE FROM selected_looks WHERE room=?", (room["id"],))
             if render:
                 db.execute(
                     "INSERT OR REPLACE INTO renders VALUES(?,?,?,'pending',NULL)",
@@ -129,14 +162,27 @@ class Store:
                 (room["owner"], action, fingerprint, room["id"]),
             )
 
-    def versions(self, rid):
+    def history(self, rid, revision=None):
+        """Return the selected or requested look and the distinct looks, newest first."""
         with self.db() as db:
-            return [
-                dict(revision=row["revision"], note=row["note"], finish=json.loads(row["finish"]))
-                for row in db.execute(
-                    "SELECT * FROM looks WHERE room=? ORDER BY revision DESC", (rid,)
-                )
-            ]
+            unique, revisions = _looks(db, rid)
+            if revision is None:
+                selected = db.execute(
+                    "SELECT revision FROM selected_looks WHERE room=?", (rid,)
+                ).fetchone()
+                revision = selected["revision"] if selected else next(reversed(revisions))
+        if str(revision) not in revisions:
+            raise ValueError("Версия не найдена")
+        return revisions[str(revision)], list(reversed(unique.values()))
+
+    def finish(self, rid, revision):
+        with self.db() as db:
+            row = db.execute(
+                "SELECT finish FROM looks WHERE room=? AND revision=?", (rid, revision)
+            ).fetchone()
+        if not row:
+            raise ValueError("Версия не найдена")
+        return json.loads(row["finish"])
 
     def job(self, rid, key=None):
         with self.db() as db:

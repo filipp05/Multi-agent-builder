@@ -350,14 +350,16 @@ function media(r) {
     );
   }
   add(h, "small", "Версии интерьера");
-  for (const [i, v] of r.versions.entries()) {
+  for (const v of r.versions) {
+    const selected = v.revision === r.active_revision;
     const b = button(
       h,
       "v" + v.revision + " · " + v.note,
       () => act("restore", { target: String(v.revision) }),
-      i ? "" : "on",
+      selected ? "on" : "",
     );
-    b.disabled = i === 0;
+    b.disabled = selected;
+    if (selected) b.setAttribute("aria-current", "true");
     b.title = v.note;
   }
 }

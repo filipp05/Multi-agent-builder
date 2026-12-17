@@ -124,8 +124,8 @@ class Studio:
         brief = present(self.state.repo.get_project(pid))
         current = self.state.pipeline.current(pid)
         plan = summary(current)
-        versions = self.store.versions(rid)
-        finish = versions[0]["finish"]
+        active, versions = self.store.history(rid)
+        finish = active["finish"]
         values = brief["draft"]["values"]
         try:
             scene = scene_from(values, room["kind"], finish)
@@ -180,6 +180,7 @@ class Studio:
             plan=plan,
             total_minor=price,
             budget_minor=values.get("budget_minor"),
+            active_revision=active["revision"],
             versions=[{"revision": v["revision"], "note": v["note"]} for v in versions],
             shopping=shopping(raw) if raw else None,
             render=job,
@@ -306,6 +307,7 @@ class Studio:
         note = cmd.text
         render = None
         delivery_update = None
+        select_revision = None
         if a in {
             "confirm",
             "design",
@@ -352,7 +354,7 @@ class Studio:
                 concept = next((x for x in plan["options"] if x["id"] == cmd.target), None)
                 if not concept:
                     raise ValueError("Нужен существующий вариант")
-                style = dict(self.store.versions(rid)[0]["finish"])
+                style = self.store.finish(rid, state["active_revision"])
                 style.update(layout="diagonal" if cmd.target == "accent" else "straight")
                 existing_palettes = {c["colors"][0] for c in plan["options"] if c.get("colors")}
                 if concept["colors"] and (
@@ -378,13 +380,12 @@ class Studio:
                 resume_resolution=bool(not choose and state["resume"] and not plan),
             )
         elif a == "restore":
-            versions = self.store.versions(rid)
-            style = next((x["finish"] for x in versions if str(x["revision"]) == cmd.target), None)
-            if not style:
-                raise ValueError("Версия не найдена")
-            note = "Возврат к интерьеру " + cmd.target
+            target, _ = self.store.history(rid, revision=cmd.target)
+            select_revision = target["revision"]
+            if select_revision == state["active_revision"]:
+                return
         elif a == "paint":
-            style = dict(self.store.versions(rid)[0]["finish"])
+            style = self.store.finish(rid, state["active_revision"])
             style.update(
                 wallpaper=False,
                 products=[i for i in style["products"] if PRODUCTS[i]["category"] != "wallpaper"],
@@ -435,7 +436,7 @@ class Studio:
             delivery_update = (dates, plan["run"], [{k: x[k] for k in fields} for x in options])
             note = "Новая дата поставки " + cmd.text
         elif a == "product":
-            style = select_product(self.store.versions(rid)[0]["finish"], cmd.target)
+            style = select_product(self.store.finish(rid, state["active_revision"]), cmd.target)
             note = PRODUCTS[cmd.target]["name"]
         elif a == "render":
             if not raw:
@@ -462,6 +463,7 @@ class Studio:
             render,
             before=previous,
             delivery=delivery_update,
+            select_revision=select_revision,
         )
         if render:
             task = asyncio.create_task(self._render(raw, render, refs))

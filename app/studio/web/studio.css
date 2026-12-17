@@ -210,6 +210,13 @@ small {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+#history button:disabled {
+  opacity: 1;
+  cursor: default;
+  color: white;
+  background: #225643;
+  border-color: #225643;
+}
 .data,
 #create {
   display: grid;
