@@ -290,6 +290,8 @@
       if (v.scene?.wallpaper)
         note(p, "Выберите рулон в каталоге обоев или вернитесь к окраске.");
     }
+    if (q.retail_suppliers?.length)
+      note(p, "В смете условная доставка. Тарифы и наличие у продавцов не подтверждены.", true);
     if (q.furniture_minor)
       line(p, "Мебель сверх сметы ремонта", rub(q.furniture_minor));
     if (v.plan?.audit !== "passed")
