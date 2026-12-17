@@ -7,8 +7,9 @@ from contracts.handoff import make_context
 
 
 class CalendarPreview:
-    def __init__(self, context):
+    def __init__(self, context, *, include_schedule=False):
         self.context = context
+        self.include_schedule = include_schedule
         self.offers = {o['id']: o for o in context['offers']}
         self.upstream = context['input_artifacts'] + context['referenced_artifacts']
         self.cache = {}
@@ -47,5 +48,8 @@ class CalendarPreview:
                 raise
             return {'finish_at': None, 'deadline_status': 'unknown', 'delay_days': None,
                     'schedule_limit': True}
-        return {'finish_at': schedule['finish_at'], 'deadline_status': schedule['deadline_status'],
-                'delay_days': details['delay_days']}
+        result = {'finish_at': schedule['finish_at'], 'deadline_status': schedule['deadline_status'],
+                  'delay_days': details['delay_days']}
+        if self.include_schedule:
+            result['schedule'] = schedule
+        return result

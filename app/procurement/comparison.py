@@ -11,10 +11,15 @@ def subtotal(lines, kind):
     return None if None in amounts else sum(amounts)
 
 
-def price(context, rates, choices):
+def priced_documents(context, rates, choices):
     procurement, _, _ = build_procurement(context, choices, rates)
     doc = {'kind': 'procurement', 'payload': procurement}
     estimate, _, _ = build_estimate({**context, 'input_artifacts': context['input_artifacts'] + [doc]}, rates)
+    return procurement, estimate
+
+
+def price(context, rates, choices):
+    procurement, estimate = priced_documents(context, rates, choices)
     dates = [d['available_on'] for d in procurement['deliveries']]
     latest = max(dates) if dates and None not in dates else None
     deadline = artifact_of(context, 'brief')['payload']['deadline']

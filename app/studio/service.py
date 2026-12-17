@@ -17,6 +17,7 @@ from app.brief.types import CommandMeta
 from app.execution import Event, forecast, record_event
 from app.pipeline import ACTIVE, ERRORS
 from app.studio.apartment import portfolio
+from app.studio.baskets import compare_baskets
 from app.studio.catalog import product_list, shopping
 from app.studio.quote import quote
 from app.studio.reporting import compact_plan, compare, timeline_entry
@@ -271,6 +272,17 @@ class Studio:
         result["timeline"] = self.store.comparisons(rid)
         result["comparison"] = compare(result)
         return result
+
+    def basket_options(self, owner, state):
+        room = self.store.room(owner, state["id"])
+        if not state["quote"] or state["quote"]["partial"]:
+            return {"message": "Сначала уточните недостающие позиции сметы."}
+        run = self.state.pipeline.store.get(room["project"], state["plan"]["run"])
+        try:
+            return compare_baskets(state, run["bundle"])
+        except (ValueError, KeyError, ArithmeticError):
+            # An old snapshot must not prevent opening a saved room or its chat card.
+            return {"message": "Не удалось сравнить предложения по этой смете. Обновите расчёт."}
 
     def apartment(self, owner):
         states = [self.view(owner, x["id"]) for x in self.store.rooms(owner)]
