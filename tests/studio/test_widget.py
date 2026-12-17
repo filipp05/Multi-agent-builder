@@ -1,0 +1,197 @@
+"""An isolated parent frame drives the production widget. No LibreChat or API needed."""
+
+import pytest
+from playwright.sync_api import expect, sync_playwright
+
+from app.studio.connector import widget
+
+HOST = """
+<!doctype html>
+<style>body{margin:0}iframe{display:block;width:100%;height:860px;border:none}</style>
+<iframe sandbox="allow-scripts"></iframe>
+<script>
+const frame = document.querySelector("iframe");
+const messages = [];
+const send = data => frame.contentWindow.postMessage({jsonrpc:'2.0',...data}, '*');
+const show = structuredContent => send({method:'ui/notifications/tool-result',params:{structuredContent}});
+addEventListener('message', event => {
+  if (event.source !== frame.contentWindow) return;
+  const m=event.data;
+  messages.push(m);
+  if (m.method==='ui/initialize') {
+    send({id:m.id,result:{protocolVersion:'2026-01-26',hostCapabilities:{serverResources:{}}}});
+  } else if (m.method==='ui/notifications/size-changed') {
+    frame.style.height = m.params.height + 'px';
+  }
+});
+</script>
+"""
+
+VIEW = {
+    "id": "a" * 32,
+    "version": 4,
+    "name": "Моя гостиная",
+    "label": "Требования подтверждены",
+    "budget_minor": 7_300_000,
+    "total_minor": 7_359_000,
+    "scene": {
+        "length": 5,
+        "width": 4,
+        "height": 2.7,
+        "wall": "#7f8054",
+        "floor": "#ca9b5b",
+        "layout": "diagonal",
+        "furniture": True,
+    },
+    "versions": [{"revision": 1, "note": "Светлый интерьер"}],
+    "render": {"state": "ready", "id": "b" * 64},
+    "shopping": {
+        "items": [
+            {
+                "name": "Паркет",
+                "shop": "Магазин",
+                "quantity": 3,
+                "price_minor": 39900,
+                "total_minor": 119700,
+                "note": "Артикул 123",
+            }
+        ],
+        "subtotal_minor": 119700,
+        "warnings": ["Проверьте наличие."],
+    },
+    "plan": {
+        "audit": "incomplete",
+        "steps": ["brief", "estimate", "audit"],
+        "findings": [{"message": "Нет оттенка краски"}],
+    },
+}
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
+        yield b
+        b.close()
+
+
+@pytest.fixture
+def host(browser):
+    html = widget()
+    assert len(html.encode()) < 1024**2
+    assert "/*THREE_BUNDLE*/" not in html and "/*ROOM_BUNDLE*/" not in html
+    page = browser.new_page(viewport={"width": 666, "height": 900})
+    requests, errors = [], []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on("request", lambda r: requests.append(r.url))
+    page.route("**/*", lambda route: route.abort())
+    page.set_content(HOST)
+    page.evaluate("html => {frame.srcdoc=html}", html)
+    page.wait_for_function(
+        "messages.some(m=>m.method==='ui/notifications/initialized')", timeout=7000
+    )
+    assert page.evaluate("messages[0].params.protocolVersion") == "2026-01-26"
+    assert page.evaluate("messages[0].params.appCapabilities") == {}
+    yield page, page.frame_locator("iframe")
+    assert not page.evaluate("messages.some(m=>m.method==='tools/call')")
+    page.close()
+    assert not errors
+    assert not requests
+
+
+def test_room_in_chat_and_readonly_image(host):
+    page, f = host
+    page.evaluate("show", VIEW)
+    expect(f.locator("canvas")).to_be_visible()
+    expect(f.locator("#summary")).to_contain_text("590 ₽")
+    f.get_by_text("Покупки", exact=True).click()
+    expect(f.locator("#goods")).to_contain_text("Паркет")
+    expect(f.locator("#goods")).to_contain_text("Проверьте наличие")
+    f.get_by_text("Проверка", exact=True).click()
+    expect(f.locator("#path")).to_contain_text("Нет оттенка краски")
+    f.get_by_text("Интерьер", exact=True).click()
+    page.wait_for_function("messages.some(m=>m.method==='resources/read')")
+    request = page.evaluate("messages.find(m=>m.method==='resources/read')")
+    assert request["params"]["uri"] == f"studio://images/{VIEW['id']}/{VIEW['render']['id']}.png"
+    page.evaluate(
+        """req=>{
+        const blob=document.createElement('canvas').toDataURL().split(',')[1];
+        send({id:req.id,result:{contents:[{uri:req.params.uri,mimeType:'image/png',blob}]}});
+    }""",
+        request,
+    )
+    expect(f.locator("#image")).to_be_visible()
+    f.get_by_text("Комната", exact=True).click()
+    f.get_by_text("Интерьер", exact=True).click()
+    assert page.evaluate("messages.filter(m=>m.method==='resources/read').length") == 1
+    page.evaluate("send({id:'stop',method:'ui/resource-teardown'})")
+    page.wait_for_function("messages.some(m=>m.id==='stop'&&m.result)")
+    expect(f.locator("canvas")).to_have_count(0)
+
+
+def test_missing_geometry_limits_and_safe_history(host):
+    page, f = host
+    page.set_viewport_size({"width": 320, "height": 900})
+    unsafe = '<img src="https://invalid.test/" onerror="alert(1)">'
+    page.evaluate(
+        "show",
+        {
+            **VIEW,
+            "scene": None,
+            "render": None,
+            "total_minor": None,
+            "name": unsafe,
+            "limits": "Смета устарела",
+            "questions": [{"message": "Какая высота стен?"}],
+            "versions": [{"revision": 1, "note": unsafe}],
+        },
+    )
+    expect(f.locator("#title")).to_have_text(unsafe)
+    expect(f.locator("#path")).to_contain_text("Какая высота стен?")
+    expect(f.locator("#summary")).to_contain_text("Уточняется")
+    expect(f.locator("#scope")).to_contain_text("Смета устарела")
+    f.get_by_text("История оформления").click()
+    expect(f.locator("#history")).to_contain_text(unsafe)
+    assert f.locator("#title img,#history img,canvas").count() == 0
+    assert f.locator("body").evaluate("b=>b.scrollWidth <= 320")
+    f.get_by_text("Интерьер", exact=True).click()
+    expect(f.locator("#renderState")).to_contain_text("иллюстрации пока нет")
+    assert not page.evaluate("messages.some(m=>m.method==='resources/read')")
+    page.evaluate("send({method:'ui/notifications/tool-result',params:{isError:true}})")
+    expect(f.locator("#status")).to_contain_text("Не удалось")
+
+
+def test_late_image_does_not_replace_current_revision(host):
+    page, f = host
+    page.evaluate("show", VIEW)
+    f.get_by_text("Интерьер", exact=True).click()
+    page.wait_for_function("messages.some(m=>m.method==='resources/read')")
+    page.evaluate("show", {**VIEW, "name": "Версия 2", "render": {"state": "pending"}})
+    expect(f.locator("#title")).to_have_text("Версия 2")
+    page.evaluate("""()=>{
+        const req=messages.find(m=>m.method==='resources/read');
+        const blob=document.createElement('canvas').toDataURL().split(',')[1];
+        send({id:req.id,result:{contents:[{uri:req.params.uri,mimeType:'image/png',blob}]}});
+    }""")
+    f.get_by_text("Интерьер", exact=True).click()
+    expect(f.locator("#renderState")).to_contain_text("готовится")
+    expect(f.locator("#image")).to_be_hidden()
+
+
+def test_no_external_or_mismatched_images(host):
+    page, f = host
+    page.evaluate("show", {**VIEW, "render": {"state": "ready", "id": "../other/secret"}})
+    f.get_by_text("Интерьер", exact=True).click()
+    expect(f.locator("#renderState")).to_contain_text("недоступна")
+    assert not page.evaluate("messages.some(m=>m.method==='resources/read')")
+    page.evaluate("show", VIEW)
+    expect(f.locator("canvas")).to_be_visible()
+    f.get_by_text("Интерьер", exact=True).click()
+    page.wait_for_function("messages.some(m=>m.method==='resources/read')")
+    page.evaluate("""()=>{
+        const req=messages.find(m=>m.method==='resources/read');
+        const blob=document.createElement('canvas').toDataURL().split(',')[1];
+        send({id:req.id,result:{contents:[{uri:'https://invalid.test/',mimeType:'image/png',blob}]}});
+    }""")
+    expect(f.locator("#renderState")).to_contain_text("недоступна")
+    assert not f.locator("#image").get_attribute("src")

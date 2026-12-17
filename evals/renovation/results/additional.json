@@ -1,0 +1,167 @@
+{
+  "execution": [
+    {
+      "id": "normal-after-payment",
+      "oracle_feasible": true,
+      "local_feasible": true,
+      "workspace_feasible": true,
+      "search_limited": false,
+      "reported_options": 2,
+      "paid_minor": 650000,
+      "stress_cases": 5,
+      "stress_violations": 0
+    },
+    {
+      "id": "replacement-saves-deadline",
+      "oracle_feasible": true,
+      "local_feasible": false,
+      "workspace_feasible": true,
+      "search_limited": false,
+      "reported_options": 1,
+      "paid_minor": 650000,
+      "stress_cases": 4,
+      "stress_violations": 4
+    },
+    {
+      "id": "paid-late-material-cannot-be-replaced",
+      "oracle_feasible": false,
+      "local_feasible": false,
+      "workspace_feasible": false,
+      "search_limited": false,
+      "reported_options": 2,
+      "paid_minor": 1850000,
+      "stress_cases": 4,
+      "stress_violations": 4
+    },
+    {
+      "id": "late-floor-with-buffer",
+      "oracle_feasible": true,
+      "local_feasible": true,
+      "workspace_feasible": true,
+      "search_limited": false,
+      "reported_options": 1,
+      "paid_minor": 0,
+      "stress_cases": 4,
+      "stress_violations": 0
+    },
+    {
+      "id": "two-missing-deliveries",
+      "oracle_feasible": true,
+      "local_feasible": false,
+      "workspace_feasible": true,
+      "search_limited": false,
+      "reported_options": 1,
+      "paid_minor": 0,
+      "stress_cases": 4,
+      "stress_violations": 4
+    },
+    {
+      "id": "payment-wipes-out-budget",
+      "oracle_feasible": false,
+      "local_feasible": false,
+      "workspace_feasible": false,
+      "search_limited": false,
+      "reported_options": 2,
+      "paid_minor": 4000000,
+      "stress_cases": 4,
+      "stress_violations": 4
+    }
+  ],
+  "robustness": [
+    {
+      "id": "late-discount-narrow-window",
+      "cheapest": {
+        "total_minor": 6963000,
+        "finish_at": "2026-11-02T17:00:00+03:00",
+        "selection_violations": 4,
+        "unseen_violations": 4,
+        "unseen_cases": 5
+      },
+      "robust": {
+        "total_minor": 7425000,
+        "finish_at": "2026-10-28T17:00:00+03:00",
+        "selection_violations": 0,
+        "unseen_violations": 0,
+        "unseen_cases": 5
+      }
+    },
+    {
+      "id": "late-discount-few-days-buffer",
+      "cheapest": {
+        "total_minor": 6963000,
+        "finish_at": "2026-11-02T17:00:00+03:00",
+        "selection_violations": 0,
+        "unseen_violations": 1,
+        "unseen_cases": 5
+      },
+      "robust": {
+        "total_minor": 6963000,
+        "finish_at": "2026-11-02T17:00:00+03:00",
+        "selection_violations": 0,
+        "unseen_violations": 1,
+        "unseen_cases": 5
+      }
+    },
+    {
+      "id": "late-discount-budget-pressure",
+      "cheapest": {
+        "total_minor": 6963000,
+        "finish_at": "2026-11-02T17:00:00+03:00",
+        "selection_violations": 2,
+        "unseen_violations": 3,
+        "unseen_cases": 5
+      },
+      "robust": {
+        "total_minor": 7425000,
+        "finish_at": "2026-10-28T17:00:00+03:00",
+        "selection_violations": 1,
+        "unseen_violations": 1,
+        "unseen_cases": 5
+      }
+    }
+  ],
+  "measurements": [
+    {
+      "id": "plain-metric",
+      "correct_fields_and_status": true,
+      "source_lines_exact": true
+    },
+    {
+      "id": "mixed-units",
+      "correct_fields_and_status": true,
+      "source_lines_exact": true
+    },
+    {
+      "id": "needs-remeasure",
+      "correct_fields_and_status": true,
+      "source_lines_exact": true
+    },
+    {
+      "id": "area-is-not-dimension",
+      "correct_fields_and_status": true,
+      "source_lines_exact": true
+    }
+  ],
+  "quotes": [
+    {
+      "id": "full-breakdown",
+      "correct_alignment_and_amounts": true,
+      "source_lines_exact": true
+    },
+    {
+      "id": "scope-bundled",
+      "correct_alignment_and_amounts": true,
+      "source_lines_exact": true
+    },
+    {
+      "id": "several-lines",
+      "correct_alignment_and_amounts": true,
+      "source_lines_exact": true
+    },
+    {
+      "id": "unit-vs-total",
+      "correct_alignment_and_amounts": true,
+      "source_lines_exact": true
+    }
+  ]
+}

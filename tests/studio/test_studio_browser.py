@@ -1,0 +1,246 @@
+"""Offline Studio E2E. Real HTTP routes, persistence and planner, deterministic models."""
+
+import asyncio
+import json
+from pathlib import Path
+import re
+import sys
+from urllib.parse import urlsplit
+
+from fastapi.testclient import TestClient
+from playwright.sync_api import expect, sync_playwright
+import pytest
+
+from app.brief.model import ModelReply
+from app.main import create_app
+from app.studio.schema import Finish
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tests" / "design"))
+try:
+    from test_mvp import Model
+finally:
+    sys.path.pop(0)
+
+
+class StudioModel(Model):
+    async def generate(self, request):
+        if "wallpaper" not in request.schema["properties"]:
+            return await super().generate(request)
+        assert request.data["edit"] == "Сделай стену зелёной, оставь пол"
+        finish = {key: request.data["scene"][key] for key in Finish.model_fields}
+        finish.update(wall="#8e9a73", description="Шалфейная стена и прежнее покрытие пола")
+        return ModelReply(finish, {"provider": "fixture"})
+
+
+class LocalIllustrator:
+    """Return the actual 3D frame. Deliberately never contacts Gemini."""
+
+    model = "echo-png"
+    configured = True
+
+    def __init__(self):
+        self.calls = []
+        self.pause = False
+
+    async def generate(self, prompt, references):
+        while self.pause:
+            await asyncio.sleep(0.05)
+        self.calls.append(references)
+        assert references[0].startswith(b"\x89PNG\r\n\x1a\n")
+        return references[0]
+
+
+@pytest.fixture
+def studio(tmp_path, monkeypatch):
+    monkeypatch.delenv("RENOVATION_MCP_SECRET", raising=False)
+    images = LocalIllustrator()
+    app = create_app(data_dir=tmp_path, model=StudioModel(), images=images)
+    with TestClient(app) as client, sync_playwright() as pw:
+        browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
+        page = browser.new_page(viewport={"width": 1350, "height": 940}, reduced_motion="reduce")
+        page.set_default_timeout(12000)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+
+        def route(r):
+            req = r.request
+            url = urlsplit(req.url)
+            if url.hostname != "localhost":
+                errors.append("Unexpected network request")
+                r.abort()
+                return
+            response = client.request(
+                req.method,
+                url.path,
+                content=req.post_data_buffer,
+                headers={"content-type": "application/json"},
+            )
+            if response.status_code >= 400:
+                errors.append((response.status_code, url.path))
+            r.fulfill(
+                status=response.status_code, body=response.content, headers=dict(response.headers)
+            )
+
+        page.route("**/*", route)
+        page.goto("http://localhost/studio")
+        yield page, images
+        browser.close()
+        assert not errors, errors
+
+
+def capture(page, name):
+    """Keep offline screenshots with disposable browser artifacts."""
+    folder = ROOT / ".scratch" / "studio-browser"
+    folder.mkdir(parents=True, exist_ok=True)
+    page.evaluate("window.scrollTo(0,0)")
+    page.screenshot(path=str(folder / (name + ".png")), animations="disabled")
+
+
+def fits(page, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+
+
+def button(page, title):
+    return page.get_by_role("button", name=title, exact=True)
+
+
+def example(page, name="Гостиная"):
+    page.locator("#example").click()
+    expect(page.locator("[name=rub]")).to_have_value("73000")
+    page.locator("[name=name]").fill(name)
+    page.locator("#create button.primary").click()
+    expect(page.locator("#name")).to_have_text(name)
+    expect(button(page, "Подтвердить требования")).to_be_visible(timeout=12000)
+
+
+def test_studio_room_to_purchase_restore_and_reload(studio):
+    page, images = studio
+    example(page)
+    expect(page.locator("#stage canvas")).to_be_visible()
+    button(page, "Повернуть влево").click()
+    button(page, "Исходный ракурс").click()
+    button(page, "Подтвердить требования").click()
+    button(page, "Рассчитать две концепции").click()
+    expect(page.locator("#state")).to_have_text("Выберите концепцию", timeout=15000)
+    expect(page.locator("#flow .room-line")).to_have_count(2)
+    page.locator("#flow .room-line").filter(has_text="Прямая").locator("button").click()
+    expect(page.locator("#results")).to_contain_text("С резервом", timeout=20000)
+    expect(page.locator("#results .pill:not(.wait)")).to_have_count(8)
+    expect(page.locator("#results")).to_contain_text("Остаток")
+    expect(page.locator("#amount strong")).to_have_text(re.compile(r"71\s*830(?:,00)?\s*₽"))
+    expect(page.locator("#results")).to_contain_text("Контроль")
+    expect(page.locator("#results")).to_contain_text("График")
+    assert not images.calls
+    page.locator("#message").fill("Сделай стену зелёной, оставь пол")
+    page.locator("#send").click()
+    expect(page.locator("#visual")).to_contain_text("Шалфейная стена")
+    expect(page.locator("#history button")).to_have_count(3)
+    capture(page, "studio-plan")
+    button(page, "Создать фото · платный вызов Gemini").click()
+    expect(page.locator("#stage img")).to_be_visible(timeout=12000)
+    page.wait_for_function('document.querySelector("#stage img")?.naturalWidth > 0')
+    assert len(images.calls) == len(images.calls[0]) == 1
+    button(page, "3D").click()
+    expect(page.locator("#stage canvas")).to_be_visible()
+    button(page, "Товары").click()
+    button(page, "Пол").click()
+    product = page.locator("#shop article").filter(has_text="Дуб Натур")
+    button(product, "Примерить").click()
+    expect(page.locator("#shop")).to_contain_text("Дуб Натур × 12")
+    expect(button(product, "Убрать из покупок")).to_be_visible()
+    button(page, "Обои").click()
+    button(page.locator("#shop article").filter(has_text="Stenova"), "Примерить").click()
+    expect(page.locator("#visual")).to_contain_text("Обои")
+    expect(page.locator("#shop")).to_contain_text("Stenova Green × 2")
+    expect(page.locator("#amount strong")).to_have_count(0)
+    page.locator("#shop").screenshot(path=str(ROOT / ".scratch/studio-browser/studio-shopping.png"))
+    page.locator("#results").screenshot(
+        path=str(ROOT / ".scratch/studio-browser/studio-results.png")
+    )
+    expect(page.locator("#flow")).to_contain_text("Для обоев")
+    expect(page.locator("#shop")).to_contain_text("Оформление комнаты сохранится")
+    paper = page.locator("#shop article").filter(has_text="Stenova")
+    button(paper, "Убрать из покупок").click()
+    expect(button(paper, "Примерить")).to_be_visible()
+    expect(page.locator("#shop")).not_to_contain_text("Stenova Green ×")
+    expect(page.locator("#visual")).to_contain_text("Обои")
+    expect(page.locator("#amount strong")).to_have_count(0)
+    button(page, "Фото").click()
+    expect(page.locator("#visual")).to_contain_text("предыдущей версии")
+    page.locator("#history button").filter(has_text="Сделай стену зелёной").click()
+    expect(page.locator("#history button").first).to_contain_text("Возврат")
+    expect(page.locator("#amount strong")).to_have_text(re.compile(r"71\s*830(?:,00)?\s*₽"))
+    expect(page.locator("#shop")).not_to_contain_text("Выбрано на")
+    expect(button(page, "Открыть готовую иллюстрацию")).to_be_visible()
+    assert len(images.calls) == 1
+    page.reload()
+    expect(page.locator("#visual")).to_contain_text("Шалфейная стена")
+    expect(page.locator("#history button")).to_have_count(7)
+    with page.expect_download() as downloaded:
+        button(page, "Скачать сводку JSON").click()
+    data = json.loads(downloaded.value.path().read_text())
+    assert data["total_minor"] == 7_183_000
+    assert data["shopping"]["items"] == []
+    assert data["scene"]["wall"] == "#8e9a73"
+    for width in (320, 768, 390):
+        fits(page, width)
+    capture(page, "studio-plan-mobile")
+    page.locator("#new").click()
+    example(page, "Вторая комната")
+    button(page, "Вся квартира").click()
+    expect(page.locator("#flat")).to_contain_text("Вторая комната")
+    expect(page.locator("#flat h2")).to_have_text("Уточняется")
+    expect(page.locator("#flat .room-line")).to_have_count(2)
+    button(page.locator("#flat"), "Гостиная").click()
+    expect(page.locator("#visual")).to_contain_text("Шалфейная стена")
+    expect(page.locator("#alert")).to_be_hidden()
+
+
+def test_studio_mobile_creation_and_safe_text(studio):
+    page, images = studio
+    expect(page.locator("#welcome")).to_be_visible()
+    capture(page, "studio-start")
+    for width in (320, 768, 390):
+        fits(page, width)
+    capture(page, "studio-start-mobile")
+    example(page, "<img src=x onerror=alert(1)>")
+    assert not page.locator("#name img,#nav img").count()
+    expect(page.locator("#stage canvas")).to_be_visible()
+    button(page, "Приблизить").click()
+    for width in (390, 320):
+        fits(page, width)
+    button(page, "Фото").click()
+    expect(page.locator("#stage")).to_contain_text("ракурс")
+    assert not images.calls
+
+
+def test_missing_geometry_does_not_expose_other_rooms_history(studio):
+    page, _ = studio
+    example(page)
+    page.locator("#message").fill("Сделай стену зелёной, оставь пол")
+    page.locator("#send").click()
+    expect(page.locator("#visual")).to_contain_text("Шалфейная стена")
+    page.locator("#new").click()
+    page.locator("#example").click()
+    page.locator("[name=name]").fill("Вторая")
+    page.locator('[name="room.height_m"]').fill("")
+    page.locator("#create button.primary").click()
+    expect(page.locator("#name")).to_have_text("Вторая")
+    expect(page.locator("#stage")).to_contain_text("Уточните")
+    expect(page.locator("#history")).not_to_contain_text("Сделай стену зелёной")
+
+
+def test_background_render_preserves_draft_mode(studio):
+    page, images = studio
+    images.pause = True
+    example(page)
+    button(page, "Создать фото · платный вызов Gemini").click()
+    expect(page.locator("#visual")).to_contain_text("готовит")
+    page.locator("#mode").select_option("edit")
+    page.locator("#message").fill("Бюджет 82 000 рублей")
+    images.pause = False
+    expect(page.locator("#stage img")).to_be_visible(timeout=12000)
+    expect(page.locator("#mode")).to_have_value("edit")
+    expect(page.locator("#message")).to_have_value("Бюджет 82 000 рублей")

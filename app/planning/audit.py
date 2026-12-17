@@ -20,6 +20,10 @@ def load_rules():
     return json.loads((Path(__file__).parent/'data/control-rules.json').read_text())
 
 
+def budget_warning(excess_minor):
+    return f'Бюджет превышен на {excess_minor} коп. Согласуйте компромисс или новый бюджет.'
+
+
 class Report:
     def __init__(self, docs):
         self.docs = docs
@@ -249,7 +253,7 @@ def inspect(context, rules=None):
         if est['budget_status'] != budget_status:
             report.add('BUDGET_STATUS', 'Статус бюджета не соответствует сумме. Исправьте статус.', 'estimate', owner='oleg')
         if budget_status == 'violated':
-            report.add('BUDGET_EXCEEDED', f'Бюджет превышен на {base+reserve-brief["budget_minor"]} коп. Согласуйте компромисс или новый бюджет.', 'estimate', owner='filipp', warning=True)
+            report.add('BUDGET_EXCEEDED', budget_warning(base + reserve - brief['budget_minor']), 'estimate', owner='filipp', warning=True)
     _inspect_schedule(report, brief, tasks, reqs, buys, deliveries, offers, slots, sch)
     return report.result()
 

@@ -71,3 +71,15 @@ def test_partial_preference_candidates_preserve_all_requirements():
     d=merge_extraction(empty_draft(),ex,inputs)
     assert d['values']['hard_preferences']==['Без запаха','Только светлый пол']
     assert not d['conflicts']
+
+
+def test_studio_preview_is_not_a_construction_request():
+    from app.brief.brief import empty_draft, merge_extraction
+    from app.brief.types import Extraction
+
+    requests = ['Покажи 3D комнаты', '3D-визуализацию', 'рендер интерьера',
+                'монтаж сантехники', '3D комнаты и замена проводки', '3D-печать панелей']
+    extraction = Extraction(candidates=[], ambiguities=[], unsupported_requests=requests)
+    draft = merge_extraction(empty_draft(), extraction, [])
+    assert draft['unsupported_requests'] == requests[3:]
+    assert not draft['ignored_requests']

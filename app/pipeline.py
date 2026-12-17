@@ -18,6 +18,7 @@ from contracts.handoff import IDENTITY, make_context, call_stage
 from contracts.validate import validate_bundle
 from app.basket_revision import alternative, documents, limits
 from app.plan_tradeoffs import search
+from app.concept_preview import compare_concepts
 
 ACTIVE = {'designing', 'planning', 'procurement', 'audit'}
 ERRORS = {'unsupported_scope':SCOPE_MESSAGE, 'auth':'Провайдер не принял доступ к модели. Проверьте авторизацию и срок действия ключа.',
@@ -79,12 +80,16 @@ class Pipeline:
         brief=self.repo.get_project(state['project_id'])
         if brief['status']!='confirmed' or brief.get('accepted_artifact_id')!=state['source_brief_id']:
             raise Conflict('Требования изменились. Сначала подтвердите новый бриф и получите новые концепции.')
-    async def start(self,pid,action,expected_version,concept_id=None,expected_run=None,*,resume_resolution=False):
+    async def start(self,pid,action,expected_version,concept_id=None,expected_run=None,*,resume_resolution=False,use_preview=False):
         if self.gate.locked(): raise Conflict('Команда уже обрабатывается')
         async with self.gate:
             body={'expected_version':expected_version,'concept_id':concept_id,'expected_run':expected_run}
             if resume_resolution:
                 body['resume_resolution'] = True
+            if use_preview:
+                body['use_preview'] = True
+                if resume_resolution or concept_id is None:
+                    raise Conflict('Выберите рассчитанную концепцию.')
             digest=hashlib.sha256(json.dumps(body,sort_keys=True).encode()).hexdigest()
             prior=self.store.prior(pid,action,digest)
             if prior:return prior
@@ -119,6 +124,17 @@ class Pipeline:
                 options=next((a for a in previous['bundle']['artifacts'] if a['kind']=='design_options'),None)
                 if not options or concept_id not in {c['id'] for c in options['payload']['concepts']}:
                     raise Conflict('Выберите существующую концепцию')
+                if not resolved and previous.get('concept_previews'):
+                    state['concept_previews'] = previous['concept_previews']
+                if use_preview:
+                    chosen = next((p for p in state.get('concept_previews', [])
+                                   if p['concept_id'] == concept_id and p.get('choices')), None)
+                    if not chosen:
+                        raise Conflict('Расчёт этой концепции недоступен.')
+                    state['preview_choices'] = chosen['choices']
+                    # Use the same frozen catalogue as the displayed calculation.
+                    state['bundle']['offers'] = previous['bundle']['offers']
+                    state['bundle']['sources'] = previous['bundle']['sources']
                 options=deepcopy(options);options.update(identity,artifact_id=str(uuid4()),input_artifact_ids=[base['artifact_id']])
                 state['bundle']['artifacts'].append(options)
             self.store.create(state,action,digest)
@@ -167,10 +183,11 @@ class Pipeline:
         """Original basket plus at most two revisions, within the same time budget."""
         upstream = deepcopy(state['bundle']['artifacts'])
         resolution = state.get('resolution')
-        choices, tried = (resolution['choices'] if resolution else None), []
+        locked = resolution['choices'] if resolution else state.get('preview_choices')
+        choices, tried = locked, []
         state['basket_attempts'] = []
-        reason = 'Корзина выбранного варианта.' if resolution else 'Исходный выбор снабженца.'
-        for attempt in range(1 if resolution else 3):
+        reason = 'Корзина выбранного расчёта.' if locked else 'Исходный выбор снабженца.'
+        for attempt in range(1 if locked else 3):
             self.fresh(state)
             state['bundle']['artifacts'] = deepcopy(upstream)
             # Do not display explanations or prices from a previous attempt.
@@ -202,7 +219,7 @@ class Pipeline:
                                           if limits(state['bundle']) == (0, 0) else
                                           'Для автоматического пересмотра недостаточно подтверждённых сумм или дат.')
                 break
-            if resolution:
+            if locked:
                 state['revision_note'] = 'Выбранная корзина пересчитана. Проверьте обновлённые условия.'
                 break
             if attempt == 2:
@@ -224,8 +241,13 @@ class Pipeline:
                     _,design,meta=await generate_design(self.model,self.context(state,'design_options'))
                     self.fresh(state)
                     state['bundle']['artifacts'].append(design)
+                    state['concept_previews'] = await compare_concepts(state['bundle'])
                     state['model_log'].append({'agent':'дизайнер',**meta})
                     self.record(state,'choosing');return
+                if state.get('resolution'):
+                    # The brief's limits changed. Never reuse the previous gaps or deadline flags.
+                    state['concept_previews'] = await compare_concepts(state['bundle'])
+                    self.fresh(state)
                 ctx=self.context(state,'design_selection',state['selected_concept_id'])
                 _,selection=call_stage(lambda c:output(c,{'concept_id':c['selected_concept_id']}),ctx)
                 state['bundle']['artifacts'].append(selection)

@@ -51,7 +51,7 @@ class WorkCalendar:
         return cursor
 
 
-def build_schedule(context):
+def build_schedule(context, *, fixed_slots=(), preferred_starts=None, crew_available_at=None):
     validate_context(context, 'schedule')
     data = payloads(context)
     brief, work, procurement = (data[k] for k in ('brief', 'work_plan', 'procurement'))
@@ -112,6 +112,20 @@ def build_schedule(context):
     positions = {tid: n for n, tid in enumerate(tasks)}
     slots, rows, ends = [], [], {}
     crew_free = cal.first
+    preferred_starts = preferred_starts or {}
+    for slot in fixed_slots:
+        tid = slot['task_id']
+        require(tid in remaining and set(tasks[tid]['predecessor_ids']) <= ends.keys(),
+                'Завершённые работы должны образовывать подтверждённое начало графика', 'execution')
+        start = datetime.fromisoformat(slot['start_at']).astimezone(cal.zone)
+        end = datetime.fromisoformat(slot['finish_at']).astimezone(cal.zone)
+        require(start >= crew_free and end > start, 'Завершённые работы пересекаются', 'execution')
+        slots.append(dict(slot))
+        ends[tid] = end
+        crew_free = end
+        remaining.remove(tid)
+    if crew_available_at:
+        crew_free = max(crew_free, datetime.fromisoformat(crew_available_at).astimezone(cal.zone))
     while remaining:
         candidates = []
         for tid in remaining:
@@ -119,7 +133,10 @@ def build_schedule(context):
             if not set(task['predecessor_ids']) <= ends.keys():
                 continue
             dependency = max((ends[p]+duration(tasks[p]['wait_after_hours']) for p in task['predecessor_ids']), default=cal.first)
+            previous_start = preferred_starts.get(tid)
             earliest = max(crew_free, dependency, available[tid], cal.first)
+            if previous_start:
+                earliest = max(earliest, datetime.fromisoformat(previous_start).astimezone(cal.zone))
             candidates.append((cal.next_work(earliest), positions[tid], tid, dependency))
         start, _, tid, dependency = min(candidates)
         task = tasks[tid]

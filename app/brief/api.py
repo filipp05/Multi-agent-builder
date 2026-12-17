@@ -36,6 +36,10 @@ def create_app(db_path=None,model=None,allowed_hosts=None):
             return JSONResponse({'detail':'Недопустимый источник запроса'},status_code=403)
         response=await call_next(request)
         response.headers['Content-Security-Policy']="default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'"
+        if request.url.path.startswith('/studio'):
+            response.headers['Cache-Control']='private, no-store'
+            response.headers['Content-Security-Policy']=("default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data: blob:; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
         return response
     @app.exception_handler(Conflict)
     async def conflict(_,e): return JSONResponse({'detail':str(e)},status_code=409)

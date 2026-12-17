@@ -1,0 +1,89 @@
+"""Only these paths may be routed to the authenticated studio origin."""
+
+import hmac
+import os
+from pathlib import Path
+import re
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse
+from pydantic import Field
+
+from app.brief.model import ModelError
+from app.pipeline import ERRORS
+from app.studio.schema import Change, NewRoom
+from app.studio.catalog import product_list
+
+WEB = Path(__file__).with_name("web")
+router = APIRouter()
+
+
+class Create(NewRoom):
+    action_id: str = Field(min_length=1, max_length=100)
+
+
+def identity(request, *, mcp=False, discovery=False):
+    secret = os.environ.get("RENOVATION_MCP_SECRET", "")
+    if (
+        not secret
+        and not mcp
+        and request.client
+        and request.client.host in {"127.0.0.1", "::1", "testclient"}
+    ):
+        return "local"
+    key = request.headers.get("x-service-key", "")
+    user = request.headers.get("x-user-id" if mcp else "x-studio-user", "")
+    if (
+        len(secret) < 32
+        or not hmac.compare_digest(key.encode(), secret.encode())
+        or (not discovery and not re.fullmatch(r"[a-zA-Z0-9@._-]{1,120}", user))
+    ):
+        raise HTTPException(403, "Нужен авторизованный вход в студию")
+    return ("chat:" if mcp else "studio:") + user
+
+
+@router.get("/studio", include_in_schema=False)
+async def page(request: Request):
+    identity(request)
+    return FileResponse(WEB / "studio.html")
+
+
+@router.get("/studio/assets/{name:path}", include_in_schema=False)
+async def asset(request: Request, name: str):
+    identity(request)
+    if name not in {"studio.css", "studio.js", "vendor/three.js", "room.js"}:
+        raise HTTPException(404)
+    return FileResponse(WEB / name)
+
+
+@router.get("/studio/api")
+async def dashboard(request: Request):
+    state = request.app.state.studio
+    return {**state.apartment(identity(request)), "products": product_list()}
+
+
+@router.get("/studio/api/rooms/{rid}")
+async def view(request: Request, rid: str):
+    return request.app.state.studio.view(identity(request), rid)
+
+
+@router.get("/studio/api/rooms/{rid}/images/{key}")
+async def image(request: Request, rid: str, key: str):
+    return FileResponse(
+        request.app.state.studio.picture(identity(request), rid, key),
+        media_type="image/png",
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
+@router.post("/studio/api/rooms")
+async def create(request: Request, room: Create):
+    return await request.app.state.studio.create(identity(request), room, room.action_id)
+
+
+@router.post("/studio/api/rooms/{rid}")
+async def update(request: Request, rid: str, command: Change):
+    try:
+        return await request.app.state.studio.change(identity(request), rid, command)
+    except ModelError as e:
+        raise HTTPException(503, ERRORS.get(e.code, "Провайдер временно недоступен")) from None
