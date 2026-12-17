@@ -187,9 +187,13 @@
 .rr-basket button {
   margin-top: auto;
 }
-.rr-picker button[aria-pressed="true"] {
+.rr-picker button[aria-pressed="true"],
+.rr-picker button.rr-save-basket {
   background: #225643;
   color: white;
+}
+.rr-picker button.rr-save-basket:hover {
+  background: #163d32;
 }
 .rr-basket-preview:not(:empty) {
   margin-top: 12px;

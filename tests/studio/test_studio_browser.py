@@ -144,6 +144,37 @@ def test_compare_room_baskets_without_changing_estimate_or_history(studio):
     expect(panel.locator("article")).to_have_count(0)
 
 
+def test_save_material_in_studio_updates_price_and_keeps_the_look(studio):
+    page, _ = studio
+    example(page)
+    button(page, "Подтвердить требования").click()
+    button(page, "Рассчитать две концепции").click()
+    page.locator("#flow .room-line").filter(has_text="Прямая").locator("button").click()
+    start = button(page.locator("#amount"), "Сравнить корзины")
+    expect(start).to_be_visible(timeout=15000)
+    button(page, "Товары").click()
+    paper = page.locator("#shop article").filter(has_text="Victoria Stenova Green")
+    button(paper, "Примерить").click()
+    expect(button(paper, "Убрать из покупок")).to_be_visible()
+    history = page.locator("#history button").count()
+    fits(page, 320)
+    start.click()
+    panel = page.locator(".rr-picker")
+    button(panel, "Примерить вариант 1").click()
+    expect(panel).to_contain_text("Экономия 440")
+    with page.expect_response("**/baskets") as response:
+        button(panel, "Сохранить новую смету").click()
+    assert response.value.status == 202
+    status = page.locator("#basket-status")
+    expect(status).to_contain_text("Смета №3 сохранена", timeout=20000)
+    expect(page.locator("#amount strong")).to_have_text(re.compile(r"80\s*750,73\s*₽"))
+    fits(page, 320)
+    page.reload()
+    expect(status).to_contain_text("Смета №3 сохранена")
+    expect(page.locator("#history button")).to_have_count(history)
+    expect(page.locator("#shop")).to_contain_text("Victoria Stenova Green")
+
+
 def test_studio_room_to_purchase_restore_and_reload(studio):
     page, images = studio
     example(page)

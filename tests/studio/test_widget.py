@@ -113,12 +113,14 @@ def test_chat_compares_the_saved_room_without_network_or_write_tools(host, tmp_p
             call, client.app.state.studio, "local", "show_room", {"room_id": room["id"]}
         )
     page, frame = host
+    assert all("key" not in item for item in result["structuredContent"]["basket_options"]["baskets"])
     page.evaluate("show", result["structuredContent"])
     frame.get_by_text("Сравнить корзины", exact=True).click()
     panel = frame.locator(".rr-picker")
     expect(panel).to_contain_text("Ламинат Дуб Натур")
     panel.get_by_role("button", name="Примерить вариант 1").click()
     expect(panel.locator(".rr-basket-preview")).to_contain_text("Предварительная смета")
+    expect(panel.get_by_role("button", name="Сохранить новую смету")).to_have_count(0)
     page.evaluate("show", VIEW)
     expect(frame.locator(".rr-picker")).to_have_count(0)
 

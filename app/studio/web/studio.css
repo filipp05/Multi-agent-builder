@@ -148,6 +148,18 @@ main {
   font-size: 25px;
   font-weight: 600;
 }
+#basket-status {
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  color: #164b38;
+  background: #e5eee4;
+  line-height: 1.5;
+}
+#basket-status.warn {
+  background: #fff0df;
+  color: #794224;
+}
 small {
   display: block;
   font-weight: 400;
