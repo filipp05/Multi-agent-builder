@@ -94,7 +94,8 @@ async def audit_existing(bundle, *, model=None, new_id=lambda: str(uuid4())):
     if model is not None:
         # Malformed records cannot be meaningfully reviewed; preserve the concrete code findings.
         if not any(f['code'] in ('DOCUMENT_SCHEMA', 'REGISTRY_SCHEMA') for f in initial_doc['payload']['findings']):
-            semantic, metadata = await agents.review_bundle(model, context, load_rules())
+            semantic, metadata = await agents.review_bundle(
+                model, context, load_rules(), program_findings=initial_doc['payload']['findings'])
             log.append({'agent': 'контролёр', **metadata})
     if semantic is None:
         result, doc = initial, initial_doc

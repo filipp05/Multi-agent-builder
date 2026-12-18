@@ -106,6 +106,9 @@ def test_original_floor_delay_is_preserved_but_does_not_apply_to_retail_floor():
     comparison = portfolio([selected])
     assert comparison["base"]["schedule"]["finish_at"].startswith("2026-12-10")
     assert comparison["selected"]["schedule"] == before
+    note = "Поставка ламината запланирована на 10.12.2026, позже дедлайна."
+    assert note in comparison["base"]["audit_conclusion"]["details"]
+    assert note not in comparison["selected"]["audit_conclusion"]["details"]
     assert before["provisional"] and before["deadline_status"] == "unknown"
     assert selected["delays"] == {"floor-req": "2026-12-10"}
     selected["delays"]["paint-req"] = "2026-11-05"

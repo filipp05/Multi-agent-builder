@@ -43,10 +43,10 @@ async def explain_schedule(model, context, schedule, details, wishes=''):
     return reply.data, reply.metadata
 
 
-async def review_bundle(model, context, rules):
+async def review_bundle(model, context, rules, *, program_findings):
     # No old audit, planner explanation, smetchik conversation or self-evaluation.
     data = {'artifacts': documents(context), 'sources': context['sources'],
-            'offers': context['offers'], 'control_rules': rules}
+            'offers': context['offers'], 'control_rules': rules, 'program_findings': program_findings}
     reply = await model.generate(ModelRequest((PROMPTS/'controller.txt').read_text(), data, REVIEW_SCHEMA, 120))
     validate_reply(reply, REVIEW_SCHEMA)
     validate_findings(reply.data['findings'], context)

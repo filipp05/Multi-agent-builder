@@ -1,5 +1,7 @@
 """User-facing conclusion derived from an audit and the two plan constraints."""
 
+from datetime import date, datetime
+
 CATALOG_NOTES = frozenset({
     'UNVERIFIED_FINISH', 'UNDISCLOSED_PREPARATION_KIT', 'LLM_CATALOG_ADVISORY',
 })
@@ -16,6 +18,11 @@ DEADLINE_TEXT = {
     'satisfied': 'Расчётный график укладывается в срок.',
     'violated': 'Расчётный график выходит за согласованный срок.',
     'unknown': 'Дата окончания требует подтверждения.',
+}
+DELIVERY_NAMES = {
+    'laminate': 'ламината',
+    'paint': 'краски',
+    'preparation': 'комплекта подготовки',
 }
 
 
@@ -37,11 +44,16 @@ def conclude(audit, budget, deadline, *, semantic_checked=True, extra_missing=Fa
     if not semantic_checked:
         details.append('Смысловая проверка моделью не запускалась.')
 
-    violations = [label for value, label in ((budget, 'бюджет'), (deadline, 'срок')) if value == 'violated']
-    if violations:
-        status, title = 'revise', 'Нужно пересмотреть ' + ' и '.join(violations)
+    if deadline == 'violated':
+        status, title = 'revise', 'Расчётное окончание позже согласованного срока'
+        if budget == 'violated':
+            title = 'Бюджет превышен. Расчётное окончание позже согласованного срока'
+    elif budget == 'violated':
+        status, title = 'revise', 'Нужно пересмотреть бюджет'
     elif missing:
         status, title = 'missing', 'Нужно уточнить данные плана'
+        if budget == deadline == 'satisfied':
+            details.append('В выполненных расчётных проверках блокирующих ошибок не найдено.')
     elif catalog:
         status, title = 'advisory', 'Расчётные проверки пройдены. Есть уточнения перед закупкой'
     elif not semantic_checked:
@@ -53,18 +65,59 @@ def conclude(audit, budget, deadline, *, semantic_checked=True, extra_missing=Fa
     return dict(status=status, title=title, details=details, data=data)
 
 
+def _days(count):
+    if 11 <= count % 100 <= 14:
+        word = 'дней'
+    else:
+        word = {1: 'день', 2: 'дня', 3: 'дня', 4: 'дня'}.get(count % 10, 'дней')
+    return f'{count} {word}'
+
+
+def _show_lateness(result, late, budget, *, single_room, provisional):
+    if not late or result['status'] == 'blocked':
+        return
+    prefix = 'По предварительному графику' if provisional else 'По графику'
+    if single_room:
+        title = f"{prefix} ремонт опоздает на {_days(late[0]['delay_days'])}"
+    else:
+        title = f'{prefix} есть опоздание по комнатам'
+    if budget == 'violated':
+        title = 'Бюджет превышен. ' + title
+    result.update(status='revise', title=title)
+    descriptions = []
+    for row in late:
+        finish = datetime.fromisoformat(row['finish_at']).strftime('%d.%m.%Y в %H:%M')
+        deadline = date.fromisoformat(row['deadline']).strftime('%d.%m.%Y')
+        room = '' if single_room else row['room_name'] + ' · '
+        forecast = 'по прогнозу' if provisional else 'по графику'
+        descriptions.append(f"{room}Окончание {forecast} — {finish}. "
+                            f"Дедлайн — {deadline}. Опоздание — {_days(row['delay_days'])}.")
+    if provisional:
+        descriptions.insert(0, DEADLINE_TEXT['unknown'])
+    result['details'][1:2] = descriptions
+
+
 def plan_conclusion(bundle, *, semantic_checked):
     docs = {a['kind']: a['payload'] for a in bundle['artifacts']}
     if 'audit' not in docs:
         return None
     audit = docs['audit']
     unclassified = semantic_checked and audit['status'] == 'incomplete' and not audit['findings']
-    return conclude(audit, docs.get('estimate', {}).get('budget_status', 'unknown'),
-                    docs.get('schedule', {}).get('deadline_status', 'unknown'),
-                    semantic_checked=semantic_checked, extra_missing=unclassified)
+    budget = docs.get('estimate', {}).get('budget_status', 'unknown')
+    schedule = docs.get('schedule', {})
+    deadline_status = schedule.get('deadline_status', 'unknown')
+    result = conclude(audit, budget, deadline_status, semantic_checked=semantic_checked, extra_missing=unclassified)
+    deadline = docs.get('brief', {}).get('deadline')
+    finish = schedule.get('finish_at')
+    if result['status'] != 'blocked' and deadline and finish:
+        days = (datetime.fromisoformat(finish).date() - date.fromisoformat(deadline)).days
+        if days > 0:
+            _show_lateness(result, [dict(deadline=deadline, finish_at=finish, delay_days=days)], budget,
+                           single_room=True, provisional=deadline_status == 'unknown')
+    return result
 
 
-def studio_conclusion(variant, rooms):
+def studio_conclusion(variant, rooms, *, selected):
     audit = variant['audit']
     base = [(r.get('plan') or {}).get('audit_conclusion') for r in rooms]
     needs_details = any(c and c['data'] == 'missing' for c in base)
@@ -76,16 +129,22 @@ def studio_conclusion(variant, rooms):
     schedule = variant['schedule']
     result = conclude({**audit, 'findings': findings}, variant['budget_status'],
                       schedule['deadline_status'], extra_missing=needs_details, extra_catalog=catalog)
-    # Keep the uncertainty in the contract. Even a provisional plan can already
-    # show a missed target, including in just one room of a larger project.
-    if result['status'] != 'blocked' and schedule['deadline_status'] == 'unknown':
-        late = [r for r in schedule.get('rooms', []) if r['delay_days'] > 0]
-        if late:
-            result['status'] = 'revise'
-            limits = 'бюджет и срок' if variant['budget_status'] == 'violated' else 'срок'
-            result['title'] = 'Нужно пересмотреть ' + limits + ' по предварительному графику'
-            for room in late:
-                result['details'].append(
-                    f"{room['room_name']} · по прогнозу позже срока на {room['delay_days']} дн."
-                )
+    if result['status'] == 'blocked':
+        return result
+    late = [r for r in schedule['rooms'] if r['delay_days'] > 0]
+    _show_lateness(result, late, variant['budget_status'], single_room=len(rooms) == 1,
+                   provisional=schedule['deadline_status'] == 'unknown')
+    room_by_id = {room['id']: room for room in rooms}
+    for row in late:
+        room = room_by_id[row['room_id']]
+        quote = (room.get('quote') or {}) if selected else {}
+        replacements = {line['category'] for line in quote.get('lines', [])
+                        if line['kind'] == 'material' and line.get('product_id')}
+        for requirement in room['plan']['work_plan']['requirements']:
+            delivery = (room.get('delays') or {}).get(requirement['id'])
+            if delivery and delivery > row['deadline'] and requirement['category'] not in replacements:
+                date_label = date.fromisoformat(delivery).strftime('%d.%m.%Y')
+                material = DELIVERY_NAMES.get(requirement['category'], 'материалов')
+                prefix = '' if len(rooms) == 1 else row['room_name'] + ' · '
+                result['details'].append(f'{prefix}Поставка {material} запланирована на {date_label}, позже дедлайна.')
     return result

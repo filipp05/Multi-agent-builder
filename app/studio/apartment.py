@@ -450,7 +450,7 @@ def portfolio(rooms: list[dict], *, delay_days: int = 0) -> dict:
     selected = _variant(rooms, True, budget, warnings, delay_days)
     for variant, use_quote in ((base, False), (selected, True)):
         variant["audit"] = audit_variant(rooms, variant, selected=use_quote, delay_days=delay_days)
-        variant["audit_conclusion"] = studio_conclusion(variant, rooms)
+        variant["audit_conclusion"] = studio_conclusion(variant, rooms, selected=use_quote)
     if base["missing"] or selected["missing"]:
         warnings.append(
             "Сводка неполная. Итог по квартире появится после расчёта всех комнат."
