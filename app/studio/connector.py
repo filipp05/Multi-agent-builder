@@ -188,6 +188,17 @@ async def call(studio, owner, name, args):
         # Keep follow-up actions grounded, but build heavy previews only for the final card.
         for key in ("comparison_scene", "timeline", "previous_image"):
             result.pop(key, None)
+        if (
+            result.get("scene")
+            and result["status"] not in {"running", "queued"}
+            and (plan or {}).get("status") not in ACTIVE
+            and (result.get("render") or {}).get("state") != "pending"
+        ):
+            result["view_hint"] = (
+                "При просьбе о 3D вызови show_room сейчас, если правки закончены. "
+                "Не жди подтверждения брифа. Это бесплатная схема. "
+                "Без просьбы о просмотре ответь текстом."
+            )
     elif result.get("quote") and not result["quote"]["partial"]:
         # A standalone chat card may only read its own snapshot, never call a write tool.
         options = await asyncio.to_thread(studio.basket_options, owner, result)

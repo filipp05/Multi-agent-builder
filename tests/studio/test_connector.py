@@ -326,6 +326,8 @@ def test_mcp_one_presentation_for_a_multi_step_turn(client):
     assert not opened
     card = step("show_room", room_id=rid)
     assert opened == ["show_room"]
+    assert "show_room" in room["view_hint"] and "show_room" in changed.pop("view_hint")
+    assert "view_hint" not in card
     assert all(card[key] == value for key, value in changed.items())
     assert card["comparison_scene"]["revision"] == 1
     assert not card["comparison_scene"]["scene"]["wallpaper"]
