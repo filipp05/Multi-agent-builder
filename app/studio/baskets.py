@@ -7,6 +7,7 @@ from app.procurement.calendar_preview import CalendarPreview
 from app.procurement.stages import MinimumOrderError, load
 from app.studio.apartment import portfolio
 from app.studio.quote import quote
+from app.studio.store import digest
 
 
 def _preview(room, context, rates, calendar, choices, current):
@@ -70,7 +71,7 @@ def _preview(room, context, rates, calendar, choices, current):
 
 
 def compare_baskets(room, bundle):
-    """Reprice only unlocked categories. No offer IDs or prices come from the client."""
+    """Return display data and a server-only lookup for the visible options."""
     rates = load("rates.json")
     *_, context = service.contexts_from(bundle, rates)
     calendar = CalendarPreview(context, include_schedule=True)
@@ -90,7 +91,7 @@ def compare_baskets(room, bundle):
 
     count = prod(len(group) for group in options.values())
     checked, incomplete = 1, 0
-    variants = []
+    variants, selections = [], {}
     limit = min(count, comparison.MAX_COMPARISONS)
     for choices in comparison.sampled_choices(options, current, count, limit):
         checked += 1
@@ -101,6 +102,9 @@ def compare_baskets(room, bundle):
         if variant is None:
             incomplete += 1
         else:
+            key = digest(room["id"], room["version"], room["plan"]["run"], choices, variant)
+            variant["key"] = key
+            selections[key] = choices
             variants.append(variant)
 
     variants.sort(key=lambda item: (item["total_minor"], item["finish_at"]))
@@ -110,7 +114,7 @@ def compare_baskets(room, bundle):
         ranked[-1] = timely
     # Limit the size of the read-only chat card even for a large catalogue.
     singles = [v for v in variants if len(v["changes"]) == 1]
-    return dict(
+    report = dict(
         checked=checked,
         combinations=count,
         incomplete=incomplete,
@@ -118,3 +122,5 @@ def compare_baskets(room, bundle):
         baskets=ranked,
         alternatives=singles[:9],
     )
+    visible = report["baskets"] + report["alternatives"]
+    return report, {v["key"]: selections[v["key"]] for v in visible}

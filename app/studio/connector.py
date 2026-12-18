@@ -171,7 +171,10 @@ async def call(studio, owner, name, args):
     plan = result.get("plan")
     if result.get("quote") and not result["quote"]["partial"]:
         # A standalone chat card may only read its own snapshot, never call a write tool.
-        result["basket_options"] = await asyncio.to_thread(studio.basket_options, owner, result)
+        options = await asyncio.to_thread(studio.basket_options, owner, result)
+        for variant in options.get("baskets", []) + options.get("alternatives", []):
+            variant.pop("key", None)
+        result["basket_options"] = options
     if plan:
         result["plan"] = {
             k: v for k, v in plan.items() if k not in ("work_plan", "schedule", "brief")

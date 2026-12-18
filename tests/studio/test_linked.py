@@ -149,6 +149,71 @@ def basket_options(c, room, status=200):
     return response.json()
 
 
+def test_save_preview_rechecks_choices_and_keeps_visual_history(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        initial = create(c, "Гостиная")
+        previous_key = basket_options(c, initial)["baskets"][0]["key"]
+        room = act(c, initial, "product", "paper-leaves")
+        room = act(c, room, "product", "oak-natural")
+        url = f"{ROOM}/{room['id']}"
+        choice = basket_options(c, room)["baskets"][0]
+        cmd = dict(
+            action_id=uuid4().hex,
+            version=room["version"],
+            run=room["plan"]["run"],
+            key=choice["key"],
+        )
+        for invalid in (
+            {"key": "0" * 64},
+            {"run": "outdated"},
+            {"version": initial["version"]},
+            {"key": previous_key},
+        ):
+            assert c.post(url + "/baskets", json={**cmd, **invalid}).status_code == 409
+        assert c.post(url + "/baskets", json={**cmd, "choices": {}}).status_code == 422
+        assert c.get(url).json() == room
+        response = c.post(url + "/baskets", json=cmd)
+        assert response.status_code == 202
+        saved = wait(c, response)
+        assert saved["plan"]["revision"] == room["plan"]["revision"] + 1
+        assert saved["plan"]["run"] != room["plan"]["run"]
+        assert saved["plan"]["steps"][-1] == "audit"
+        assert saved["version"] == room["version"] + 1
+        assert saved["quote"]["grand_total_minor"] == choice["total_minor"]
+        assert saved["schedule_view"]["finish_at"] == choice["finish_at"]
+        assert saved["scene"] == room["scene"] and saved["versions"] == room["versions"]
+        assert saved["timeline"][0]["total_minor"] == room["quote"]["grand_total_minor"]
+        assert c.post(url + "/baskets", json=cmd).json() == saved
+        assert c.post(url + "/baskets", json={**cmd, "action_id": "again"}).status_code == 409
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        assert c.get(url).json() == saved
+
+
+def test_save_room_basket_protects_execution_and_studio_delays(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        room = create(c, "Гостиная")
+        url = f"{ROOM}/{room['id']}/baskets"
+        choice = basket_options(c, room)["alternatives"][0]
+        cmd = dict(action_id="save", version=room["version"], run=room["plan"]["run"], key=choice["key"])
+        state = c.app.state
+        pid = state.studio.store.room("local", room["id"])["project"]
+        event = dict(action_id="paid", run_id=cmd["run"], version=0, kind="paid",
+                     target="floor-req", amount_minor=10000)
+        c.post(f"/api/projects/{pid}/execution/events", json=event).raise_for_status()
+        assert basket_options(c, room)["save_blocked"]
+        assert c.post(url, json=cmd).status_code == 409
+        assert state.pipeline.current(pid)["run_id"] == cmd["run"]
+        assert state.execution.load(cmd["run"])["events"]
+
+        other = create(c, "Вторая")
+        other = act(c, other, "delay", "floor-req", "2027-02-19")
+        report = basket_options(c, other)
+        assert report["save_blocked"]
+        cmd.update(version=other["version"], run=other["plan"]["run"], key=report["baskets"][0]["key"])
+        assert c.post(f"{ROOM}/{other['id']}/baskets", json=cmd).status_code == 409
+        assert c.get(f"{ROOM}/{other['id']}").json() == other
+
+
 def test_room_baskets_use_the_current_plan_without_writing(tmp_path):
     with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
         room = create(c, "Гостиная")

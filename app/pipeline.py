@@ -141,11 +141,55 @@ class Pipeline:
                     state['bundle']['sources'] = previous['bundle']['sources']
                 options=deepcopy(options);options.update(identity,artifact_id=str(uuid4()),input_artifact_ids=[base['artifact_id']])
                 state['bundle']['artifacts'].append(options)
-            self.store.create(state,action,digest)
-            task=asyncio.create_task(self._run(state))
-            self.tasks[state['run_id']]=task
-            task.add_done_callback(lambda _:self.tasks.pop(state['run_id'],None))
-            return deepcopy(state)
+            return self.launch(state, action, digest)
+
+    def launch(self, state, action, digest):
+        self.store.create(state, action, digest)
+        task = asyncio.create_task(self._run(state))
+        self.tasks[state['run_id']] = task
+        task.add_done_callback(lambda _: self.tasks.pop(state['run_id'], None))
+        return deepcopy(state)
+
+    async def revise_basket(self, pid, action, expected_run, choices, *, execution=None):
+        """Only offer IDs cross the boundary. Prices and the plan come from the stored run."""
+        async with self.gate:
+            digest = hashlib.sha256(json.dumps(['basket', expected_run, choices], sort_keys=True).encode()).hexdigest()
+            prior = self.store.prior(pid, action, digest)
+            if prior:
+                return prior
+            previous = self.store.get(pid)
+            if (self.tasks or not previous or previous['run_id'] != expected_run or
+                    previous['status'] not in {'completed', 'constraints_unresolved'}):
+                raise Conflict('Обновите план и выберите корзину заново.')
+            self.fresh(previous)
+            # Execution facts belong to a run. A new baseline would detach those facts.
+            if execution is not None:
+                journal = execution.load(expected_run)
+                if journal['events'] or journal['selected'] is not None:
+                    raise Conflict('В плане уже есть данные исполнения. Используйте пересчёт в разделе «Исполнение ремонта», '
+                                   'чтобы сохранить оплаты, выполненные работы и переносы поставок.')
+            frozen = previous['bundle']
+            purchases = documents(frozen)['procurement']['purchases']
+            if choices == {p['requirement_id']: p['offer_id'] for p in purchases}:
+                raise Conflict('Эта корзина уже выбрана.')
+            try:
+                await procurement.run(frozen, choices=choices)
+            except ValueError as exc:
+                raise Conflict(str(exc)) from exc
+
+            identity = {**{k: previous[k] for k in IDENTITY}, 'run_id': str(uuid4()),
+                        'revision': previous['revision'] + 1}
+            docs = {a['kind']: a for a in frozen['artifacts']}
+            brief = {**docs['brief'], **identity, 'artifact_id': str(uuid4())}
+            options = {**docs['design_options'], **identity, 'artifact_id': str(uuid4()),
+                       'input_artifact_ids': [brief['artifact_id']]}
+            state = {**identity, 'source_brief_id': previous['source_brief_id'], 'status': 'planning',
+                     'selected_concept_id': previous['selected_concept_id'], 'model_log': [], 'error': None,
+                     'resolution': {'source_run_id': expected_run, 'choices': choices},
+                     'bundle': {**identity, 'artifacts': [brief, options], 'sources': frozen['sources'],
+                                'offers': frozen['offers']}}
+            return self.launch(state, action, digest)
+
     def resolve_selection(self, brief):
         resolution = brief.get('plan_resolution')
         if not resolution:

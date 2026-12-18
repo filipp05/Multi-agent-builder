@@ -160,6 +160,7 @@ def summary(plan):
         attempts=plan.get("basket_attempts", []),
         status=plan["status"],
         run=plan["run_id"],
+        revision=plan["revision"],
         error=plan.get("error"),
         concept=plan["selected_concept_id"],
         options=d.get("design_options", {}).get("concepts", []),
@@ -279,16 +280,59 @@ class Studio:
         result["comparison"] = compare(result)
         return result
 
-    def basket_options(self, owner, state):
-        room = self.store.room(owner, state["id"])
+    def _basket_comparison(self, room, state):
         if not state["quote"] or state["quote"]["partial"]:
-            return {"message": "Сначала уточните недостающие позиции сметы."}
-        run = self.state.pipeline.store.get(room["project"], state["plan"]["run"])
+            return {"message": "Сначала уточните недостающие позиции сметы."}, {}
+        pid, run_id = room["project"], state["plan"]["run"]
+        run = self.state.pipeline.store.get(pid, run_id)
         try:
-            return compare_baskets(state, run["bundle"])
+            report, selections = compare_baskets(state, run["bundle"])
         except (ValueError, KeyError, ArithmeticError):
             # An old snapshot must not prevent opening a saved room or its chat card.
-            return {"message": "Не удалось сравнить предложения по этой смете. Обновите расчёт."}
+            return {"message": "Не удалось сравнить предложения. Обновите расчёт."}, {}
+        current = self.state.pipeline.current(pid)
+        journal = self.state.execution.load(run_id)
+        if not current or current.get("stale") or current["run_id"] != run_id:
+            report["save_blocked"] = "Открыта прошлая смета. Вернитесь к текущему расчёту."
+        elif state["delays"] or journal["events"] or journal["selected"] is not None:
+            report["save_blocked"] = (
+                "В плане уже отмечены работы, оплата или изменения графика. "
+                "Сравнение доступно без замены плана."
+            )
+        return report, selections
+
+    def basket_options(self, owner, state):
+        room = self.store.room(owner, state["id"])
+        report, _ = self._basket_comparison(room, state)
+        return report
+
+    async def save_basket(self, owner, rid, command):
+        fingerprint = digest("save_basket", rid, command.model_dump())
+        async with self.lock:
+            room = self.store.room(owner, rid)
+            state = self.view(owner, rid)
+            if self.store.previous(owner, command.action_id, fingerprint):
+                return state
+            if room["version"] != command.version or (state["plan"] or {}).get("run") != command.run:
+                raise Conflict("Смета изменилась. Обновите комнату и сравните варианты заново.")
+            # Rebuild the preview from this user's stored room, including pinned retail items.
+            report, selections = await asyncio.to_thread(self._basket_comparison, room, state)
+            if report.get("save_blocked"):
+                raise Conflict(report["save_blocked"])
+            choices = selections.get(command.key)
+            if not choices:
+                raise Conflict("Этот вариант недоступен. Сравните корзины заново.")
+            revision = await self.state.pipeline.revise_basket(
+                room["project"],
+                digest("basket", rid, command.action_id),
+                command.run,
+                choices,
+                execution=self.state.execution,
+            )
+            # A plan revision records the old quote but never inserts a visual revision.
+            before = {**timeline_entry(state), "basket_revision": revision["revision"]}
+            self.store.apply(room, command.action_id, fingerprint, before=before)
+            return self.view(owner, rid)
 
     def apartment(self, owner):
         states = [self.view(owner, x["id"]) for x in self.store.rooms(owner)]

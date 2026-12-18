@@ -13,7 +13,7 @@ from app.brief.model import ModelError
 from app.pipeline import ERRORS
 from app.project_evidence import Document, Quotes, compare_quotes, measurements
 from app.studio.catalog import product_list
-from app.studio.schema import Change, NewRoom
+from app.studio.schema import Change, NewRoom, Strict
 
 WEB = Path(__file__).with_name("web")
 router = APIRouter()
@@ -21,6 +21,13 @@ router = APIRouter()
 
 class Create(NewRoom):
     action_id: str = Field(min_length=1, max_length=100)
+
+
+class SaveBasket(Strict):
+    action_id: str = Field(min_length=1, max_length=100)
+    version: int = Field(ge=1)
+    run: str = Field(min_length=1, max_length=100)
+    key: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
 def identity(request, *, mcp=False, discovery=False):
@@ -91,6 +98,11 @@ def baskets(request: Request, response: Response, rid: str, version: int, run: s
     result = studio.basket_options(owner, snapshot())
     snapshot()
     return result
+
+
+@router.post("/studio/api/rooms/{rid}/baskets", status_code=202)
+async def save_basket(request: Request, rid: str, command: SaveBasket):
+    return await request.app.state.studio.save_basket(identity(request), rid, command)
 
 
 @router.get("/studio/api/rooms/{rid}/images/{key}")

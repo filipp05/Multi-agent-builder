@@ -124,6 +124,12 @@
     }
     note(d, "Московское время · одна бригада");
   }
+  function versionLabel(room) {
+    const revision = room.plan?.revision;
+    return Number.isInteger(revision)
+      ? "Смета №" + revision + " · версия комнаты " + room.version
+      : "Версия комнаты " + room.version;
+  }
   function compare(p, v) {
     const c = v.comparison;
     if (!c) return;
@@ -131,7 +137,7 @@
     el(
       box,
       "b",
-      "Сравнение · v" + c.previous.version + " → v" + c.current.version,
+      "Сравнение версий комнаты · v" + c.previous.version + " → v" + c.current.version,
     );
     line(
       box,
@@ -294,7 +300,7 @@
     const q = v.quote;
     root.replaceChildren();
     el(root, "b", "Предварительная смета");
-    note(root, "Ваш план и история комнаты остаются без изменений.");
+    note(root, "Во время примерки текущая смета остаётся прежней.");
     for (const item of option.changes) {
       line(root, item.name, rub(item.amount_minor), offerLabel(item) + " · было " + rub(item.previous_minor));
     }
@@ -308,7 +314,7 @@
     }
     line(root, "Завершение работ", date(option.finish_at), "Было " + date(v.schedule_view?.finish_at));
   }
-  function basketCards(root, v, data) {
+  function basketCards(root, v, data, saveBasket) {
     root.replaceChildren();
     if (data.message) return note(root, data.message, true);
     el(root, "b", "Сейчас " + rub(v.quote.grand_total_minor) + " · " + date(v.schedule_view?.finish_at));
@@ -322,6 +328,7 @@
       return note(root, "Других вариантов с полной суммой и прогнозом пока нет.");
     if (data.baskets[0].total_minor >= v.quote.grand_total_minor)
       note(root, "Среди проверенных вариантов нет более дешёвого.");
+    if (saveBasket && data.save_blocked) note(root, data.save_blocked, true);
     const controls = el(root, "div", "", "inputs");
     const cards = el(root, "div", "", "basket-grid");
     const preview = el(root, "div", "", "basket-preview");
@@ -358,7 +365,28 @@
           preview.replaceChildren();
           if (chosen) {
             basketPreview(preview, v, option);
-            const back = el(preview, "button", "Вернуться к вариантам");
+            const canSave = saveBasket && !data.save_blocked && option.key;
+            if (canSave)
+              note(
+                preview,
+                "При сохранении пересчитаем график и повторим проверку с моделью. Предыдущая смета останется в истории.",
+              );
+            const actions = el(preview, "div", "", "inputs");
+            if (canSave) {
+              const save = el(actions, "button", "Сохранить новую смету", "save-basket");
+              save.type = "button";
+              save.onclick = async () => {
+                save.disabled = true;
+                save.textContent = "Сохраняем…";
+                try {
+                  await saveBasket(option.key);
+                } finally {
+                  save.disabled = false;
+                  save.textContent = "Сохранить новую смету";
+                }
+              };
+            }
+            const back = el(actions, "button", "Вернуться к вариантам");
             back.type = "button";
             back.onclick = () => {
               pick.click();
@@ -378,7 +406,7 @@
     }
     show("baskets");
   }
-  function basketPicker(p, v, load) {
+  function basketPicker(p, v, load, saveBasket) {
     if (v.quote.partial || (!load && !v.basket_options)) return;
     const section = fold(p, "Сравнить корзины");
     section.className = "rr-picker";
@@ -390,7 +418,7 @@
       content.textContent = "Сравниваем цены и сроки…";
       try {
         const data = v.basket_options || await load();
-        if (section.isConnected) basketCards(content, v, data);
+        if (section.isConnected) basketCards(content, v, data, saveBasket);
       } catch (error) {
         content.textContent = error.message || "Не удалось сравнить корзины.";
       } finally {
@@ -398,7 +426,7 @@
       }
     };
   }
-  function room(root, v, { act, loadBaskets } = {}) {
+  function room(root, v, { act, loadBaskets, saveBasket } = {}) {
     const p = start(root),
       q = v.quote;
     if (!q) {
@@ -406,9 +434,10 @@
       else preview(p, v);
       return;
     }
+    const title = v.name + " · " + versionLabel(v);
     header(
       p,
-      v.name + " · версия " + v.version,
+      title,
       q.grand_total_minor,
       v.budget_minor,
       q.total_minor,
@@ -447,7 +476,7 @@
         true,
       );
     compare(p, v);
-    basketPicker(p, v, loadBaskets);
+    basketPicker(p, v, loadBaskets, saveBasket);
     const d = fold(p, "Смета · " + q.lines.length + " поз.", true);
     if (q.wallpaper_m2)
       note(
@@ -485,7 +514,7 @@
     for (const w of q.warnings) note(d, w);
     calendar(p, v.schedule_view);
     delay(p, v, act);
-    exportText(p, v.name);
+    exportText(p, title);
   }
   function apartment(root, v, append = false) {
     const p = start(root, append),
@@ -537,5 +566,5 @@
     calendar(p, q.schedule, true);
     exportText(p, "Вся квартира");
   }
-  window.StudioReport = { room, apartment };
+  window.StudioReport = { room, apartment, versionLabel };
 })();

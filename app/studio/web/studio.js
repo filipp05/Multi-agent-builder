@@ -187,14 +187,15 @@ function checkLater() {
 async function act(action, extra = {}) {
   if (busy) return;
   const id = room.id;
+  const saving = action === "saveBasket";
   busy = true;
   clearTimeout(timer);
   $("send").disabled = true;
   $("state").textContent =
     action === "style" ? "Дизайнер меняет интерьер…" : "Сохраняем действие…";
   try {
-    const result = await request("/rooms/" + id, {
-      action,
+    const result = await request("/rooms/" + id + (saving ? "/baskets" : ""), {
+      ...(saving ? {} : { action }),
       version: room.version,
       action_id: uid(),
       ...extra,
@@ -209,9 +210,13 @@ async function act(action, extra = {}) {
       selectedFile = "";
     }
     render(result);
+    if (saving) $("workspace").scrollIntoView({ block: "start" });
   } catch (e) {
-    warn(e.message);
-    if (room?.id === id) render(room);
+    if (location.hash === "#" + id) {
+      warn(e.message);
+      if (saving) await load();
+      else if (room?.id === id) render(room);
+    }
   } finally {
     busy = false;
     $("send").disabled = false;
@@ -518,6 +523,10 @@ function report(r) {
       "/rooms/" + r.id + "/baskets?" +
         new URLSearchParams({ version: r.version, run: p.run }),
     ),
+    saveBasket: (key) => {
+      if (r === room && location.hash === "#" + r.id)
+        return act("saveBasket", { run: p.run, key });
+    },
   });
 
   const base = add(root, "details");
@@ -640,10 +649,34 @@ function catalog(r) {
     a.rel = "noopener noreferrer";
   }
 }
+function basketStatus(data) {
+  const banner = $("basket-status");
+  const previous = data.timeline?.[0];
+  const plan = data.plan;
+  banner.replaceChildren();
+  banner.hidden = true;
+  if (!previous?.basket_revision || previous.basket_revision !== plan?.revision ||
+      data.version !== previous.version + 1) return;
+  banner.hidden = false;
+  banner.className = "";
+  if (active(data)) {
+    banner.textContent = "Пересчитываем смету и график. Затем проверим новый план.";
+  } else if (data.quote?.grand_total_minor != null) {
+    add(banner, "strong", "Смета №" + plan.revision + " сохранена");
+    add(banner, "div", money(previous.total_minor) + " → " +
+      money(data.quote.grand_total_minor) + " · Окончание работ " + date(data.schedule_view?.finish_at));
+    if (plan.audit !== "passed")
+      add(banner, "div", "Есть замечания к расчёту. Проверьте их перед закупкой.");
+  } else {
+    banner.className = "warn";
+    banner.textContent = plan.error || "Не удалось пересчитать смету. Прежний план сохранён.";
+  }
+}
 function render(data) {
   const previous = room;
   room = data;
   switchPage("workspace");
+  basketStatus(data);
   $("name").textContent = data.name;
   $("state").textContent =
     data.studio_conclusion?.title || data.plan?.audit_conclusion?.title || {
