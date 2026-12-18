@@ -26,12 +26,20 @@ DELIVERY_NAMES = {
 }
 
 
-def conclude(audit, budget, deadline, *, semantic_checked=True, extra_missing=False, extra_catalog=False):
+def _missing_reasons(audit):
+    if audit['status'] != 'incomplete':
+        return []
+    return [f['message'] for f in audit['findings']
+            if f['code'] not in CATALOG_NOTES | CONSTRAINT_NOTES]
+
+
+def conclude(audit, budget, deadline, *, semantic_checked=True, extra_missing=False,
+             extra_catalog=False, recheck=False, inherited_reasons=()):
     findings = audit['findings']
     codes = {finding['code'] for finding in findings}
     blocked = audit['status'] == 'failed' or any(f['severity'] == 'blocking' for f in findings)
-    missing = (extra_missing or 'unknown' in (budget, deadline)
-               or (audit['status'] == 'incomplete' and bool(codes - CATALOG_NOTES - CONSTRAINT_NOTES)))
+    reasons = list(dict.fromkeys([*_missing_reasons(audit), *inherited_reasons]))
+    missing = extra_missing or 'unknown' in (budget, deadline) or bool(reasons)
     catalog = extra_catalog or bool(codes & CATALOG_NOTES)
     data = 'missing' if missing else 'catalog' if catalog else 'sufficient'
     if blocked:
@@ -43,6 +51,9 @@ def conclude(audit, budget, deadline, *, semantic_checked=True, extra_missing=Fa
         details.append('Перед закупкой подтвердите характеристики материалов и комплектность.')
     if not semantic_checked:
         details.append('Смысловая проверка моделью не запускалась.')
+    details.extend(reason for reason in reasons if reason not in details)
+    if recheck:
+        details.append('Повторите расчёт плана, чтобы получить итог проверки.')
 
     if deadline == 'violated':
         status, title = 'revise', 'Расчётное окончание позже согласованного срока'
@@ -54,6 +65,8 @@ def conclude(audit, budget, deadline, *, semantic_checked=True, extra_missing=Fa
         status, title = 'missing', 'Нужно уточнить данные плана'
         if budget == deadline == 'satisfied':
             details.append('В выполненных расчётных проверках блокирующих ошибок не найдено.')
+    elif recheck:
+        status, title = 'recheck', 'Расчёт готов. Нужна повторная проверка'
     elif catalog:
         status, title = 'advisory', 'Расчётные проверки пройдены. Есть уточнения перед закупкой'
     elif not semantic_checked:
@@ -62,7 +75,8 @@ def conclude(audit, budget, deadline, *, semantic_checked=True, extra_missing=Fa
         status, title = 'advisory', 'Проверка пройдена. Есть рекомендации'
     else:
         status, title = 'passed', 'План прошёл проверку'
-    return dict(status=status, title=title, details=details, data=data)
+    return dict(status=status, title=title, details=details, data=data,
+                recheck_required=recheck, missing_reasons=reasons)
 
 
 def _days(count):
@@ -102,11 +116,11 @@ def plan_conclusion(bundle, *, semantic_checked):
     if 'audit' not in docs:
         return None
     audit = docs['audit']
-    unclassified = semantic_checked and audit['status'] == 'incomplete' and not audit['findings']
+    recheck = semantic_checked and audit['status'] == 'incomplete' and not audit['findings']
     budget = docs.get('estimate', {}).get('budget_status', 'unknown')
     schedule = docs.get('schedule', {})
     deadline_status = schedule.get('deadline_status', 'unknown')
-    result = conclude(audit, budget, deadline_status, semantic_checked=semantic_checked, extra_missing=unclassified)
+    result = conclude(audit, budget, deadline_status, semantic_checked=semantic_checked, recheck=recheck)
     deadline = docs.get('brief', {}).get('deadline')
     finish = schedule.get('finish_at')
     if result['status'] != 'blocked' and deadline and finish:
@@ -122,13 +136,24 @@ def studio_conclusion(variant, rooms, *, selected):
     base = [(r.get('plan') or {}).get('audit_conclusion') for r in rooms]
     needs_details = any(c and c['data'] == 'missing' for c in base)
     catalog = any(c and c['data'] == 'catalog' for c in base)
-    # A base audit with no published conclusion is still reported as incomplete.
+    recheck = any(c and c.get('recheck_required') for c in base)
+    inherited_reasons = [
+        f"{room['name']} · {reason}" if len(rooms) > 1 else reason
+        for room, conclusion in zip(rooms, base) if conclusion
+        for reason in conclusion.get('missing_reasons', [])
+    ]
+    # Older snapshots lack the reason that led to BASE_INCOMPLETE.
     known = {r['id'] for r, c in zip(rooms, base) if c}
-    findings = [f for f in audit['findings']
-                if not (f['code'] == 'BASE_INCOMPLETE' and f['room_id'] in known)]
+    findings = []
+    for finding in audit['findings']:
+        if finding['code'] == 'BASE_INCOMPLETE':
+            recheck |= finding['room_id'] not in known
+        else:
+            findings.append(finding)
     schedule = variant['schedule']
     result = conclude({**audit, 'findings': findings}, variant['budget_status'],
-                      schedule['deadline_status'], extra_missing=needs_details, extra_catalog=catalog)
+                      schedule['deadline_status'], extra_missing=needs_details, extra_catalog=catalog,
+                      recheck=recheck, inherited_reasons=inherited_reasons)
     if result['status'] == 'blocked':
         return result
     late = [r for r in schedule['rooms'] if r['delay_days'] > 0]

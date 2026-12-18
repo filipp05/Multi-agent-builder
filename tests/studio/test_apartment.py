@@ -273,6 +273,28 @@ def test_studio_audit_keeps_base_and_selected_separate():
     assert portfolio([state])["selected"]["audit"]["status"] == "failed"
 
 
+def test_studio_shows_retry_or_specific_base_reason():
+    from app.planning.conclusion import conclude
+
+    state = room("Спальня")
+    plan = state["plan"]
+    plan["audit"] = "incomplete"
+    initial = portfolio([state])["selected"]["audit_conclusion"]
+    assert initial["status"] == "recheck"
+    assert "Повторите расчёт плана, чтобы получить итог проверки." in initial["details"]
+
+    reason = "Уточните, можно ли мыть выбранную краску."
+    plan["audit_conclusion"] = conclude(
+        {"status": "incomplete", "findings": [
+            {"code": "LLM_DATA_INCOMPLETE", "message": reason, "severity": "warning"}
+        ]}, "satisfied", "satisfied",
+    )
+    selected = portfolio([state])["selected"]["audit_conclusion"]
+    assert selected["status"] == "missing"
+    assert reason in selected["details"]
+    assert not selected["recheck_required"]
+
+
 @pytest.mark.parametrize("fault,code", [
     ("crew", "CREW_OVERLAP"), ("wait", "TECHNOLOGICAL_WAIT"),
     ("dry", "DRYING_RULE"), ("delay", "BEFORE_DELIVERY"),

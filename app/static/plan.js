@@ -96,12 +96,13 @@ if (by.audit && plan.audit_conclusion) {
     const tone = good ? ' verified' : result.status === 'blocked' ? ' has-errors' : ' needs-attention';
     const box = panel(result.title, grid, 'wide audit-card' + tone);
     for (const detail of result.details) el('p', detail, box);
-    if (audit.findings.length) {
+    const remaining = audit.findings.filter(f => !result.details.includes(f.message));
+    if (remaining.length) {
         const details = el('details', '', box);
         details.open = !good;
         el('summary', 'Замечания аудитора', details);
         const list = el('ul', '', details);
-        for (const finding of audit.findings) el('li', finding.message, list);
+        for (const finding of remaining) el('li', finding.message, list);
     }
 }
 if(plan.feedback?.length){
