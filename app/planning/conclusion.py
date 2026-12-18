@@ -74,5 +74,18 @@ def studio_conclusion(variant, rooms):
     findings = [f for f in audit['findings']
                 if not (f['code'] == 'BASE_INCOMPLETE' and f['room_id'] in known)]
     schedule = variant['schedule']
-    return conclude({**audit, 'findings': findings}, variant['budget_status'], schedule['deadline_status'],
-                    extra_missing=needs_details, extra_catalog=catalog)
+    result = conclude({**audit, 'findings': findings}, variant['budget_status'],
+                      schedule['deadline_status'], extra_missing=needs_details, extra_catalog=catalog)
+    # Keep the uncertainty in the contract. Even a provisional plan can already
+    # show a missed target, including in just one room of a larger project.
+    if result['status'] != 'blocked' and schedule['deadline_status'] == 'unknown':
+        late = [r for r in schedule.get('rooms', []) if r['delay_days'] > 0]
+        if late:
+            result['status'] = 'revise'
+            limits = 'бюджет и срок' if variant['budget_status'] == 'violated' else 'срок'
+            result['title'] = 'Нужно пересмотреть ' + limits + ' по предварительному графику'
+            for room in late:
+                result['details'].append(
+                    f"{room['room_name']} · по прогнозу позже срока на {room['delay_days']} дн."
+                )
+    return result
