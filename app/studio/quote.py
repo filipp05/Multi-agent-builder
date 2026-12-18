@@ -285,6 +285,9 @@ def quote(scene: dict, plan: dict) -> dict:
     ]
     times = dict.fromkeys([*TASKS, "wallpaper-task"])
     try:
+        # Fit is a derived display field, never an input to pricing.
+        if isinstance(scene, dict) and "sofa_fit" in scene:
+            scene = {k: v for k, v in scene.items() if k != "sofa_fit"}
         room = Scene.model_validate(scene)
         basket = shopping(room.model_dump())
     except ValueError:
@@ -393,7 +396,10 @@ def quote(scene: dict, plan: dict) -> dict:
     warnings.append(note)
     if "sofa" in selected:
         lines.append(_retail(selected["sofa"]))
-        warnings.append("Мебель учтена отдельно от ремонта и резерва.")
+        if selected["sofa"]["quantity"] is None:
+            warnings.append(selected["sofa"]["note"])
+        else:
+            warnings.append("Мебель учтена отдельно от ремонта и резерва.")
     _pack_needs(lines, selected, room, floor, painted, area, span, height)
     suppliers = {}
     for row in lines:

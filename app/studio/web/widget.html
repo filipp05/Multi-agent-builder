@@ -180,6 +180,26 @@
         border-radius: 15px;
         overflow: hidden;
       }
+      #sofaFit {
+        margin-top: 8px;
+        padding: 10px 12px;
+        font-size: 13px;
+        border-radius: 12px;
+        color: var(--green);
+        background: var(--ok-bg);
+      }
+      #sofaFit.blocked {
+        color: var(--warn-ink);
+        background: var(--warn-bg);
+      }
+      #sofaFit strong {
+        display: block;
+        margin-bottom: 3px;
+      }
+      #sofaFit .measure {
+        display: inline-block;
+        font-variant-numeric: tabular-nums;
+      }
       #image {
         object-fit: contain;
         display: block;
@@ -366,6 +386,7 @@
             <button id="selected">Текущий вид</button>
           </div>
           <div id="room"></div>
+          <div id="sofaFit" role="status" hidden></div>
         </div>
         <div id="illustration" hidden>
           <img
@@ -665,7 +686,7 @@
           for (const [label, c] of [
             ["Стена", s?.wall],
             ["Пол", s?.floor],
-            ["Мебель", s?.furniture && s.sofa],
+            ["Мебель", (s?.sofa_fit?.fits ?? s?.furniture) && s.sofa],
           ]) {
             if (!/^#[a-f0-9]{6}$/i.test(c)) continue;
             const el = node("i");
@@ -673,6 +694,23 @@
             el.title = label + " · " + c;
             $("swatches").append(el);
           }
+        }
+        function showSofa(fit) {
+          const wrap = $("sofaFit");
+          wrap.hidden = !fit;
+          wrap.replaceChildren();
+          if (!fit) return;
+          wrap.classList.toggle("blocked", !fit.fits);
+          const title = node("strong", fit.name);
+          if (fit.dimensions) {
+            const measure = node("span", fit.dimensions.join(" × ") + " см", "measure");
+            measure.title = "Длина × глубина × высота";
+            measure.setAttribute("aria-label", fit.dimensions.map((n, i) =>
+              ["Длина", "глубина", "высота"][i] + " " + n + " см").join(", "));
+            title.append(" · ", measure);
+          }
+          const status = fit.fits ? "Помещается по габаритам." : "Диван не показан.";
+          wrap.append(title, node("div", [status, fit.message].filter(Boolean).join(" ")));
         }
         function panel(name, alternate = false) {
           const other = current.comparison_scene;
@@ -690,8 +728,14 @@
                     ? "Укладка по диагонали"
                     : "Прямая укладка",
                   preview
-                    ? "Сравнение на текущих размерах. План и смета не изменились."
-                    : "Поверните схему мышью или пальцем. Предметы и оттенки условны.",
+                    ? other.product
+                      ? "Примерка · " + rub(other.product.price_minor) +
+                        (other.product.checked_on ? " на " + other.product.checked_on : "") +
+                        ". Смета не изменилась. Проверяем габариты, форма и цвет условны."
+                      : "Сравнение на текущих размерах. План и смета не изменились."
+                    : scene.sofa_fit
+                      ? "Поверните схему мышью или пальцем. Форма и оттенки условны."
+                      : "Поверните схему мышью или пальцем. Предметы и оттенки условны.",
                 ].join(" · ")
               : "",
             illustration:
@@ -710,6 +754,9 @@
           if (name === "space" && scene) {
             viewer ??= window.mountRoom($("room"), current.scene, other?.scene);
             viewer.compare(preview);
+            showSofa(viewer.sofaFit);
+          } else {
+            showSofa(null);
           }
           if (name === "illustration" && current.render?.state === "ready")
             loadImage();
@@ -743,16 +790,17 @@
           );
           const other = v.comparison_scene;
           $("compare").hidden = !(s && other?.scene && known(other.revision));
-          put("alternate", other ? "Вариант №" + other.revision : "");
+          put("alternate", other?.product ? "Примерка" : other ? "Вариант №" + other.revision : "");
           $("summary").replaceChildren();
           const total = v.quote ? v.quote.grand_total_minor : v.total_minor;
-          money(v.quote ? "Предварительно" : "Учебная смета", rub(total));
-          money("Бюджет", rub(v.budget_minor));
+          const furniture = v.quote?.furniture_minor > 0;
+          money(furniture ? "Всего с мебелью" : v.quote ? "Предварительно" : "Учебная смета", rub(total));
+          money(furniture ? "Бюджет ремонта" : "Бюджет", rub(v.budget_minor));
           const repair = v.quote ? v.quote.total_minor : total;
           if (known(repair) && known(v.budget_minor)) {
             const delta = v.budget_minor - repair;
             money(
-              delta < 0 ? "Не хватает" : "Остаток",
+              (delta < 0 ? "Не хватает" : "Остаток") + (furniture ? " на ремонт" : ""),
               rub(Math.abs(delta)),
               delta < 0 ? "warn" : "good",
             );
@@ -799,6 +847,9 @@
           window.StudioReport.room($("estimate"), v);
           shopping(v.shopping);
           report(v);
+          if (other?.product && s) return panel("space", true);
+          if (["space", "illustration", "estimate", "goods", "path"].includes(v.panel))
+            return panel(!s && v.panel === "space" ? "path" : v.panel);
           panel(
             !s
               ? "path"

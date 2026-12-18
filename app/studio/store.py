@@ -56,6 +56,9 @@ class Store:
                   owner TEXT, action TEXT, hash TEXT, room TEXT, PRIMARY KEY(owner,action));
                 CREATE TABLE IF NOT EXISTS renders(
                   id TEXT PRIMARY KEY, room TEXT, revision INTEGER, state TEXT, error TEXT);
+                CREATE TABLE IF NOT EXISTS render_choices(
+                  image TEXT PRIMARY KEY, scene TEXT NOT NULL, selected_at INTEGER NOT NULL);
+                CREATE INDEX IF NOT EXISTS renders_by_room ON renders(room);
                 UPDATE renders SET state='interrupted', error='Перезапуск сервера. Повторите вручную.'
                   WHERE state='pending';
             """)
@@ -117,6 +120,7 @@ class Store:
         before=None,
         delivery=None,
         select_revision=None,
+        render_choice=None,
     ):
         with self.db() as db:
             updated = db.execute(
@@ -157,6 +161,12 @@ class Store:
                     "INSERT OR REPLACE INTO renders VALUES(?,?,?,'pending',NULL)",
                     (render, room["id"], room["version"] + 1),
                 )
+            if render_choice:
+                scene, image = render_choice
+                db.execute(
+                    "INSERT OR REPLACE INTO render_choices VALUES(?,?,?)",
+                    (image, scene, room["version"] + 1),
+                )
             db.execute(
                 "INSERT INTO commands VALUES(?,?,?,?)",
                 (room["owner"], action, fingerprint, room["id"]),
@@ -184,6 +194,17 @@ class Store:
             raise ValueError("Версия не найдена")
         return json.loads(row["finish"])
 
+    def scene_jobs(self, rid, scene):
+        """Old rows use the scene key itself. Keep generation and selection order separate."""
+        with self.db() as db:
+            rows = db.execute(
+                """SELECT r.* FROM renders r LEFT JOIN render_choices c ON c.image=r.id
+                   WHERE r.room=? AND (r.id=? OR c.scene=?)
+                   ORDER BY coalesce(c.selected_at,r.revision) DESC""",
+                (rid, scene, scene),
+            ).fetchall()
+        return [dict(row, has_reference=row["id"] != scene) for row in rows]
+
     def job(self, rid, key=None):
         with self.db() as db:
             row = (
@@ -191,7 +212,9 @@ class Store:
                 if key
                 else (
                     db.execute(
-                        "SELECT * FROM renders WHERE room=? AND state='ready' ORDER BY revision DESC LIMIT 1",
+                        """SELECT r.* FROM renders r LEFT JOIN render_choices c ON c.image=r.id
+                           WHERE r.room=? AND r.state='ready'
+                           ORDER BY coalesce(c.selected_at,r.revision) DESC LIMIT 1""",
                         (rid,),
                     ).fetchone()
                 )

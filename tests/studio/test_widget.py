@@ -406,3 +406,74 @@ def test_product_source_is_selectable_and_never_opens_untrusted_urls(host):
     expect(f.locator("#goods code")).to_have_text(product["url"])
     expect(f.locator("#goods a")).to_have_count(0)
     expect(f.locator("#goods")).not_to_contain_text("invalid.test")
+
+
+def test_sofa_measurements_follow_preview_on_mobile_and_both_themes(host):
+    page, frame = host
+    page.set_viewport_size({"width": 390, "height": 900})
+    fit = {
+        "name": "Диван Лён <img>",
+        "dimensions_cm": [177, 86, 85],
+        "wall_axis": "length",
+        "fits": True,
+        "message": "Перед диваном 314 см. Проверьте двери и проходы.",
+        "clearance_cm": 314,
+    }
+    blocked = {
+        **fit,
+        "name": "Диван XL",
+        "dimensions_cm": [510, 86, 85],
+        "fits": False,
+        "message": "Не хватает 10 см вдоль стены.",
+    }
+    scene = {**VIEW["scene"], "sofa_fit": fit}
+    previous = {"scene": {**scene, "sofa_fit": blocked}, "revision": 1}
+    page.evaluate("show", {**VIEW, "scene": scene, "comparison_scene": previous})
+    info = frame.locator("#sofaFit")
+    expect(info).to_contain_text("Диван Лён <img>")
+    expect(info.locator("img")).to_have_count(0)
+    expect(info).to_contain_text("177 × 86 × 85 см")
+    expect(info).to_contain_text(fit["message"])
+    expect(info).to_have_css("background-color", "rgb(237, 243, 235)")
+    frame.get_by_role("button", name="Вариант №1").click()
+    expect(info).to_contain_text("Диван XL")
+    expect(info).to_contain_text(blocked["message"])
+    expect(info).not_to_contain_text("314 см")
+    expect(info).to_have_css("background-color", "rgb(251, 240, 222)")
+    page.set_viewport_size({"width": 320, "height": 900})
+    page.evaluate(
+        "send({method:'ui/notifications/host-context-changed',params:{theme:'dark'}})"
+    )
+    expect(info).to_have_css("background-color", "rgb(67, 50, 36)")
+    assert frame.locator("html").evaluate("el => el.scrollWidth <= el.clientWidth")
+    frame.get_by_role("button", name="Текущий вид").click()
+    expect(info).to_have_css("background-color", "rgb(36, 61, 53)")
+    expect(info).to_contain_text(fit["message"])
+    frame.get_by_text("Покупки", exact=True).click()
+    expect(info).to_be_hidden()
+    page.evaluate("show", VIEW)
+    expect(frame.locator("#space")).to_be_visible()
+    expect(info).to_be_hidden()
+
+
+def test_requested_panel_and_preview_before_selection(host, tmp_path, monkeypatch):
+    from test_linked import Model, TestClient, create, create_app
+    from app.studio.connector import call
+
+    monkeypatch.delenv("RENOVATION_MCP_SECRET", raising=False)
+    page, frame = host
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as client:
+        room = create(client, "Примерка")
+        for extra in ({"panel":"space"}, {"preview_product_id":"sofa-arklow"}):
+            result = client.portal.call(call, client.app.state.studio, "local","show_room",{"room_id":room["id"], **extra})
+            page.evaluate("show",result["structuredContent"])
+            expect(frame.locator("#space")).to_be_visible()
+            if "panel" in extra:
+                expect(frame.locator("#currentTotals")).to_be_visible()
+            else:
+                expect(frame.locator("#currentTotals")).to_be_hidden()
+                expect(frame.locator("#sofaFit")).to_contain_text("Арклоу")
+                expect(frame.locator("#caption")).to_contain_text("Смета не изменилась")
+                frame.locator("#selected").click()
+                expect(frame.locator("#currentTotals")).to_be_visible()
+                expect(frame.locator("#sofaFit")).to_be_hidden()

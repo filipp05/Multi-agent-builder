@@ -9,22 +9,37 @@
   const colour = (s, fallback) => (typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s) ? s : fallback);
   const initial = () => ({ yaw: 0.65, pitch: 0.51, zoom: 1 });
 
+  // A selected product replaces all illustrative furniture, including a bedroom's bed.
+  // Never squeeze it into a smaller room, even on stale or malformed input.
+  function readSofa(fit, x, z, h) {
+    if (fit == null) return null;
+    const cm = fit.dimensions_cm;
+    const valid = Array.isArray(cm) && cm.length === 3 && cm.every((n) => Number.isFinite(n) && n > 0);
+    const fits = valid && cm[0] / 100 <= x && cm[1] / 100 <= z && cm[2] / 100 <= h;
+    return {
+      name: fit.name || 'Диван',
+      dimensions: valid ? cm : null,
+      fits: fit.fits === true && fits,
+      message: !fits && fit.fits !== false ? 'Перепроверьте размеры комнаты и дивана.' : fit.message,
+    };
+  }
+
   function readScene(data, alignLongWall) {
     const length = size(data.length, 5);
     const width = size(data.width, 4);
     // Keep wallpaper on the longest wall used by the shop quote.
     const flip = alignLongWall && width > length;
+    const x = flip ? width : length, z = flip ? length : width, h = size(data.height, 2.7);
+    const fit = readSofa(data.sofa_fit, x, z, h);
     return {
-      x: flip ? width : length,
-      z: flip ? length : width,
-      h: size(data.height, 2.7),
+      x, z, h, fit,
       wall: colour(data.wall, '#969e7e'),
       floor: colour(data.floor, '#d7ad79'),
       sofa: colour(data.sofa, '#f3e7d5'),
       paper: data.wallpaper === true,
       bedroom: data.kind === 'bedroom',
       diagonal: data.layout === 'diagonal',
-      furniture: data.furniture !== false,
+      furniture: fit ? fit.fits : data.furniture !== false,
     };
   }
 
@@ -161,7 +176,34 @@
     }
   }
 
+  // The same measured envelope in both renderers. y is the base of each part.
+  // z starts at the wall. Only the proportions of the upholstery are illustrative.
+  function sofaParts(s) {
+    const [w, d, h] = s.fit.dimensions.map((cm) => cm / 100);
+    const parts = [];
+    function part(x, y, z, width, height, depth, colour = s.sofa) {
+      parts.push([x * w, y * h, z * d - s.z / 2, width * w, height * h, depth * d, colour]);
+    }
+    part(0, .13, .50, .98, .21, 1);
+    part(0, .34, .09, .98, .61, .18);
+    for (const sign of [-1, 1]) {
+      for (const z of [.12, .88]) part(sign * .43, 0, z, .045, .13, .09, '#714529');
+      part(sign * .455, .13, .51, .09, .55, .98);
+      part(sign * .204, .34, .59, .405, .18, .82);
+      part(sign * .204, .52, .28, .405, .48, .2);
+      part(sign * .32, .52, .48, .17, .36, .19, sign > 0 ? '#546948' : '#c56d41');
+    }
+    return parts;
+  }
+
   function furnish(T, add, s, floorGroup) {
+    if (s.fit) {
+      for (const [x, y, z, w, h, d, colour] of sofaParts(s)) {
+        const radius = Math.min(.075, .38 * Math.min(w, h, d));
+        add(floorGroup, new T.RoundedBoxGeometry(w, h, d, 2, radius), colour, x, y + h / 2, z);
+      }
+      return;
+    }
     const wood = '#975d3e',
       cream = '#fff2d6',
       rust = '#c56d41',
@@ -302,15 +344,17 @@
       // The other three walls remain painted when the feature wall has paper.
       const finish = side === 0 || s.paper ? s.wall : '#f5ecde';
       box(wall, 0, s.h / 2, -0.051, long + 0.14, s.h, 0.1, finish).castShadow = false;
-      box(wall, 0, 0.068, 0.015, long, 0.135, 0.034, '#fdf7eb').castShadow = false;
+      if (!s.fit?.fits) {
+        box(wall, 0, 0.068, 0.015, long, 0.135, 0.034, '#fdf7eb').castShadow = false;
+      }
       box(wall, 0, s.h + 0.014, -0.051, long + 0.14, 0.032, 0.11, '#fdf7eb').castShadow = false;
       if (side === 0 && s.paper) {
         const map = bitmap(512, leaves);
         map.repeat.set(s.x / 2.5, s.h / 2.5);
         add(wall, new T.PlaneGeometry(s.x, s.h), { map }, 0, s.h / 2, 0.001).castShadow = false;
       }
-      if (side === 0 && s.furniture) {
-        const f = Math.min(1, s.h / 2.55, s.x / 3);
+      const f = Math.min(1, s.h / 2.55, s.x / 3);
+      if (side === 0 && s.furniture && (!s.fit || s.fit.dimensions[2] / 100 < 1.2 * f)) {
         box(wall, 0, 1.746 * f, 0.052, 1.317 * f, 0.98 * f, 0.07, '#935f40');
         add(wall, new T.PlaneGeometry(1.25 * f, 0.92 * f), { map: bitmap(512, poster) }, 0, 1.746 * f, 0.09);
       }
@@ -493,7 +537,11 @@
             }
           }
         }
-        if (s.furniture) {
+        const depth = ([x, y, z]) => sx * x + cz * z + y * up;
+        if (s.fit?.fits) {
+          const parts = sofaParts(s).sort((a, b) => depth(a) - depth(b));
+          for (const part of parts) block(...part);
+        } else if (s.furniture) {
           const k = Math.min(1, s.x / 4.55, s.z / 3.45, s.h / 2.55);
           const items = s.bedroom
             ? [
@@ -520,7 +568,6 @@
             [1.75, 1.43, 0.62, 0.46, 0.39, 0.46, '#fff0c1'],
           );
           if (cz > 0.01) items.push([0, 1.24, 0.05, 1.26, 0.93, 0.055, '#c79c70']);
-          const depth = ([x, y, z]) => sx * x + cz * z + y * up;
           items.sort((a, b) => depth(a) - depth(b));
           block(0, 0.01, 1.71 * k - s.z / 2, 3.43 * k, 0.01, 2.52 * k, '#ebd7b6');
           for (const [x, y, z, a, b, c, f] of items)
@@ -533,8 +580,8 @@
 
   window.mountRoom = (container, data = {}, alternate = null) => {
     mounted.get(container)?.dispose();
-    // Align both finishes to the same long wall, even if only one has wallpaper.
-    const align = data?.wallpaper === true || alternate?.wallpaper === true;
+    // Both looks keep the same axes and camera, including a wall shared with wallpaper.
+    const align = [data, alternate].some((s) => s?.wallpaper === true || s?.sofa_fit != null);
     const selected = readScene(data || {}, align);
     const comparison = data && alternate && readScene({
       ...alternate, length: data.length, width: data.width, height: data.height, kind: data.kind,
@@ -706,6 +753,9 @@
       { passive: false },
     );
     const api = {
+      get sofaFit() {
+        return scene.fit;
+      },
       compare(preview) {
         const next = preview && comparison ? comparison : selected;
         if (dead || scene === next) return;
