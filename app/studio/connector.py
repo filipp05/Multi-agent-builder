@@ -151,6 +151,7 @@ TOOLS = [
         "render делает платную картинку по просьбе. resolve готовит изменение лимита или даты по target=id варианта. "
         "delay по подтверждённой задержке для конкретной комнаты принимает target=floor-req (ламинат), "
         "paint-req (краска) или prep-req (подготовка) и text=новая дата ГГГГ-ММ-ДД. "
+        "Укажи correct_delivery=true при исправлении уже зарегистрированной даты, в том числе на более раннюю. "
         "Для обоев сначала рассчитай базу окраски и ламината, затем product с id обоев. paint возвращает окраску. "
         "Если есть plan.progress_message, расчёт ещё идёт. Дождись результата через room_status. "
         "Когда расчёт готов, используй quote.grand_total_minor и schedule_view. "
@@ -161,6 +162,7 @@ TOOLS = [
             "version": {"type": "integer", "minimum": 1},
             "action_id": AID,
             "action": Change.model_json_schema()["properties"]["action"],
+            "correct_delivery": {"type": "boolean"},
             "text": TEXT,
             "target": {"type": "string", "maxLength": 100},
         },

@@ -72,6 +72,7 @@ class Change(Strict):
     action_id: str = Field(min_length=1, max_length=100)
     text: str = Field(default="", max_length=3000)
     target: str = Field(default="", max_length=100)
+    correct_delivery: bool = False
     snapshot: str = Field(default="", max_length=3300000)
     reference: str = Field(default="", max_length=3300000)
 

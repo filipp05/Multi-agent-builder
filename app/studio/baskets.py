@@ -104,6 +104,7 @@ def compare_baskets(room, bundle):
         else:
             key = digest(room["id"], room["version"], room["plan"]["run"], choices, variant)
             variant["key"] = key
+            variant["changed_requirements"] = [rid for rid, offer in choices.items() if offer != current[rid]]
             selections[key] = choices
             variants.append(variant)
 
@@ -114,6 +115,12 @@ def compare_baskets(room, bundle):
         ranked[-1] = timely
     # Limit the size of the read-only chat card even for a large catalogue.
     singles = [v for v in variants if len(v["changes"]) == 1]
+    late_deliveries = (room.get("studio_conclusion") or {}).get("late_deliveries", {})
+    if late_deliveries:
+        finish = room["schedule_view"]["finish_at"]
+        singles.sort(key=lambda v: (False, v["finish_at"], v["total_minor"])
+                     if v["changed_requirements"][0] in late_deliveries
+                     and v["finish_at"] < finish else (True, "", 0))
     report = dict(
         checked=checked,
         combinations=count,

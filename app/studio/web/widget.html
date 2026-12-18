@@ -461,10 +461,41 @@
           viewer,
           request,
           resourceTimer,
-          canRead = false;
+          deliveryRequest,
+          deliveryResponse,
+          canRead = false,
+          canMessage = false;
         const initId = nextId++;
         function send(data) {
           window.parent.postMessage({ jsonrpc: "2.0", ...data }, origin);
+        }
+        function sendDelivery(v, { target, text }) {
+          if (current !== v) return "Откройте актуальную карточку комнаты.";
+          if (deliveryResponse) return deliveryResponse;
+          if (deliveryRequest) return "Подтвердите отправку в чате.";
+          return new Promise(resolve => {
+            const id = nextId++;
+            const timer = setTimeout(() => deliveryRequest.finish(false), 120000);
+            deliveryRequest = {
+              id,
+              finish(accepted) {
+                clearTimeout(timer);
+                deliveryRequest = null;
+                deliveryResponse = accepted
+                  ? "Запрос отправлен. Дождитесь новой карточки в чате."
+                  : "Отправка не подтверждена. Переоткройте карточку или сообщите дату в чате.";
+                resolve(deliveryResponse);
+              },
+            };
+            const textToSend = "Измени зарегистрированную дату поставки для комнаты " +
+              v.id + " (версия " + v.version + "), позиция " + target + ", на " + text +
+              ". Используй delay с correct_delivery=true. Пересчитай график и покажи актуальную карточку комнаты. " +
+              "Если версия комнаты изменилась, сначала покажи её актуальную карточку.";
+            send({
+              id, method: "ui/message",
+              params: { role: "user", content: [{ type: "text", text: textToSend }] },
+            });
+          });
         }
         function notifySize() {
           if (!ready) return;
@@ -479,6 +510,8 @@
           viewer = null;
           current = null;
           request = null;
+          deliveryRequest?.finish(false);
+          deliveryResponse = null;
           clearTimeout(resourceTimer);
           $("image").hidden = true;
           $("image").removeAttribute("src");
@@ -554,7 +587,7 @@
           for (const note of list(shop.warnings))
             goods.append(node("p", note, "note"));
         }
-        function report(v) {
+        function report(v, editDelivery) {
           const panel = $("path"),
             plan = v.plan;
           panel.replaceChildren(node("h2", v.label || "Требования"));
@@ -594,9 +627,9 @@
           if (v.studio_audit) {
             const review = node("div", null, "rr-report");
             panel.append(review);
-            window.StudioReport.audit(
-              review, v.studio_audit, v.studio_conclusion, plan.findings,
-            );
+            window.StudioReport.roomAudit(review, v, {
+              editDelivery, deliveryLabel: "Отправить в чат",
+            });
             return;
           }
           panel.append(
@@ -852,9 +885,10 @@
               : render?.error ||
                   "Для этой версии иллюстрации пока нет. Попросите прораба показать интерьер.",
           );
-          window.StudioReport.room($("estimate"), v);
+          const editDelivery = canMessage ? data => sendDelivery(v, data) : undefined;
+          window.StudioReport.room($("estimate"), v, { editDelivery });
           shopping(v.shopping);
-          report(v);
+          report(v, editDelivery);
           if (other?.product && s) return panel("space", true);
           if (["space", "illustration", "estimate", "goods", "path"].includes(v.panel))
             return panel(!s && v.panel === "space" ? "path" : v.panel);
@@ -919,6 +953,7 @@
             applyTheme(m.result.hostContext);
             ready = true;
             canRead = Boolean(m.result.hostCapabilities?.serverResources);
+            canMessage = Boolean(m.result.hostCapabilities?.message?.text);
             send({ method: "ui/notifications/initialized" });
             observer.observe(document.querySelector("main"));
             return;
@@ -938,7 +973,9 @@
             } catch {
               message("Не удалось показать комнату. Проверьте данные в чате.");
             }
-          } else if (request && m.id === request.id && !m.method) showImage(m);
+          } else if (deliveryRequest && m.id === deliveryRequest.id && !m.method)
+            deliveryRequest.finish(Boolean(m.result && !m.result.isError));
+          else if (request && m.id === request.id && !m.method) showImage(m);
           else if (m.method === "ping" && m.id != null)
             send({ id: m.id, result: {} });
         }

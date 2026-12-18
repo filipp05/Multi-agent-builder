@@ -296,6 +296,38 @@ def test_delay_survives_concept_restore_retry_and_restart(tmp_path):
         assert c.get(API).json()["portfolio"]["selected"]["schedule"] == restored["schedule_view"]
 
 
+def test_chat_can_correct_a_recorded_delivery_to_an_earlier_date(tmp_path):
+    from app.studio.connector import call
+
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        original = create(c, "Гостиная")
+        late = act(c, original, "delay", "floor-req", "2027-02-16")
+        assert late["studio_conclusion"]["late_deliveries"] == {"floor-req": "2027-02-16"}
+        command = {
+            "room_id": late["id"], "version": late["version"], "action_id": "correct",
+            "action": "delay", "correct_delivery": True, "target": "floor-req", "text": "2027-02-12",
+        }
+        result = c.portal.call(call, c.app.state.studio, "local", "change_room", command)
+        updated = result["structuredContent"]
+        assert updated["delays"] == {"floor-req": "2027-02-12"}
+        assert updated["schedule_view"]["finish_at"] < late["schedule_view"]["finish_at"]
+        assert updated["schedule_view"]["deadline_status"] == "satisfied"
+        assert "late_deliveries" not in updated["studio_conclusion"]
+        assert updated["quote"] == late["quote"]
+        assert c.portal.call(call, c.app.state.studio, "local", "change_room", command) == result
+
+        service = c.app.state.studio
+        project = service.store.room("local", original["id"])["project"]
+        bundle = c.app.state.pipeline.store.get(project, original["plan"]["run"])["bundle"]
+        offer_id = next(p["offer_id"] for p in original["plan"]["purchases"]
+                        if p["requirement_id"] == "floor-req")
+        original_date = next(offer["available_on"] for offer in bundle["offers"] if offer["id"] == offer_id)
+        command.update(version=updated["version"], action_id="restore-date", text=original_date)
+        restored = c.portal.call(call, service, "local", "change_room", command)["structuredContent"]
+        assert restored["delays"] == {}
+        assert restored["schedule_view"] == original["schedule_view"]
+
+
 def test_switch_looks_without_copying_then_edit_from_selection(tmp_path):
     with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
         base = create(c, "Гостиная")

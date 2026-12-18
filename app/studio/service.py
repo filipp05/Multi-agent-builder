@@ -503,7 +503,10 @@ class Studio:
         return updated
 
     async def change(self, owner, rid, cmd: Change):
-        fingerprint = digest(rid, cmd.model_dump())
+        payload = cmd.model_dump()
+        if not cmd.correct_delivery:
+            payload.pop("correct_delivery")
+        fingerprint = digest(rid, payload)
         initial = self.view(owner, rid)
         if self.store.previous(owner, cmd.action_id, fingerprint):
             return initial
@@ -640,13 +643,28 @@ class Studio:
                 delivery = date.fromisoformat(cmd.text)
             except ValueError:
                 raise ValueError("Дата поставки нужна в формате ГГГГ-ММ-ДД") from None
-            if delivery.isoformat() <= plan["brief"]["start_date"]:
-                raise ValueError("Укажите дату позже начала ремонта")
             dates = dict(state["delays"])
-            if delivery.isoformat() <= dates.get(cmd.target, ""):
+            day = delivery.isoformat()
+            if not cmd.correct_delivery and day <= plan["brief"]["start_date"]:
+                raise ValueError("Укажите дату позже начала ремонта")
+            if cmd.correct_delivery and cmd.target not in dates:
+                raise Conflict("У этой позиции ещё нет зарегистрированной задержки.")
+            if not cmd.correct_delivery and day <= dates.get(cmd.target, ""):
                 raise ValueError("Новая дата должна быть позже зарегистрированной")
-            dates[cmd.target] = delivery.isoformat()
+            if day == dates.get(cmd.target):
+                return
             source = self.state.pipeline.store.get(pid, plan["run"])["bundle"]
+            dates[cmd.target] = day
+            if cmd.correct_delivery:
+                purchase = next((p for p in plan["purchases"] if p["requirement_id"] == cmd.target), None)
+                if not purchase:
+                    raise Conflict("У этой позиции нет подтверждённого предложения в смете.")
+                original_date = next(offer["available_on"] for offer in source["offers"]
+                                     if offer["id"] == purchase["offer_id"])
+                if day == original_date:
+                    del dates[cmd.target]
+                elif day < plan["brief"]["start_date"]:
+                    raise ValueError("Дата поставки раньше начала ремонта")
             # Forecast on a temporary journal. Save room dates and version atomically.
             journal = {"events": [], "version": 0, "selected": None, "forecast": None}
             for key, day in dates.items():
