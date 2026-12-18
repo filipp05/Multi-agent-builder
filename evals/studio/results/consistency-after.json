@@ -1,0 +1,281 @@
+[
+  {
+    "trial": 1,
+    "stage": "done",
+    "status": "confirmed",
+    "plan": "constraints_unresolved",
+    "geometry": [
+      5.0,
+      4.0,
+      2.7,
+      3.0
+    ],
+    "budget": 7300000,
+    "concepts": 2,
+    "amount": 7183000,
+    "partial": false,
+    "finish": "2027-02-03T17:00:00+03:00",
+    "wall": "#F3E8D7",
+    "checks": [
+      "BASE_INCOMPLETE"
+    ],
+    "baskets": 3,
+    "edit_ok": true,
+    "drift": [],
+    "visual_drift": [],
+    "same_quote": true,
+    "same_dates": true,
+    "seconds": 58.34
+  },
+  {
+    "trial": 2,
+    "stage": "done",
+    "status": "confirmed",
+    "plan": "constraints_unresolved",
+    "geometry": [
+      5.0,
+      4.0,
+      2.7,
+      3.0
+    ],
+    "budget": 7300000,
+    "concepts": 2,
+    "amount": 7183000,
+    "partial": false,
+    "finish": "2027-02-03T17:00:00+03:00",
+    "wall": "#E8DDCB",
+    "checks": [
+      "BASE_INCOMPLETE"
+    ],
+    "baskets": 3,
+    "edit_ok": true,
+    "drift": [],
+    "visual_drift": [],
+    "same_quote": true,
+    "same_dates": true,
+    "seconds": 62.53
+  },
+  {
+    "trial": 3,
+    "stage": "done",
+    "status": "confirmed",
+    "plan": "constraints_unresolved",
+    "geometry": [
+      5.0,
+      4.0,
+      2.7,
+      3.0
+    ],
+    "budget": 7300000,
+    "concepts": 2,
+    "amount": 7183000,
+    "partial": false,
+    "finish": "2027-02-03T17:00:00+03:00",
+    "wall": "#E8DDCC",
+    "checks": [
+      "BASE_INCOMPLETE"
+    ],
+    "baskets": 3,
+    "edit_ok": true,
+    "drift": [],
+    "visual_drift": [],
+    "same_quote": true,
+    "same_dates": true,
+    "seconds": 56.48
+  },
+  {
+    "trial": 4,
+    "stage": "done",
+    "status": "confirmed",
+    "plan": "constraints_unresolved",
+    "geometry": [
+      5.0,
+      4.0,
+      2.7,
+      3.0
+    ],
+    "budget": 7300000,
+    "concepts": 2,
+    "amount": 7183000,
+    "partial": false,
+    "finish": "2027-02-03T17:00:00+03:00",
+    "wall": "#E8DCCB",
+    "checks": [
+      "BASE_INCOMPLETE"
+    ],
+    "baskets": 3,
+    "edit_ok": true,
+    "drift": [],
+    "visual_drift": [],
+    "same_quote": true,
+    "same_dates": true,
+    "seconds": 57.54
+  },
+  {
+    "trial": 5,
+    "stage": "new_room",
+    "status": "waiting_input",
+    "plan": null,
+    "geometry": [
+      5.0,
+      4.0,
+      2.7,
+      3.0
+    ],
+    "budget": 7300000,
+    "seconds": 11.07
+  },
+  {
+    "trial": 6,
+    "stage": "done",
+    "status": "confirmed",
+    "plan": "constraints_unresolved",
+    "geometry": [
+      5.0,
+      4.0,
+      2.7,
+      3.0
+    ],
+    "budget": 7300000,
+    "concepts": 2,
+    "amount": 7183000,
+    "partial": false,
+    "finish": "2027-02-03T17:00:00+03:00",
+    "wall": "#E8DCC8",
+    "checks": [
+      "BASE_INCOMPLETE"
+    ],
+    "baskets": 3,
+    "edit_ok": true,
+    "drift": [
+      "floor",
+      "sofa"
+    ],
+    "visual_drift": [],
+    "same_quote": true,
+    "same_dates": true,
+    "seconds": 52.62
+  },
+  {
+    "trial": 7,
+    "stage": "done",
+    "status": "confirmed",
+    "plan": "constraints_unresolved",
+    "geometry": [
+      5.0,
+      4.0,
+      2.7,
+      3.0
+    ],
+    "budget": 7300000,
+    "concepts": 2,
+    "amount": 7183000,
+    "partial": false,
+    "finish": "2027-02-03T17:00:00+03:00",
+    "wall": "#E8DDC9",
+    "checks": [
+      "BASE_INCOMPLETE"
+    ],
+    "baskets": 3,
+    "edit_ok": true,
+    "drift": [],
+    "visual_drift": [],
+    "same_quote": true,
+    "same_dates": true,
+    "seconds": 62.84
+  },
+  {
+    "trial": 8,
+    "stage": "done",
+    "status": "confirmed",
+    "plan": "constraints_unresolved",
+    "geometry": [
+      5.0,
+      4.0,
+      2.7,
+      3.0
+    ],
+    "budget": 7300000,
+    "concepts": 2,
+    "amount": 7183000,
+    "partial": false,
+    "finish": "2027-02-03T17:00:00+03:00",
+    "wall": "#E8DFCF",
+    "checks": [
+      "BASE_INCOMPLETE"
+    ],
+    "baskets": 3,
+    "edit_ok": true,
+    "drift": [],
+    "visual_drift": [],
+    "same_quote": true,
+    "same_dates": true,
+    "seconds": 57.07
+  },
+  {
+    "trial": 9,
+    "stage": "done",
+    "status": "confirmed",
+    "plan": "constraints_unresolved",
+    "geometry": [
+      5.0,
+      4.0,
+      2.7,
+      3.0
+    ],
+    "budget": 7300000,
+    "concepts": 2,
+    "amount": 7183000,
+    "partial": false,
+    "finish": "2027-02-03T17:00:00+03:00",
+    "wall": "#E8DDCC",
+    "checks": [
+      "BASE_INCOMPLETE"
+    ],
+    "baskets": 3,
+    "edit_ok": true,
+    "drift": [],
+    "visual_drift": [],
+    "same_quote": true,
+    "same_dates": true,
+    "seconds": 53.62
+  },
+  {
+    "trial": 10,
+    "stage": "done",
+    "status": "confirmed",
+    "plan": "constraints_unresolved",
+    "geometry": [
+      5.0,
+      4.0,
+      2.7,
+      3.0
+    ],
+    "budget": 7300000,
+    "concepts": 2,
+    "amount": 7183000,
+    "partial": false,
+    "finish": "2027-02-03T17:00:00+03:00",
+    "wall": "#E8DDCC",
+    "checks": [
+      "BASE_INCOMPLETE"
+    ],
+    "baskets": 3,
+    "edit_ok": true,
+    "drift": [],
+    "visual_drift": [],
+    "same_quote": true,
+    "same_dates": true,
+    "seconds": 57.55
+  },
+  {
+    "usage": [
+      [
+        "gpt-6.1-terra",
+        "estimated",
+        46,
+        198843
+      ]
+    ]
+  }
+]

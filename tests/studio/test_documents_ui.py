@@ -193,7 +193,10 @@ def test_csv_print_escape_and_include_schedule(page):
             ],
         },
         "studio_audit": {"findings": [{"message": "Нарушена пауза после оклейки."}]},
-        "studio_conclusion": {"title": "Найдены блокирующие ошибки"},
+        "studio_conclusion": {
+            "title": "Найдены блокирующие ошибки",
+            "details": ["Исправьте ошибки и повторите проверку."],
+        },
         "chat": "hidden-text",
     }
     page.evaluate(
@@ -224,6 +227,7 @@ def test_csv_print_escape_and_include_schedule(page):
     for report in [html, csv_text]:
         assert "Нарушена пауза после оклейки." in report
         assert "Найдены блокирующие ошибки" in report
+        assert "Исправьте ошибки и повторите проверку." in report
         assert "Резерв начисляется на ремонт с доставкой." in report
         assert "Окраска" in report and "2026-10-28" in report and "Поставщик" in report
         assert "Уточняется" in report and "hidden-text" not in report
