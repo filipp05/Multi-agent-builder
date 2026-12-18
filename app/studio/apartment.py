@@ -10,6 +10,7 @@ from app.planning.conclusion import studio_conclusion
 from app.planning.schedule import WorkCalendar, duration
 from app.planning.studio_audit import audit_variant
 from app.procurement.calc import with_waste
+from app.studio.catalog import product_list
 
 
 def _base_materials(plan):
@@ -119,11 +120,13 @@ def _materials(rooms, selected):
                     "amount_minor": 0,
                     "savings_minor": 0,
                     "rooms": [],
+                    "room_ids": [],
                     "need": Fraction(0),
                     "price_minor": price,
                 }
             group = groups[key]
             group["rooms"].append(room["name"])
+            group["room_ids"].append(room["id"])
             group["separate_quantity"] += quantity
             group["amount_minor"] += amount
             group["need"] += _demand(line)
@@ -159,12 +162,17 @@ def _jobs(room, selected, delay_days):
         for slot in plan["schedule"]["items"]
     }
     delays = room.get("delays") or {}
+    quote = room["quote"] if selected else {}
+    replacements = {
+        row["category"] for row in quote.get("lines", [])
+        if row.get("product_id") and row["kind"] == "material"
+    }
     for req in work["requirements"]:
-        if req["id"] in delays:
+        # A recorded delay concerns the original order. Retail delivery is unconfirmed.
+        if req["id"] in delays and req["category"] not in replacements:
             delivery = cal.day_start(date.fromisoformat(delays[req["id"]]))
             for tid in req["task_ids"]:
                 floors[tid] = max(floors[tid], delivery)
-    quote = room["quote"] if selected else {}
     minutes = quote.get("task_minutes", {})
     paper = minutes.get("wallpaper-task", quote.get("wallpaper_minutes", 0))
     tasks = list(work["tasks"])
@@ -355,21 +363,44 @@ def _eligible(room, selected):
     return bool(plan.get("purchases")) and (not selected or bool(room.get("quote")))
 
 
+def _check_sale_stock(items, warnings):
+    """Pool cuts first, then check the shared lot across all ceiling heights."""
+    affected = set()
+    for product in product_list():
+        stock = product.get("sale_rolls_at_capture")
+        if stock is None:
+            continue
+        rows = [row for row in items if row["sku"] == product["sku"] and row["source"] == product["shop"]]
+        count = sum(row["quantity"] for row in rows)
+        if count > stock:
+            warnings.append(f'{product["name"]}. На квартиру нужно {count} рул., на распродаже было {stock}.')
+            for row in rows:
+                row.update(amount_minor=None, savings_minor=0)
+                affected.update(row["room_ids"])
+    return affected
+
+
 def _variant(rooms, selected, budget, warnings, delay_days):
-    valid, missing, totals, grand = [], [], [], []
+    valid, missing_ids, totals, grand = [], set(), [], []
     for room in rooms:
         if not _eligible(room, selected):
-            missing.append(room["name"])
+            missing_ids.add(room["id"])
             continue
         valid.append(room)
         cost = room["quote"] if selected else room["plan"]["estimate"]
         total = cost.get("total_minor")
         if total is None or cost.get("partial"):
-            missing.append(room["name"])
+            missing_ids.add(room["id"])
             continue
         totals.append(total)
         grand.append(cost.get("grand_total_minor", total))
     items = _materials(valid, selected)
+    if selected:
+        affected = _check_sale_stock(items, warnings)
+        if affected:
+            missing_ids.update(affected)
+            totals = [r["quote"]["total_minor"] for r in valid if r["id"] not in missing_ids]
+    missing = [room["name"] for room in rooms if room["id"] in missing_ids]
     savings = sum(row["savings_minor"] for row in items)
     total = sum(totals) if rooms and not missing else None
     consolidated = total - savings if total is not None else None
@@ -386,6 +417,7 @@ def _variant(rooms, selected, budget, warnings, delay_days):
         schedule = _schedule([], selected, True, 0)
     return {
         "missing": missing,
+        "missing_room_ids": [room["id"] for room in rooms if room["id"] in missing_ids],
         "items": items,
         "savings_minor": savings,
         "known_minor": sum(totals),

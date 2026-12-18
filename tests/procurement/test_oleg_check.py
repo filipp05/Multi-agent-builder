@@ -61,3 +61,38 @@ def test_detects_changed_line_amount_and_double_count():
     est['payload']['lines'].append(deepcopy(labor))
     retotal(est)
     assert {'LINE_AMOUNT', 'DOUBLE_COUNT'} <= codes(data, proc, est)
+
+
+def test_checks_dates_and_provenance_even_when_totals_match():
+    data, proc, est, _ = control()
+    delivery = proc['payload']['deliveries'][0]
+    delivery.update(available_on='2099-12-31', source_ids=['wrong'])
+    est['payload']['lines'][0]['source_ids'] = ['wrong']
+    est['source_ids'] = proc['source_ids'] = ['wrong']
+    assert codes(data, proc, est) == {
+        'DELIVERY_DATE', 'DELIVERY_SOURCES', 'LINE_SOURCES', 'PROCUREMENT_SOURCES', 'ESTIMATE_SOURCES'}
+
+
+def test_broken_references_to_unchanged_lines():
+    data, proc, est, _ = control()
+    proc['payload']['purchases'][0]['id'] = 'renamed'
+    proc['payload']['deliveries'][0]['id'] = 'other'
+    assert codes(data, proc, est) == {'PURCHASE_REFERENCE', 'DELIVERY_REFERENCE'}
+
+
+def test_same_line_id_for_different_articles_is_not_a_valid_estimate():
+    data, proc, est, _ = control()
+    lines = est['payload']['lines']
+    lines[1]['id'] = lines[0]['id']
+    findings = service.verify(data, proc, est)
+    assert [(f['code'], f['path']) for f in findings] == [('DUPLICATE_ID', 'estimate.lines[1].id')]
+
+
+def test_duplicate_ids_do_not_mask_double_count_and_other_errors():
+    data, proc, est, _ = control()
+    proc['payload']['deliveries'].append(deepcopy(proc['payload']['deliveries'][0]))
+    proc['payload']['purchases'][1]['id'] = proc['payload']['purchases'][0]['id']
+    findings = service.verify(data, proc, est)
+    assert {f['path'] for f in findings if f['code'] == 'DUPLICATE_ID'} == {
+        'procurement.deliveries[1].id', 'procurement.purchases[1].id'}
+    assert 'DUPLICATE_DELIVERY' in {f['code'] for f in findings}

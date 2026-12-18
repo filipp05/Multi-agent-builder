@@ -58,6 +58,9 @@ def _line(kind, category, name, amount, quantity, unit, note, *, product=None):
 
 def _retail(item):
     kind = "furniture" if item["category"] == "sofa" else "material"
+    note = item["note"]
+    if item.get("description"):
+        note += " " + item["description"] + "."
     return _line(
         kind,
         item["category"],
@@ -65,7 +68,7 @@ def _retail(item):
         item["total_minor"],
         item["quantity"],
         item["unit"],
-        item["note"],
+        note,
         product=item,
     )
 
@@ -302,6 +305,9 @@ def quote(scene: dict, plan: dict) -> dict:
     for item in selected.values():
         stock = item.get("sale_rolls_at_capture")
         if stock is not None and room.wallpaper:
+            if item["quantity"] is not None and item["quantity"] > stock:
+                warnings.append(item["note"])
+                continue
             warnings.append(
                 f"Распродажа. В снимке доступно всего {stock} рулона. Проверьте одну партию."
             )
@@ -389,4 +395,24 @@ def quote(scene: dict, plan: dict) -> dict:
         lines.append(_retail(selected["sofa"]))
         warnings.append("Мебель учтена отдельно от ремонта и резерва.")
     _pack_needs(lines, selected, room, floor, painted, area, span, height)
-    return _totals(lines, estimate, warnings, times, area, painted)
+    suppliers = {}
+    for row in lines:
+        if row["product_id"]:
+            supplier = suppliers.setdefault(row["source"], {
+                "shop": row["source"], "skus": [], "delivery_minor": None,
+                "available_on": None, "availability": "unknown",
+            })
+            supplier["skus"].append(row["sku"])
+    if suppliers:
+        region = (plan.get("brief") or {}).get("region") or "не указан"
+        warnings.append(
+            f"Регион проекта — {region}. Отдельно уточните наличие, дату и цену доставки "
+            f"у продавцов ({', '.join(suppliers)}). Дополнительные доставки в итог не включены."
+        )
+        if "paint" in selected:
+            warnings.append("Колеровка не включена. Сверьте базу и пробный выкрас с выбранным цветом стены.")
+        if "laminate" in selected:
+            warnings.append("Сверьте декор и партию ламината по артикулу. Цвет в визуализации условный.")
+    result = _totals(lines, estimate, warnings, times, area, painted)
+    result["retail_suppliers"] = list(suppliers.values())
+    return result

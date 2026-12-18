@@ -27,10 +27,13 @@ def candidates(context, rates):
     work = artifact_of(context, 'work_plan')['payload']
     brief = artifact_of(context, 'brief')['payload']
     suppliers = {s['id']: s for s in rates['suppliers']}
+    sources = {s['id'] for s in context['sources']}
     result = {}
     for req in work['requirements']:
         options = []
         for offer in context['offers']:
+            if not offer['source_ids'] or not sources.issuperset(offer['source_ids']):
+                continue
             if calc.mismatch(req, offer, brief['currency']) is None:
                 bought = calc.purchase(req, offer)
                 rate = suppliers.get(offer['supplier_id'])

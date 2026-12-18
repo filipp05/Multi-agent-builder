@@ -4,6 +4,7 @@ import asyncio
 import base64
 import binascii
 import json
+from collections import defaultdict
 from datetime import date
 from pathlib import Path
 from uuid import uuid4
@@ -24,6 +25,77 @@ from app.studio.schema import Change, Finish, NewRoom, scene_from
 from app.studio.store import Store, digest
 
 PRODUCTS = {p["id"]: p for p in product_list()}
+PRODUCT_BY_NAME = {p["name"]: p["id"] for p in PRODUCTS.values()}
+FLOOR_COLOURS = {"oak-smoke": "#967863", "oak-natural": "#d7ad79", "oak-cashmere": "#c6af94"}
+FLOOR_SHADES = {
+    code: PRODUCTS[sku]["name"].removeprefix("Ламинат ")
+    for sku, code in FLOOR_COLOURS.items() if sku in PRODUCTS
+}
+
+
+def look_summary(look):
+    finish = look["finish"]
+    title = look["note"]
+    # Older entries used the same product name for adding and removing it.
+    product = PRODUCT_BY_NAME.get(title)
+    if product and product not in finish["products"]:
+        title = f"Без «{title}»"
+    walls = "Обои" if finish["wallpaper"] else "Окраска"
+    layout = "Диагональная" if finish["layout"] == "diagonal" else "Прямая"
+    return {
+        "revision": look["revision"],
+        "note": title,
+        "detail": f"{walls} · {layout} укладка",
+    }
+
+
+def _style_key(finish):
+    # These are the parts of a design that choosing products never changes.
+    return finish["wall"], finish["sofa"], finish.get("description", "")
+
+
+def _style_label(source):
+    title = source["note"]
+    revision = source["revision"]
+    if not title or title in PRODUCT_BY_NAME or len(title) > 40:
+        return f"Оформление из v{revision}"
+    return f"«{title}» (v{revision})"
+
+
+def look_summaries(looks):
+    """Only expand identical captions, keeping the original revision IDs and order."""
+    versions, styles = [], {}
+    groups = defaultdict(list)
+    for look in looks:
+        row = look_summary(look)
+        versions.append(row)
+        finish = look["finish"]
+        groups[row["note"], row["detail"]].append((row, finish))
+        key = _style_key(finish)
+        if key not in styles or look["revision"] < styles[key]["revision"]:
+            styles[key] = look
+    for group in groups.values():
+        if len(group) < 2:
+            continue
+        common = set.intersection(*(set(f["products"]) for _, f in group))
+        different_floors = len({f["floor"] for _, f in group}) > 1
+        different_furniture = len({f["furniture"] for _, f in group}) > 1
+        different_styles = len({_style_key(f) for _, f in group}) > 1
+        for row, finish in group:
+            ids = finish["products"]
+            parts = [PRODUCTS.get(i, {}).get("name", i) for i in ids if i not in common]
+            # Removing a purchase preserves its visual finish in the room.
+            colour = finish["floor"]
+            if different_floors and not any(FLOOR_COLOURS.get(i) == colour for i in ids):
+                shade = FLOOR_SHADES.get(colour, colour)
+                parts.append(f"Оттенок пола «{shade}»")
+            if different_furniture:
+                parts.append("С мебелью" if finish["furniture"] else "Без мебели")
+            if different_styles:
+                parts.append(_style_label(styles[_style_key(finish)]))
+            if parts:
+                row["detail"] += " · " + ", ".join(parts)
+    return versions
 
 
 def reference(value):
@@ -67,9 +139,8 @@ def select_product(finish, target):
             updated["wallpaper"] = True
         if category == "sofa":
             updated["furniture"] = True
-        colours = {"oak-smoke": "#967863", "oak-natural": "#d7ad79", "oak-cashmere": "#c6af94"}
-        if target in colours:
-            updated["floor"] = colours[target]
+        if target in FLOOR_COLOURS:
+            updated["floor"] = FLOOR_COLOURS[target]
     return updated
 
 
@@ -127,8 +198,8 @@ class Studio:
         brief = present(self.state.repo.get_project(pid))
         current = self.state.pipeline.current(pid)
         plan = summary(current)
-        versions = self.store.versions(rid)
-        finish = versions[0]["finish"]
+        active, versions = self.store.history(rid)
+        finish = active["finish"]
         values = brief["draft"]["values"]
         try:
             scene = scene_from(values, room["kind"], finish)
@@ -183,7 +254,8 @@ class Studio:
             plan=plan,
             total_minor=price,
             budget_minor=values.get("budget_minor"),
-            versions=[{"revision": v["revision"], "note": v["note"]} for v in versions],
+            active_revision=active["revision"],
+            versions=look_summaries(versions),
             shopping=shopping(raw) if raw else None,
             render=job,
             previous_image=latest["id"] if latest else None,
@@ -214,13 +286,13 @@ class Studio:
         ]
         for card, room in zip(rooms, states):
             card["total_minor"] = room["quote"]["grand_total_minor"] if room.get("quote") else None
-        missing = [v["name"] for v in rooms if v["total_minor"] is None]
-        total = sum(v["total_minor"] for v in rooms) if rooms and not missing else None
+        summary = portfolio(states[::-1]) if states else None
+        selected = summary["selected"] if summary else {}
         return dict(
-            portfolio=portfolio(states[::-1]) if states else None,
+            portfolio=summary,
             rooms=rooms,
-            missing=missing,
-            total_minor=total,
+            missing=selected.get("missing", []),
+            total_minor=selected.get("grand_total_minor"),
             note="Сумма вариантов с резервом, отдельными доставками и выбранной мебелью. Общая закупка показана до подтверждения.",
         )
 
@@ -312,6 +384,7 @@ class Studio:
         note = cmd.text
         render = None
         delivery_update = None
+        select_revision = None
         if a in {
             "confirm",
             "design",
@@ -358,7 +431,7 @@ class Studio:
                 concept = next((x for x in plan["options"] if x["id"] == cmd.target), None)
                 if not concept:
                     raise ValueError("Нужен существующий вариант")
-                style = dict(self.store.versions(rid)[0]["finish"])
+                style = self.store.finish(rid, state["active_revision"])
                 style.update(layout="diagonal" if cmd.target == "accent" else "straight")
                 existing_palettes = {c["colors"][0] for c in plan["options"] if c.get("colors")}
                 if concept["colors"] and (
@@ -384,13 +457,12 @@ class Studio:
                 resume_resolution=bool(not choose and state["resume"] and not plan),
             )
         elif a == "restore":
-            versions = self.store.versions(rid)
-            style = next((x["finish"] for x in versions if str(x["revision"]) == cmd.target), None)
-            if not style:
-                raise ValueError("Версия не найдена")
-            note = "Возврат к интерьеру " + cmd.target
+            target, _ = self.store.history(rid, revision=cmd.target)
+            select_revision = target["revision"]
+            if select_revision == state["active_revision"]:
+                return
         elif a == "paint":
-            style = dict(self.store.versions(rid)[0]["finish"])
+            style = self.store.finish(rid, state["active_revision"])
             style.update(
                 wallpaper=False,
                 products=[i for i in style["products"] if PRODUCTS[i]["category"] != "wallpaper"],
@@ -441,7 +513,7 @@ class Studio:
             delivery_update = (dates, plan["run"], [{k: x[k] for k in fields} for x in options])
             note = "Новая дата поставки " + cmd.text
         elif a == "product":
-            style = select_product(self.store.versions(rid)[0]["finish"], cmd.target)
+            style = select_product(self.store.finish(rid, state["active_revision"]), cmd.target)
             note = PRODUCTS[cmd.target]["name"]
         elif a == "render":
             if not raw:
@@ -468,6 +540,7 @@ class Studio:
             render,
             before=previous,
             delivery=delivery_update,
+            select_revision=select_revision,
         )
         if render:
             task = asyncio.create_task(self._render(raw, render, refs))

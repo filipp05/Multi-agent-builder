@@ -169,8 +169,10 @@ def test_studio_room_to_purchase_restore_and_reload(studio):
     expect(page.locator("#flow")).to_contain_text("Для обоев")
     expect(page.locator("#shop")).to_contain_text("Оформление комнаты сохранится")
     paper = page.locator("#shop article").filter(has_text="Stenova")
+    expect(page.locator("#history button:disabled")).to_contain_text("Обои · Прямая укладка")
     button(paper, "Убрать из покупок").click()
     expect(button(paper, "Примерить")).to_be_visible()
+    expect(page.locator("#history button:disabled")).to_contain_text("Без «Victoria Stenova Green»")
     expect(page.locator("#shop")).not_to_contain_text("Stenova Green ×")
     expect(page.locator("#visual")).to_contain_text("Обои")
     expect(page.locator("#amount strong")).to_have_count(0)
@@ -178,15 +180,25 @@ def test_studio_room_to_purchase_restore_and_reload(studio):
     expect(page.locator("#results")).to_contain_text("Сравнение")
     button(page, "Фото").click()
     expect(page.locator("#visual")).to_contain_text("предыдущей версии")
-    page.locator("#history button").filter(has_text="Сделай стену зелёной").click()
-    expect(page.locator("#history button").first).to_contain_text("Возврат")
+    history = page.locator("#history button")
+    labels = history.all_text_contents()
+    green = history.filter(has_text="Сделай стену зелёной")
+    green.click()
+    expect(green).to_be_disabled()
+    expect(history).to_have_text(labels)
     expect(page.locator("#amount strong")).to_have_text(re.compile(r"71\s*830(?:,00)?\s*₽"))
     expect(page.locator("#shop")).not_to_contain_text("Выбрано на")
     expect(button(page, "Открыть готовую иллюстрацию")).to_be_visible()
     assert len(images.calls) == 1
     page.reload()
     expect(page.locator("#visual")).to_contain_text("Шалфейная стена")
-    expect(page.locator("#history button")).to_have_count(7)
+    expect(green).to_be_disabled()
+    expect(history).to_have_text(labels)
+    history.first.click()
+    expect(history.first).to_be_disabled()
+    green.click()
+    expect(green).to_be_disabled()
+    expect(history).to_have_text(labels)
     with page.expect_download() as downloaded:
         button(page, "Скачать сводку JSON").click()
     data = json.loads(downloaded.value.path().read_text())
@@ -205,6 +217,60 @@ def test_studio_room_to_purchase_restore_and_reload(studio):
     button(page.locator("#flat"), "Гостиная").click()
     expect(page.locator("#visual")).to_contain_text("Шалфейная стена")
     expect(page.locator("#alert")).to_be_hidden()
+
+
+def test_exports_match_current_api_quote_and_incomplete_selection(studio):
+    import csv
+    import io
+    from decimal import Decimal
+
+    page, _ = studio
+    example(page, "=1+2 <b>Зал</b>")
+    button(page, "Подтвердить требования").click()
+    button(page, "Рассчитать две концепции").click()
+    page.locator("#flow .room-line").filter(has_text="Прямая").locator("button").click()
+    expect(page.locator("#results")).to_contain_text("С резервом", timeout=20000)
+    button(page, "Товары").click()
+    button(page, "Пол").click()
+    button(page.locator("#shop article").filter(has_text="Дуб Натур"), "Примерить").click()
+    expect(page.locator("#shop")).to_contain_text("Дуб Натур × 12")
+    button(page, "Обои").click()
+    card = page.locator("#shop article").filter(has_text="Stenova")
+
+    def download(label):
+        with page.expect_download() as downloaded:
+            button(page, label).click()
+        return downloaded.value.path().read_text(encoding="utf-8-sig")
+
+    def rubles(minor):
+        return "Уточняется" if minor is None else format(Decimal(minor) / 100, ".2f").replace(".", ",")
+
+    for action, partial in [("Примерить", False), ("Убрать из покупок", True)]:
+        with page.expect_response(lambda r: "/api/rooms/" in r.url and r.request.method == "POST") as response:
+            button(card, action).click()
+        api = response.value.json()
+        quote = api["quote"]
+        assert (quote["total_minor"] is None) == partial
+        data = json.loads(download("Скачать сводку JSON"))
+        assert data["version"] == api["version"] and data["quote"] == quote
+        rows = list(csv.reader(io.StringIO(download("Скачать CSV")), delimiter=";"))
+        assert rows[1][1].startswith("'=1+2") and rows[1][5] == f"Версия {api['version']}"
+        assert all(len(row) == 10 for row in rows)
+        printed = page.context.browser.new_page()
+        printed.set_content(download("HTML для печати"))
+        expect(printed.locator("h1 b")).to_have_count(0)
+        expect(printed.locator("h1")).to_contain_text(f"версия {api['version']}")
+        table = printed.locator("table").first.locator("tbody tr").evaluate_all(
+            "rows => rows.map(row => Array.from(row.cells, cell => cell.textContent))"
+        )
+        printed.close()
+        for i, line in enumerate(quote["lines"]):
+            quantity = str(line["quantity"]) if line["quantity"] is not None else "—"
+            assert rows[i+2][1:5] == [line["name"], quantity, line["unit"], rubles(line["amount_minor"])]
+            assert table[i][1:4] == [line["name"], quantity + " " + line["unit"], rubles(line["amount_minor"])]
+        for report, column in [(rows, 4), (table, 3)]:
+            total = next(row[column] for row in report if row[1] == "Ремонт с резервом")
+            assert total == rubles(quote["total_minor"])
 
 
 def test_studio_mobile_creation_and_safe_text(studio):
@@ -253,3 +319,32 @@ def test_background_render_preserves_draft_mode(studio):
     expect(page.locator("#stage img")).to_be_visible(timeout=12000)
     expect(page.locator("#mode")).to_have_value("edit")
     expect(page.locator("#message")).to_have_value("Бюджет 82 000 рублей")
+
+
+def test_history_distinguishes_the_same_paint_on_different_floors(studio):
+    page, _ = studio
+    example(page)
+    button(page, "Товары").click()
+    shop = page.locator("#shop article")
+    paint = shop.filter(has_text="Finncolor Oasis")
+    for floor in ("Дуб Натур", "Дуб Смоук"):
+        product = shop.filter(has_text=floor)
+        button(product, "Примерить").click()
+        expect(button(product, "Убрать из покупок")).to_be_visible()
+        button(paint, "Примерить").click()
+        expect(button(paint, "Убрать из покупок")).to_be_visible()
+        if floor == "Дуб Натур":
+            button(paint, "Убрать из покупок").click()
+            expect(button(paint, "Примерить")).to_be_visible()
+    versions = page.locator("#history button").filter(has_text="Finncolor Oasis")
+    expect(versions).to_have_count(2)
+    expect(versions.first).to_contain_text("Дуб Смоук")
+    expect(versions.last).to_contain_text("Дуб Натур")
+    fits(page, 320)
+    assert versions.last.locator("span").evaluate("el => el.scrollWidth <= el.clientWidth")
+    versions.last.click()
+    expect(versions.last).to_be_disabled()
+    expect(button(shop.filter(has_text="Дуб Натур"), "Убрать из покупок")).to_be_visible()
+    page.reload()
+    expect(versions.last).to_be_disabled()
+    expect(versions).to_have_count(2)

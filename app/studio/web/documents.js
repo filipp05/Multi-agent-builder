@@ -319,11 +319,16 @@
       x.labor_minutes,
       x.wait_minutes,
     ]);
+    const conclusion = room.studio_conclusion || room.plan?.audit_conclusion;
     const notices = [
+      "Резерв начисляется на ремонт с доставкой. Мебель считается отдельно.",
       ...(room.studio_audit?.findings || []).map((x) => "Проверка варианта · " + x.message),
       ...(q.warnings || []),
       ...(room.plan?.findings || []).map((x) => "Исходный план · " + x.message),
     ];
+    if (conclusion) notices.unshift(conclusion.title);
+    else if (room.plan?.audit !== "passed")
+      notices.unshift("Аудит исходного плана не подтверждён. Перед заказом уточните ограничения.");
     if (q.partial) notices.unshift("Часть сумм или сроков ещё не рассчитана.");
     if (!jobs.length) notices.push("График пока недоступен.");
     else if (schedule.provisional)

@@ -28,7 +28,7 @@ def timeline_entry(room):
         "concept": room["plan"]["concept"],
         "products": room["scene"]["products"],
         "delays": room["delays"],
-        "look": room["versions"][0]["revision"],
+        "look": room["active_revision"],
     }
 
 

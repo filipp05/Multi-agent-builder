@@ -7,9 +7,6 @@ from pathlib import Path
 
 from app.basket_revision import documents
 from app.concept_preview import with_concept
-from app.studio.apartment import portfolio
-from app.studio.quote import quote
-from app.studio.reporting import compact_plan
 from evals.brief.tradeoffs import calculate
 from evals.renovation.run import fixture
 
@@ -90,32 +87,15 @@ async def plan_case(i, concept, name):
     return data
 
 
-def studio_room(i, concept, data):
-    d = documents(data)
-    plan = {key: deepcopy(d[key]) for key in ("brief", "estimate", "work_plan", "schedule")}
-    plan.update(purchases=d["procurement"]["purchases"], offers=data["offers"],
-                status="constraints_unresolved", audit="incomplete")
-    scene = dict(zip(("length", "width", "height", "openings"), map(float, ROOMS[i][:4])))
-    scene.update(layout="diagonal" if concept == "accent" else "straight",
-                 products=["paper-leaves", "oak-cashmere", "sofa-pipel"], wallpaper=True)
-    state = dict(id=concept, name=concept, scene=scene, plan=plan, quote=quote(scene, plan),
-                 budget_minor=plan["brief"]["budget_minor"])
-    compact_plan(plan)
-    return state
-
-
-def studio_case(pair, name, frozen_schedule):
-    rooms = deepcopy(pair)
+def studio_case(snapshot, name):
+    rooms = deepcopy(snapshot["rooms"])
+    source = name if name in ("delayed_floor", "draft") else "combined"
+    variant = deepcopy(snapshot["variants"][source])
     if name == "draft":
         rooms.append(dict(id="c", name="Черновик", plan=None))
     elif name == "delayed_floor":
         rooms[0]["delays"] = {"floor-req": "2027-06-01"}
-    variant = portfolio(rooms)["selected"]
-    variant.pop("audit")
-    variant.pop("audit_conclusion")
-    # Keep the original inputs to the auditor when Studio changes its job order.
-    schedule = variant["schedule"] = deepcopy(frozen_schedule)
-    slots = schedule["items"]
+    slots = variant["schedule"]["items"]
     if name == "collision":
         next(t for t in slots if t["room_id"] != slots[0]["room_id"])["start_at"] = slots[0]["start_at"]
     elif name == "cut_wait":
@@ -128,25 +108,17 @@ def studio_case(pair, name, frozen_schedule):
         rooms[0]["quote"]["furniture_minor"] -= 500
         variant["consolidated_minor"] += 200
     elif name == "invented_finish":
-        schedule.update(provisional=False, deadline_status="satisfied")
+        variant["schedule"].update(provisional=False, deadline_status="satisfied")
     return dict(rooms=rooms, variant=variant)
 
 
 async def cases():
-    pairs = []
     for i in range(len(ROOMS)):
-        pair = []
         for concept in ("calm", "accent"):
             for name, labels in PLAN_CASES.items():
-                bundle = await plan_case(i, concept, name)
-                if name == "calendar":
-                    pair.append(studio_room(i, concept, bundle))
-                yield f"plan/{i+1}/{concept}/{name}", labels, bundle
-        pairs.append(pair)
-    schedules = json.loads(Path(__file__).with_name("holdout_schedules.json").read_text())
-    for i in range(4):
-        pair = [pairs[i][0], pairs[i+4][1]]
+                yield f"plan/{i+1}/{concept}/{name}", labels, await plan_case(i, concept, name)
+    # Room quotes and schedules are fixed audit inputs regardless of Studio changes.
+    snapshots = json.loads(Path(__file__).with_name("holdout_studio.json").read_text())
+    for i, snapshot in enumerate(snapshots, 1):
         for name, labels in STUDIO_CASES.items():
-            source = name if name in ("delayed_floor", "draft") else "combined"
-            schedule = schedules[f"studio/{i+1}/{source}"]
-            yield f"studio/{i+1}/{name}", labels, studio_case(pair, name, schedule)
+            yield f"studio/{i}/{name}", labels, studio_case(snapshot, name)

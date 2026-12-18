@@ -14,6 +14,9 @@ from typing import Callable
 
 from jsonschema import Draft202012Validator, FormatChecker
 
+if os.name == 'nt':
+    from . import _windows_process
+
 
 class ModelError(Exception):
     def __init__(self, code: str, metadata: dict | None = None):
@@ -47,7 +50,8 @@ async def run_process(argv: list[str], *, stdin: bytes = b'', timeout: float = 1
     try:
         process = await asyncio.create_subprocess_exec(*argv, stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-            cwd=cwd, env=env, start_new_session=True)
+            cwd=cwd, env=env, start_new_session=True,
+            creationflags=_windows_process.START_FLAGS if os.name == 'nt' else 0)
     except FileNotFoundError:
         raise ModelError('cli_missing') from None
     total = 0
@@ -81,18 +85,34 @@ async def run_process(argv: list[str], *, stdin: bytes = b'', timeout: float = 1
                 if not task.done(): task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
 
+    job = None
+    completed = False
     try:
-        return await asyncio.wait_for(communicate(), timeout)
+        if os.name == 'nt':
+            try:
+                job = _windows_process.start(process.pid)
+            except OSError as exc:
+                raise ModelError('execution') from exc
+        result = await asyncio.wait_for(communicate(), timeout)
+        completed = True
+        return result
     except TimeoutError:
         raise ModelError('timeout') from None
     finally:
         # Own group only. Cleanup also runs on cancellation and output overflow.
+        if os.name == 'nt':
+            await _windows_process.release(process, job, completed=completed)
         if process.returncode is None:
-            try: os.killpg(process.pid, signal.SIGTERM)
-            except ProcessLookupError: pass
+            if os.name != 'nt':
+                try: os.killpg(process.pid, signal.SIGTERM)
+                except ProcessLookupError: pass
             try: await asyncio.wait_for(process.wait(), 1)
             except TimeoutError:
-                try: os.killpg(process.pid, signal.SIGKILL)
+                try:
+                    if os.name == 'nt':
+                        process.kill()
+                    else:
+                        os.killpg(process.pid, signal.SIGKILL)
                 except ProcessLookupError: pass
                 await process.wait()
 

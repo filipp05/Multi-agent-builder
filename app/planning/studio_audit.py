@@ -166,9 +166,15 @@ def _room_schedule(review, room, slots, selected, delay_days, spec):
     zone = ZoneInfo(calendar["timezone"])
     tasks = {t["id"]: t for t in plan["work_plan"]["tasks"]}
     earliest = {x["task_id"]: _moment(x["start_at"], zone) for x in plan["schedule"]["items"]}
+    quote = room["quote"] if selected else {}
+    # Older snapshots still associate the recorded delay with every finish.
+    replacements = {
+        row["category"] for row in quote["lines"]
+        if row["kind"] == "material" and row.get("product_id")
+    } if "retail_suppliers" in quote else set()
     for req in plan["work_plan"]["requirements"]:
         delayed = room.get("delays", {}).get(req["id"])
-        if delayed:
+        if delayed and req["category"] not in replacements:
             delivery = datetime.combine(date.fromisoformat(delayed), time(calendar["day_start_hour"]), zone)
             for tid in req["task_ids"]:
                 earliest[tid] = max(earliest[tid], delivery)
@@ -214,48 +220,70 @@ def _room_schedule(review, room, slots, selected, delay_days, spec):
 def _check_variant(review, rooms, variant, selected, delay_days, rules):
     schedule = variant["schedule"]
     timed = {}
-    missing, totals, grand = [], [], []
+    missing, costs = set(), {}
     provisional = not rooms
+    pooled = Counter()
+    if selected and "missing_room_ids" in variant:
+        for row in variant["items"]:
+            pooled[row["sku"], row["source"]] += row["quantity"]
+    unavailable = {
+        (p["sku"], p["shop"]) for p in PRODUCTS.values()
+        if p.get("sale_rolls_at_capture") is not None
+        and pooled[p["sku"], p["shop"]] > p["sale_rolls_at_capture"]
+    }
+
     for room in rooms:
+        rid = room["id"]
         plan = room.get("plan") or {}
         cost = room.get("quote") if selected else plan.get("estimate")
         if (not cost or plan.get("status") not in {"completed", "constraints_unresolved", None}
                 or not plan.get("purchases") or not plan.get("schedule", {}).get("items")
                 or not plan.get("work_plan", {}).get("tasks") or not plan.get("brief")):
-            missing.append(room["name"])
+            missing.add(rid)
             continue
         if plan.get("audit") == "failed":
             review.add("BASE_FAILED", "Исходный план содержит блокирующие ошибки.", room)
         elif plan.get("audit") != "passed":
             review.add("BASE_INCOMPLETE", "Проверка исходного плана не завершена.", room, warning=True)
         if cost.get("total_minor") is None or cost.get("partial"):
-            missing.append(room["name"])
+            missing.add(rid)
             if selected:
                 continue
         else:
-            totals.append(cost["total_minor"])
-            grand.append(cost.get("grand_total_minor", cost["total_minor"]))
+            costs[rid] = cost["total_minor"], cost.get("grand_total_minor", cost["total_minor"])
         if selected:
             _quote(review, room, rules)
+            if any((row.get("sku"), row.get("source")) in unavailable
+                   for row in cost["lines"] if row["kind"] == "material"):
+                missing.add(rid)
+                costs.pop(rid, None)
             provisional |= any((x.get("product_id") or x.get("url"))
                                for x in cost["lines"] if x["kind"] == "material")
         provisional |= plan["schedule"].get("deadline_status") == "unknown"
-        timed[room["id"]] = room
+        timed[rid] = room
 
-    total = sum(totals) if rooms and not missing else None
+    known = sum(cost[0] for cost in costs.values())
+    grand = sum(cost[1] for cost in costs.values())
+    total = known if rooms and not missing else None
     budgets = [r.get("budget_minor") for r in rooms]
     budget = sum(budgets) if None not in budgets else None
     status = "unknown" if total is None or budget is None else "satisfied" if total <= budget else "violated"
     savings = 0
     for row in variant["items"]:
         saved = (row["separate_quantity"] - row["quantity"]) * row["price_minor"]
-        if (saved < 0 or saved != row["savings_minor"]
-                or row["amount_minor"] != row["quantity"] * row["price_minor"]):
+        if (row["sku"], row["source"]) in unavailable:
+            amount, saved = None, 0
+        else:
+            amount = row["quantity"] * row["price_minor"]
+        if saved < 0 or saved != row["savings_minor"] or row["amount_minor"] != amount:
             review.add("POOLED_AMOUNT", f'Проверьте общую закупку позиции «{row["name"]}».')
         savings += saved
-    if (variant["missing"] != missing or variant["known_minor"] != sum(totals)
+    missing_ids = [r["id"] for r in rooms if r["id"] in missing]
+    missing_names = [r["name"] for r in rooms if r["id"] in missing]
+    if (variant["missing"] != missing_names or variant.get("missing_room_ids", missing_ids) != missing_ids
+            or variant["known_minor"] != known
             or variant["total_minor"] != total or variant["budget_status"] != status
-            or variant["grand_total_minor"] != (sum(grand) if total is not None else None)
+            or variant["grand_total_minor"] != (grand if total is not None else None)
             or variant["savings_minor"] != savings
             or variant["consolidated_minor"] != (total - savings if total is not None else None)):
         review.add("APARTMENT_TOTAL", "Проверьте сумму по комнатам, экономию и статус бюджета.")
