@@ -1,0 +1,17 @@
+{
+  "sources": [
+    {"id":"demo-comparison","kind":"synthetic","reference":"Учебные предложения для сравнения корзин. Цены, упаковки и сроки вымышлены.","captured_at":"2026-10-21T12:00:00+03:00"}
+  ],
+  "offers": [
+    {"id":"primer-s4","supplier_id":"store-4","category":"preparation","compatibility_key":"dry-room","pack_quantity":{"value":"1","unit":"set"},"price_minor":310000,"currency":"RUB","available_on":"2026-10-28","source_ids":["demo-comparison"]},
+    {"id":"paint-s4","supplier_id":"store-4","category":"paint","compatibility_key":"prepared-wall","pack_quantity":{"value":"5","unit":"l"},"price_minor":220000,"currency":"RUB","available_on":"2026-10-28","source_ids":["demo-comparison"]},
+    {"id":"floor-s4","supplier_id":"store-4","category":"laminate","compatibility_key":"prepared-floor","pack_quantity":{"value":"2.2","unit":"m2"},"price_minor":150000,"currency":"RUB","available_on":"2026-10-28","source_ids":["demo-comparison"]},
+    {"id":"primer-s2-base","supplier_id":"store-2","category":"preparation","compatibility_key":"dry-room","pack_quantity":{"value":"1","unit":"set"},"price_minor":400000,"currency":"RUB","available_on":"2026-10-29","source_ids":["demo-comparison"]},
+    {"id":"paint-s2-white","supplier_id":"store-2","category":"paint","compatibility_key":"prepared-wall","pack_quantity":{"value":"10","unit":"l"},"price_minor":570000,"currency":"RUB","available_on":"2026-10-29","source_ids":["demo-comparison"]},
+    {"id":"floor-s2-light","supplier_id":"store-2","category":"laminate","compatibility_key":"prepared-floor","pack_quantity":{"value":"2.2","unit":"m2"},"price_minor":165000,"currency":"RUB","available_on":"2026-10-29","source_ids":["demo-comparison"]},
+    {"id":"primer-s3-base","supplier_id":"store-3","category":"preparation","compatibility_key":"dry-room","pack_quantity":{"value":"1","unit":"set"},"price_minor":330000,"currency":"RUB","available_on":null,"source_ids":["demo-comparison"]},
+    {"id":"paint-s1-white","supplier_id":"store-1","category":"paint","compatibility_key":"prepared-wall","pack_quantity":{"value":"10","unit":"l"},"price_minor":590000,"currency":"RUB","available_on":"2026-10-26","source_ids":["demo-comparison"]},
+    {"id":"floor-s1-dark","supplier_id":"store-1","category":"laminate","compatibility_key":"prepared-floor","pack_quantity":{"value":"2","unit":"m2"},"price_minor":165000,"currency":"RUB","available_on":"2026-10-26","source_ids":["demo-comparison"]},
+    {"id":"floor-s4-grey","supplier_id":"store-4","category":"laminate","compatibility_key":"prepared-floor","pack_quantity":{"value":"1.8","unit":"m2"},"price_minor":140000,"currency":"RUB","available_on":"2026-10-28","source_ids":["demo-comparison"]}
+  ]
+}

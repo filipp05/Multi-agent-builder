@@ -5,8 +5,9 @@ from datetime import datetime, time
 from itertools import product
 from zoneinfo import ZoneInfo
 
-from app.procurement import agents, service
+from app.procurement import agents, calc, service
 from app.procurement.stages import load
+from app.planning.common import InputError
 from app.planning.schedule import build_schedule
 from contracts.handoff import make_context
 
@@ -58,15 +59,24 @@ async def baskets(bundle, *, skip=(), locked=None):
     if total > MAX_BASKETS:
         raise CatalogueLimit('Каталог превышает предел автоматического поиска; нужен ручной выбор.')
     base = {**bundle, 'artifacts': upstream}
+    suppliers = {s['id']: s for s in rates['suppliers']}
+    goods = {(key, x['offer_id']): (x['supplier_id'], x['amount_minor'])
+             for key, group in candidates.items() for x in group}
     for values in product(*options):
         await asyncio.sleep(0)
         choices = dict(zip(keys, values))
-        if choices in skip:
+        if choices in skip or calc.unmet_minimum((goods[pair] for pair in choices.items()), suppliers):
             continue
         calculated = await service.run(base, choices=choices, rates=rates)
         docs = upstream + [calculated['procurement'], calculated['estimate']]
-        schedule, _, _ = build_schedule(make_context(
-            bundle, 'schedule', docs, calculated['sources'], bundle['offers']))
+        try:
+            schedule, _, _ = build_schedule(make_context(
+                bundle, 'schedule', docs, calculated['sources'], bundle['offers']))
+        except InputError as error:
+            # A distant delivery can put one combination outside the one-year horizon.
+            if error.code == 'LIMIT_REACHED' and error.paths in (['schedule'], ['schedule.finish_at']):
+                continue
+            raise
         preview = {'artifacts': docs + [{'kind': 'schedule', 'payload': schedule}]}
         after = limits(preview)
         if after is not None:

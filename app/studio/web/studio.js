@@ -512,7 +512,13 @@ function report(r) {
   if (!p.total_minor) return;
   window.StudioDocs.actions(root, r);
   const details = add(root, "div");
-  window.StudioReport.room(details, r, { act });
+  window.StudioReport.room(details, r, {
+    act,
+    loadBaskets: () => request(
+      "/rooms/" + r.id + "/baskets?" +
+        new URLSearchParams({ version: r.version, run: p.run }),
+    ),
+  });
 
   const base = add(root, "details");
   add(base, "summary", "Исходный расчёт и контроль");
@@ -654,6 +660,14 @@ function render(data) {
   if (data.quote?.grand_total_minor != null) {
     add(amount, "strong", money(data.quote.grand_total_minor));
     add(amount, "small", "Ваш вариант · предварительно");
+    if (!data.quote.partial)
+      button(amount, "Сравнить корзины", () => {
+        const picker = $("results").querySelector(".rr-picker");
+        if (!picker) return;
+        picker.open = true;
+        picker.querySelector("summary").focus({ preventScroll: true });
+        picker.scrollIntoView({ block: "start" });
+      });
   } else if (data.budget_minor)
     add(amount, "small", "Бюджет " + money(data.budget_minor));
   media(data);

@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.brief.model import CodexModel, ModelError
-from app.procurement import service
+from app.procurement import comparison, service
 
 BASE = Path(__file__).parent
 
@@ -17,6 +17,10 @@ class RunCommand(BaseModel):
     model_config = ConfigDict(extra='forbid')
     bundle: dict
     choices: dict[str, str] | None = None
+
+
+class CompareCommand(RunCommand):
+    choices: dict[str, str]
 
 
 class CheckCommand(BaseModel):
@@ -35,18 +39,41 @@ async def page():
 
 
 @router.get('/api/example')
-async def example():
-    return {'label': service.EXAMPLE_LABEL, 'bundle': service.example_bundle(), 'choices': service.example_choices()}
+async def example(expanded: bool = False):
+    bundle, label = service.example_bundle(), service.EXAMPLE_LABEL
+    if expanded:
+        extra = service.load('comparison.json')
+        bundle['sources'] = service.merge_sources(bundle['sources'], extra['sources'])
+        bundle['offers'].extend(extra['offers'])
+        label += ' Расширенный пример с 24 предложениями. У store-4 заказ от 12 000 ₽, доставка 4 500 ₽.'
+    return {'label': label, 'bundle': bundle, 'choices': service.example_choices()}
 
 
 @router.post('/api/run')
 async def run(request: Request, body: RunCommand):
     try:
-        return await service.run(body.bundle, choices=body.choices, model=None if body.choices is not None else request.app.state.oleg_model)
+        return await service.run(body.bundle, choices=body.choices, preview_schedule=True,
+                                 model=None if body.choices is not None else request.app.state.oleg_model)
     except service.StageFailed as e:
         return JSONResponse({'detail': str(e), 'result': e.result}, status_code=422)
     except ModelError as e:
         return JSONResponse({'detail': f'Модель недоступна или ответила некорректно: {e.code}', 'code': e.code}, status_code=503)
+    except (ValueError, KeyError, TypeError) as e:
+        return JSONResponse({'detail': str(e)}, status_code=422)
+
+
+@router.post('/api/baskets')
+def baskets(body: CompareCommand):
+    try:
+        return comparison.baskets(body.bundle, body.choices)
+    except (ValueError, KeyError, TypeError) as e:
+        return JSONResponse({'detail': str(e)}, status_code=422)
+
+
+@router.post('/api/alternatives')
+def alternatives(body: CompareCommand):
+    try:
+        return comparison.alternatives(body.bundle, body.choices)
     except (ValueError, KeyError, TypeError) as e:
         return JSONResponse({'detail': str(e)}, status_code=422)
 

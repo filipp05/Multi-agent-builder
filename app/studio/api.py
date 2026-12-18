@@ -5,7 +5,7 @@ import os
 import re
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import Field
 
@@ -74,6 +74,23 @@ async def dashboard(request: Request):
 @router.get("/studio/api/rooms/{rid}")
 async def view(request: Request, rid: str):
     return request.app.state.studio.view(identity(request), rid)
+
+
+@router.get("/studio/api/rooms/{rid}/baskets")
+def baskets(request: Request, response: Response, rid: str, version: int, run: str):
+    studio = request.app.state.studio
+    owner = identity(request)
+    response.headers["Cache-Control"] = "private, no-store"
+
+    def snapshot():
+        state = studio.view(owner, rid)
+        if state["version"] != version or (state["plan"] or {}).get("run") != run:
+            raise HTTPException(409, "Смета изменилась. Обновите комнату и повторите сравнение.")
+        return state
+
+    result = studio.basket_options(owner, snapshot())
+    snapshot()
+    return result
 
 
 @router.get("/studio/api/rooms/{rid}/images/{key}")

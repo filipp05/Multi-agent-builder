@@ -99,6 +99,30 @@ def host(browser):
     assert not requests
 
 
+def test_chat_compares_the_saved_room_without_network_or_write_tools(host, tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from test_linked import Model, act, create
+
+    from app.main import create_app
+    from app.studio.connector import call
+
+    monkeypatch.delenv("RENOVATION_MCP_SECRET", raising=False)
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as client:
+        room = act(client, create(client, "Гостиная"), "product", "oak-natural")
+        result = client.portal.call(
+            call, client.app.state.studio, "local", "show_room", {"room_id": room["id"]}
+        )
+    page, frame = host
+    page.evaluate("show", result["structuredContent"])
+    frame.get_by_text("Сравнить корзины", exact=True).click()
+    panel = frame.locator(".rr-picker")
+    expect(panel).to_contain_text("Ламинат Дуб Натур")
+    panel.get_by_role("button", name="Примерить вариант 1").click()
+    expect(panel.locator(".rr-basket-preview")).to_contain_text("Предварительная смета")
+    page.evaluate("show", VIEW)
+    expect(frame.locator(".rr-picker")).to_have_count(0)
+
+
 def test_room_in_chat_and_readonly_image(host):
     page, f = host
     view = {

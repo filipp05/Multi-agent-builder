@@ -159,6 +159,7 @@ def test_mcp_owner_isolation_and_idempotent_versioned_changes(client):
     assert tool(client, "apartment", headers=OTHER_CHAT)["rooms"] == []
     assert client.get("/studio/api", headers=WEB).json()["rooms"] == []
     assert client.get(f"{ROOMS}/{rid}", headers=WEB).status_code == 404
+    assert client.get(f"{ROOMS}/{rid}/baskets?version=1&run=unknown", headers=WEB).status_code == 404
     assert tool(client, "new_room", CREATE, OTHER_CHAT)["id"] != rid
     assert tool(client, "show_room", {"room_id": rid}, OTHER_CHAT, error=True)
     cmd = {

@@ -73,6 +73,7 @@ def studio(tmp_path, monkeypatch):
             response = client.request(
                 req.method,
                 url.path,
+                params=url.query,
                 content=req.post_data_buffer,
                 headers={"content-type": "application/json"},
             )
@@ -113,6 +114,34 @@ def example(page, name="Гостиная"):
     page.locator("#create button.primary").click()
     expect(page.locator("#name")).to_have_text(name)
     expect(button(page, "Подтвердить требования")).to_be_visible(timeout=12000)
+
+
+def test_compare_room_baskets_without_changing_estimate_or_history(studio):
+    page, _ = studio
+    example(page)
+    button(page, "Подтвердить требования").click()
+    button(page, "Рассчитать две концепции").click()
+    page.locator("#flow .room-line").filter(has_text="Прямая").locator("button").click()
+    start = button(page.locator("#amount"), "Сравнить корзины")
+    expect(start).to_be_visible(timeout=15000)
+    original = page.locator("#amount strong").inner_text()
+    history = page.locator("#history button").count()
+    start.click()
+    panel = page.locator(".rr-picker")
+    expect(panel.locator("article")).to_have_count(3)
+    button(panel, "По материалам").click()
+    button(panel, "Примерить вариант 1").click()
+    expect(panel.locator(".rr-basket-preview")).to_contain_text("Предварительная смета")
+    expect(panel.locator(".rr-basket-preview")).to_contain_text("Магазин")
+    fits(page, 320)
+    button(panel, "Закрыть примерку").click()
+    expect(panel.locator(".rr-basket-preview")).to_be_empty()
+    button(panel, "Корзины").click()
+    expect(panel.locator("article")).to_have_count(3)
+    page.reload()
+    expect(page.locator("#amount strong")).to_have_text(original)
+    expect(page.locator("#history button")).to_have_count(history)
+    expect(panel.locator("article")).to_have_count(0)
 
 
 def test_studio_room_to_purchase_restore_and_reload(studio):

@@ -149,7 +149,53 @@
 .rr-report button:hover {
   background: #e8f1e7;
 }
+.rr-picker {
+  scroll-margin-top: 20px;
+}
+.rr-picker > summary {
+  color: #225643;
+}
+.rr-picker[open] > summary {
+  margin-bottom: 12px;
+}
+.rr-basket-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.rr-basket,
+.rr-basket-preview:not(:empty) {
+  background: white;
+  border: 1px solid #d5dfd6;
+  border-radius: 12px;
+  padding: 14px;
+}
+.rr-basket {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rr-basket-price {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.rr-saving {
+  color: #186546;
+  font-weight: 600;
+}
+.rr-basket button {
+  margin-top: auto;
+}
+.rr-picker button[aria-pressed="true"] {
+  background: #225643;
+  color: white;
+}
+.rr-basket-preview:not(:empty) {
+  margin-top: 12px;
+}
 @media print {
+  .rr-picker,
   .rr-report button,
   .rr-inputs {
     display: none;

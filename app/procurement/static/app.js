@@ -31,6 +31,7 @@ function term(dl, name, value, cls) {
 
 function render(data) {
   const v = data.view, cur = v.currency;
+  setupComparison(data);
   $('result').hidden = false;
   $('mode').textContent = data.mode === 'model' ? 'выбор и пояснения: модель' : 'выбор задан вручную, модель не вызывалась';
   const totals = $('totals'); totals.replaceChildren();
@@ -41,6 +42,15 @@ function render(data) {
   term(totals, `Резерв ${v.reserve_percent}% (правило ${v.reserve_rule})`, money(v.reserve_minor, cur));
   term(totals, 'Общий итог', money(v.total_minor, cur), 'total');
   term(totals, 'Бюджет', money(v.budget_minor, cur));
+  const schedule = v.schedule;
+  const day = value => value.slice(0, 10).split('-').reverse().join('.');
+  let finish = schedule.schedule_limit ? 'График выходит за пределы года' : 'Дата поставки неизвестна';
+  if (schedule.finish_at) {
+    finish = day(schedule.finish_at) + (schedule.deadline_status === 'satisfied'
+      ? ' · в срок' : ' · позже срока на ' + schedule.delay_days + ' дн.');
+  }
+  term(totals, 'Срок по брифу', day(schedule.deadline));
+  term(totals, 'Прогноз окончания работ', finish, schedule.deadline_status === 'unknown' ? 'warning' : schedule.deadline_status);
   term(totals, 'Статус', STATUS[v.budget_status], v.budget_status);
   term(totals, 'Нехватка бюджета', money(v.shortfall_minor, cur), v.shortfall_minor ? 'violated' : '');
   $('partial').hidden = v.partial_known_minor === null;
@@ -78,33 +88,67 @@ function parse(id, name) {
   try { return JSON.parse(text); } catch { throw new Error(`Поле «${name}» не является JSON`); }
 }
 
+let revision = 0;
+
+function invalidate() {
+  revision++;
+  $('result').hidden = true;
+  $('status').textContent = '';
+  $('status').className = '';
+  $('manual').disabled = $('model').disabled = false;
+}
+
 async function send(withChoices) {
+  invalidate();
+  const current = revision;
+  $('manual').disabled = $('model').disabled = true;
   const status = $('status');
   status.textContent = withChoices ? 'Считаю…' : 'Вызываю модель: выбор и пояснения могут занять до нескольких минут…';
   status.className = '';
   try {
     const body = {bundle: parse('bundle', 'Комплект'), choices: withChoices ? parse('choices', 'Выбор') : null};
+    if (withChoices && body.choices === null) throw new Error('Для ручного расчёта укажите выбор предложений');
     const response = await fetch('/oleg/api/run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     const data = await response.json();
+    if (current !== revision) return;
     if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail));
     render(data);
     status.textContent = 'Готово.';
   } catch (error) {
+    if (current !== revision) return;
+    $('result').hidden = true;
     status.textContent = `Отказ: ${error.message}`;
     status.className = 'error';
+  } finally {
+    if (current === revision) $('manual').disabled = $('model').disabled = false;
   }
 }
 
-async function loadExample() {
-  const data = await (await fetch('/oleg/api/example')).json();
-  $('bundle').value = JSON.stringify(data.bundle, null, 2);
-  $('choices').value = JSON.stringify(data.choices, null, 2);
-  $('label').textContent = data.label;
-  $('label').hidden = false;
+async function loadExample(url = '/oleg/api/example') {
+  invalidate();
+  const current = revision;
+  $('status').textContent = 'Загружаю пример…';
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Не удалось загрузить пример');
+    const data = await response.json();
+    if (current !== revision) return;
+    $('bundle').value = JSON.stringify(data.bundle, null, 2);
+    $('choices').value = JSON.stringify(data.choices, null, 2);
+    $('label').textContent = data.label;
+    $('label').hidden = false;
+    $('status').textContent = '';
+  } catch (error) {
+    if (current !== revision) return;
+    $('status').textContent = error.message;
+    $('status').className = 'error';
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  $('load').addEventListener('click', loadExample);
+  $('bundle').addEventListener('input', () => { invalidate(); $('label').hidden = true; });
+  $('choices').addEventListener('input', invalidate);
+  $('load').addEventListener('click', () => loadExample());
   $('manual').addEventListener('click', () => send(true));
   $('model').addEventListener('click', () => send(false));
   loadExample();

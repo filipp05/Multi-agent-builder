@@ -169,6 +169,9 @@ async def call(studio, owner, name, args):
         data = studio.view(owner, args["room_id"])
     result = await wait_room(studio, owner, data)
     plan = result.get("plan")
+    if result.get("quote") and not result["quote"]["partial"]:
+        # A standalone chat card may only read its own snapshot, never call a write tool.
+        result["basket_options"] = await asyncio.to_thread(studio.basket_options, owner, result)
     if plan:
         result["plan"] = {
             k: v for k, v in plan.items() if k not in ("work_plan", "schedule", "brief")

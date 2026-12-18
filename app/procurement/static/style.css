@@ -14,6 +14,22 @@ button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; b
 .totals { display: grid; grid-template-columns: max-content auto; gap: 4px 16px; margin: 0; }
 .totals dt { color: var(--muted); } .totals dd { margin: 0; } .totals .total { font-size: 20px; font-weight: 700; }
 .scroll { overflow-x: auto; }
+#comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(315px, 100%), 1fr)); gap: 12px; margin-top: 12px; }
+#comparison > .notice { grid-column: 1 / -1; margin: 0; }
+#comparison article { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; padding: 14px; overflow-wrap: anywhere; }
+#comparison dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+#comparison dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+#comparison .shipments { border-top: 1px solid var(--line); padding-top: 8px; margin-bottom: 12px; font-size: 13px; }
+#comparison .shipments > div { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between; }
+#comparison .shipments span:nth-child(2) { white-space: nowrap; }
+#comparison h3 { margin: 0; font-size: 16px; }
+#comparison button { margin-top: auto; }
+@media (max-width: 480px) {
+  .totals { grid-template-columns: 1fr; overflow-wrap: anywhere; }
+  .totals dd { margin-bottom: 8px; }
+  pre, .notice, #status, #sources { overflow-wrap: anywhere; }
+}
+#comparison button:hover { border-color: var(--good); color: var(--good); }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 6px; vertical-align: top; }
 pre { white-space: pre-wrap; font-size: 12px; background: var(--soft); padding: 8px; border-radius: 6px; }

@@ -140,6 +140,62 @@ def test_retail_replaces_once_and_missing_sku_keeps_unknown(tmp_path):
         assert c.get(ROOM + "/" + other["id"]).json()["version"] == other["version"]
 
 
+def basket_options(c, room, status=200):
+    response = c.get(
+        f"{ROOM}/{room['id']}/baskets",
+        params={"version": room["version"], "run": room["plan"]["run"]},
+    )
+    assert response.status_code == status, response.text
+    return response.json()
+
+
+def test_room_baskets_use_the_current_plan_without_writing(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        room = create(c, "Гостиная")
+        before = c.get(ROOM + "/" + room["id"]).json()
+        options = basket_options(c, room)
+        assert 1 < options["checked"] <= 128 and options["incomplete"] > 0
+        assert len(options["baskets"]) == 3 and options["alternatives"]
+        assert all(len(v["changes"]) == 1 for v in options["alternatives"])
+        for variant in options["baskets"] + options["alternatives"]:
+            assert variant["finish_at"] and variant["delay_days"] == 0
+            assert variant["total_minor"] == variant["repair_minor"]
+            lines = room["quote"]["lines"]
+            base = {x["name"]: x["amount_minor"] for x in lines if x["kind"] == "material"}
+            for change in variant["changes"]:
+                base[change["name"]] = change["price_minor"] * change["quantity"]
+            labor = sum(x["amount_minor"] for x in lines if x["kind"] == "labor")
+            assert variant["total_minor"] == (
+                sum(base.values()) + labor + variant["delivery_minor"] + variant["reserve_minor"]
+            )
+        assert c.get(ROOM + "/" + room["id"]).json() == before
+        basket_options(c, {**room, "plan": {"run": "stale"}}, 409)
+        room = act(c, room, "product", "oak-natural")
+        basket_options(c, before, 409)
+        room = act(c, room, "product", "paper-leaves")
+        room = act(c, room, "product", "sofa-arklow")
+        options = basket_options(c, room)
+        assert "Ламинат Дуб Натур" in options["pinned"]
+        for v in options["baskets"] + options["alternatives"]:
+            assert all(item["name"] != "Ламинат" for item in v["changes"])
+            assert v["total_minor"] - v["repair_minor"] == room["quote"]["furniture_minor"]
+            assert v["provisional"] and v["finish_at"] == room["schedule_view"]["finish_at"]
+        partial = act(c, room, "product", "paper-leaves")
+        assert "message" in basket_options(c, partial)
+
+
+def test_basket_preview_only_keeps_delays_for_the_original_offer(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        room = create(c, "Гостиная")
+        room = act(c, room, "delay", "floor-req", "2027-02-19")
+        options = basket_options(c, room)["alternatives"]
+        assert {o["delay_days"] for o in options} == {0, 4}
+        for item in options:
+            floor = item["changes"][0]["name"] == "Ламинат"
+            assert item["delay_days"] == (0 if floor else 4)
+        assert c.get(ROOM + "/" + room["id"]).json()["delays"] == room["delays"]
+
+
 def test_delay_survives_concept_restore_retry_and_restart(tmp_path):
     with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
         s = create(c, "Комната")
