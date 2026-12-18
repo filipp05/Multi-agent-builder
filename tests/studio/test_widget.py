@@ -19,7 +19,8 @@ addEventListener('message', event => {
   const m=event.data;
   messages.push(m);
   if (m.method==='ui/initialize') {
-    send({id:m.id,result:{protocolVersion:'2026-01-26',hostCapabilities:{serverResources:{}}}});
+    send({id:m.id,result:{protocolVersion:'2026-01-26',
+      hostCapabilities:{serverResources:{},message:{text:{}}}}});
   } else if (m.method==='ui/notifications/size-changed') {
     frame.style.height = m.params.height + 'px';
   }
@@ -140,7 +141,7 @@ def test_chat_audit_tabs_follow_the_delayed_delivery(host, tmp_path, monkeypatch
     monkeypatch.delenv("RENOVATION_MCP_SECRET", raising=False)
     with TestClient(create_app(data_dir=tmp_path, model=Model())) as client:
         original = create(client, "Гостиная")
-        room = act(client, original, "delay", "floor-req", "2027-02-19")
+        room = act(client, original, "delay", "floor-req", "2027-02-16")
         result = client.portal.call(
             call, client.app.state.studio, "local", "show_room", {"room_id": room["id"]}
         )
@@ -148,7 +149,7 @@ def test_chat_audit_tabs_follow_the_delayed_delivery(host, tmp_path, monkeypatch
     card = result["structuredContent"]
     original_conclusion = original["plan"]["audit_conclusion"]
     assert card["plan"]["audit_conclusion"] == original_conclusion
-    title = "По графику ремонт опоздает на 4 дня"
+    title = "По графику ремонт опоздает на 1 день"
     page, frame = host
     page.evaluate("show", card)
     expect(frame.locator("#summary")).to_contain_text(title)
@@ -156,11 +157,49 @@ def test_chat_audit_tabs_follow_the_delayed_delivery(host, tmp_path, monkeypatch
         frame.get_by_role("button", name=tab, exact=True).click()
         panel = frame.locator(panel_id)
         expect(panel.get_by_text(title, exact=True)).to_be_visible()
-        expect(panel).to_contain_text("Окончание по графику — 19.02.2027 в 17:00.")
-        expect(panel).to_contain_text("Дедлайн — 15.02.2027. Опоздание — 4 дня.")
-        expect(panel).to_contain_text("Поставка ламината запланирована на 19.02.2027, позже дедлайна.")
+        expect(panel).to_contain_text("Окончание по графику — 16.02.2027 в 17:00.")
+        expect(panel).to_contain_text("Дедлайн — 15.02.2027. Опоздание — 1 день.")
+        expect(panel).to_contain_text("Поставка ламината запланирована на 16.02.2027, позже дедлайна.")
         expect(panel).not_to_contain_text(original_conclusion["title"])
         expect(panel).not_to_contain_text("Расчётный график укладывается в срок")
+        expect(panel.get_by_text("Найти замену", exact=True)).to_be_visible()
+        expect(panel.get_by_text("Изменить дату поставки", exact=True)).to_be_visible()
+
+    check = frame.locator("#path")
+    check.get_by_text("Найти замену", exact=True).click()
+    options = check.locator(".rr-picker")
+    cards = options.locator(".rr-basket")
+    expect(cards.first).to_contain_text("Ламинат")
+    expect(cards.first).to_contain_text("В срок")
+    cards.first.get_by_role("button", name="Посмотреть вариант 1").click()
+    expect(options.locator(".rr-basket-preview")).to_contain_text("Завершение работ")
+    expect(options.get_by_role("button", name="Сохранить новую смету")).to_have_count(0)
+    assert not page.evaluate("messages.some(m=>m.method==='ui/message')")
+
+    check.get_by_text("Изменить дату поставки", exact=True).click()
+    field = check.get_by_label("Новая дата поставки")
+    expect(field).to_have_value("2027-02-16")
+    field.fill("2027-02-12")
+    check.get_by_role("button", name="Отправить в чат").click()
+    page.wait_for_function("messages.some(m=>m.method==='ui/message')")
+    request = page.evaluate("messages.find(m=>m.method==='ui/message')")
+    assert request["params"]["role"] == "user"
+    text = request["params"]["content"][0]["text"]
+    assert room["id"] in text and "floor-req" in text and "2027-02-12" in text
+    page.evaluate("id=>send({id,result:{isError:true}})", request["id"])
+    expect(check.get_by_role("status")).to_contain_text("Отправка не подтверждена.")
+    check.get_by_role("button", name="Отправить в чат").click()
+    assert page.evaluate("messages.filter(m=>m.method==='ui/message').length") == 1
+    page.evaluate("frame.srcdoc=frame.srcdoc")
+    page.wait_for_function("messages.filter(m=>m.method==='ui/notifications/initialized').length===2")
+    page.evaluate("show", card)
+    frame.get_by_role("button", name="Проверка", exact=True).click()
+    check.get_by_text("Изменить дату поставки", exact=True).click()
+    field.fill("2027-02-12")
+    check.get_by_role("button", name="Отправить в чат").click()
+    page.wait_for_function("messages.filter(m=>m.method==='ui/message').length===2")
+    page.evaluate("send({id:messages.filter(m=>m.method==='ui/message').at(-1).id,result:{}})")
+    expect(check.get_by_role("status")).to_contain_text("Запрос отправлен.")
 
 
 def test_room_in_chat_and_readonly_image(host):

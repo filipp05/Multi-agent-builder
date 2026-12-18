@@ -172,4 +172,6 @@ def studio_conclusion(variant, rooms, *, selected):
                 material = DELIVERY_NAMES.get(requirement['category'], 'материалов')
                 prefix = '' if len(rooms) == 1 else row['room_name'] + ' · '
                 result['details'].append(f'{prefix}Поставка {material} запланирована на {date_label}, позже дедлайна.')
+                if len(rooms) == 1:
+                    result.setdefault('late_deliveries', {})[requirement['id']] = delivery
     return result

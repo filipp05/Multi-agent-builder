@@ -73,7 +73,7 @@
         "end",
       );
   }
-  function audit(p, result, conclusion, sourceFindings = []) {
+  function audit(p, result, conclusion, sourceFindings = [], actions) {
     if (!result) return;
     const label = {
       failed: "Найдены ошибки в расчёте",
@@ -85,6 +85,7 @@
       const box = el(p, "div", "", positive ? "review-good" : "review-attention");
       el(box, "b", conclusion.title);
       for (const detail of conclusion.details) note(box, detail);
+      actions?.(box);
     }
     // The Studio conclusion already checks the selected budget and schedule.
     const inherited = sourceFindings.filter(f => ![
@@ -227,6 +228,41 @@
     "paint-req": "Краска",
     "prep-req": "Подготовительный комплект",
   };
+  function deliveryForm(p, keys, submit, label, dates = {}) {
+    const form = el(p, "form", "", "inputs");
+    const select = el(form, "select");
+    select.setAttribute("aria-label", "Материал");
+    for (const key of keys) el(select, "option", supplies[key]).value = key;
+    const input = el(form, "input");
+    input.type = "date";
+    input.required = true;
+    input.setAttribute("aria-label", "Новая дата поставки");
+    const showDate = () => { input.value = dates[select.value] || ""; };
+    select.onchange = showDate;
+    showDate();
+    const button = el(form, "button", label);
+    button.type = "button";
+    const status = note(p, "");
+    status.setAttribute("role", "status");
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      button.click();
+    };
+    button.onclick = async () => {
+      if (button.disabled || !form.reportValidity()) return;
+      if (input.value === dates[select.value]) {
+        status.textContent = "Укажите новую дату поставки.";
+        return;
+      }
+      button.disabled = true;
+      status.textContent = "";
+      try {
+        status.textContent = await submit({ target: select.value, text: input.value }) || "";
+      } finally {
+        button.disabled = false;
+      }
+    };
+  }
   function delay(p, v, act) {
     const d = fold(
       p,
@@ -245,22 +281,9 @@
       d,
       "Укажите новую дату для позиции базового плана. Перед сменой плана проверьте поставки.",
     );
-    if (act) {
-      const f = el(d, "form", "", "inputs"),
-        select = el(f, "select");
-      select.setAttribute("aria-label", "Материал");
-      for (const [key, name] of Object.entries(supplies))
-        el(select, "option", name).value = key;
-      const input = el(f, "input");
-      input.type = "date";
-      input.required = true;
-      input.setAttribute("aria-label", "Новая дата поставки");
-      el(f, "button", "Пересчитать календарь").type = "submit";
-      f.onsubmit = (e) => {
-        e.preventDefault();
-        act("delay", { target: select.value, text: input.value });
-      };
-    } else
+    if (act)
+      deliveryForm(d, Object.keys(supplies), data => act("delay", data), "Пересчитать календарь");
+    else
       note(
         d,
         "Напишите в чат, какой материал задержался и когда его привезут.",
@@ -322,17 +345,22 @@
     }
     line(root, "Завершение работ", date(option.finish_at), "Было " + date(v.schedule_view?.finish_at));
   }
-  function basketCards(root, v, data, saveBasket) {
+  function basketCards(root, v, data, saveBasket, lateDeliveries) {
     root.replaceChildren();
     if (data.message) return note(root, data.message, true);
+    const replacements = lateDeliveries && data.alternatives.filter(option =>
+      Object.hasOwn(lateDeliveries, option.changed_requirements?.[0])
+        && option.finish_at < v.schedule_view.finish_at);
     el(root, "b", "Текущая смета · " + rub(v.quote.grand_total_minor) +
       " · окончание " + date(v.schedule_view?.finish_at));
     if (data.pinned.length)
       note(root, "Сохраняем ваш выбор · " + data.pinned.join(", ") +
         ". Доставка из магазинов и даты требуют уточнения.");
-    if (!data.baskets.length)
+    if (replacements && !replacements.length)
+      return note(root, "Среди проверенных замен нет варианта с более ранним окончанием.");
+    if (!replacements && !data.baskets.length)
       return note(root, "Других вариантов с полной суммой и прогнозом пока нет.");
-    if (data.baskets[0].total_minor >= v.quote.grand_total_minor)
+    if (!replacements && data.baskets[0].total_minor >= v.quote.grand_total_minor)
       note(root, "Среди проверенных вариантов нет более дешёвого.");
     if (saveBasket && data.save_blocked) note(root, data.save_blocked, true);
     note(root, "В карточках показаны только заменяемые товары. Сумма за весь ремонт включает материалы, работы, доставку и резерв" +
@@ -346,7 +374,7 @@
       preview.replaceChildren();
       for (const b of controls.children)
         b.setAttribute("aria-pressed", String(b.value === key));
-      for (const [index, option] of data[key].entries()) {
+      for (const [index, option] of (replacements || data[key]).entries()) {
         const card = el(cards, "article", "", "basket");
         const delta = option.total_minor - v.quote.grand_total_minor;
         el(card, "b", rub(option.total_minor), "basket-price");
@@ -405,7 +433,7 @@
         };
       }
     }
-    for (const [key, title] of [
+    for (const [key, title] of replacements ? [] : [
       ["baskets", "Варианты корзины · " + data.baskets.length],
       ["alternatives", "Замена одного товара"],
     ]) {
@@ -420,9 +448,9 @@
     note(coverage, "Проверено " + data.checked + " из " + data.combinations + " сочетаний." +
       (data.incomplete ? " Пропущено из-за неполных данных — " + data.incomplete + "." : ""));
   }
-  function basketPicker(p, v, load, saveBasket) {
-    if (v.quote.partial || (!load && !v.basket_options)) return;
-    const section = fold(p, "Сравнить корзины");
+  function basketPicker(p, v, load, saveBasket, lateDeliveries) {
+    if (!v.quote || v.quote.partial || (!load && !v.basket_options)) return;
+    const section = fold(p, lateDeliveries ? "Найти замену" : "Сравнить корзины");
     section.className = "rr-picker";
     const content = el(section, "div");
     let pending = false;
@@ -432,7 +460,7 @@
       content.textContent = "Сравниваем цены и сроки…";
       try {
         const data = v.basket_options || await load();
-        if (section.isConnected) basketCards(content, v, data, saveBasket);
+        if (section.isConnected) basketCards(content, v, data, saveBasket, lateDeliveries);
       } catch (error) {
         content.textContent = error.message || "Не удалось сравнить корзины.";
       } finally {
@@ -440,11 +468,26 @@
       }
     };
   }
-  function room(root, v, { act, loadBaskets, saveBasket } = {}) {
+  function roomAudit(p, v, { loadBaskets, editDelivery, deliveryLabel } = {}) {
+    const late = v.studio_conclusion?.late_deliveries;
+    audit(p, v.studio_audit, v.studio_conclusion, v.plan?.findings, box => {
+      const keys = Object.keys(late || {}).filter(key => Object.hasOwn(supplies, key));
+      if (!keys.length) return;
+      basketPicker(box, v, loadBaskets, null, late);
+      if (editDelivery)
+        deliveryForm(fold(box, "Изменить дату поставки"), keys, editDelivery, deliveryLabel, late);
+    });
+  }
+  function room(root, v, { act, loadBaskets, saveBasket, editDelivery } = {}) {
     const p = start(root),
       q = v.quote;
+    const auditOptions = {
+      loadBaskets,
+      editDelivery: act ? data => act("delay", { ...data, correct_delivery: true }) : editDelivery,
+      deliveryLabel: act ? "Пересчитать календарь" : "Отправить в чат",
+    };
     if (!q) {
-      audit(p, v.studio_audit, v.studio_conclusion, v.plan?.findings);
+      roomAudit(p, v, auditOptions);
       if (v.limits) note(p, v.limits, true);
       else preview(p, v);
       return;
@@ -473,7 +516,7 @@
       note(p, "В смете условная доставка. Тарифы и наличие у продавцов не подтверждены.", true);
     if (q.furniture_minor)
       line(p, "Мебель сверх сметы ремонта", rub(q.furniture_minor));
-    audit(p, v.studio_audit, v.studio_conclusion, v.plan?.findings);
+    roomAudit(p, v, auditOptions);
     if (!v.studio_audit && v.plan?.audit !== "passed")
       note(
         p,
@@ -581,5 +624,5 @@
     calendar(p, q.schedule, true);
     exportText(p, "Вся квартира");
   }
-  window.StudioReport = { room, apartment, audit, versionLabel };
+  window.StudioReport = { room, apartment, roomAudit, versionLabel };
 })();
