@@ -73,7 +73,7 @@ TOOLS = [
     ),
     tool(
         "products",
-        "Артикулы и цены снимка магазина, без гарантии наличия. Отдельно от учебной сметы.",
+        "Артикулы и цены снимка магазина, без гарантии наличия. Отдельно от учебной сметы. По запросу ссылки дай в чате Markdown-ссылку на точный url товара и дату checked_on.",
         {},
         [],
         readonly=True,
@@ -135,7 +135,8 @@ def widget():
         ("/*ROOM_BUNDLE*/", "room.js"),
     ]:
         page = page.replace(token, (WEB / name).read_text().replace("</script", "<\\/script"))
-    return page
+    sellers = [(p["id"], p["url"]) for p in product_list()]
+    return page.replace("/*SELLER_URLS*/", json.dumps(sellers).replace("<", r"\u003c"))
 
 
 def pack(data):

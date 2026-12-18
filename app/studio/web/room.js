@@ -551,7 +551,7 @@
       el.addEventListener(name, fn, { ...opts, signal: listeners.signal });
     const area = document.createElement('div');
     area.style.cssText =
-      'position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 78%,#ddd6c9,transparent 58%),#f7f5ef;color:#304135;font:13px system-ui;isolation:isolate';
+      'position:relative;width:100%;height:100%;overflow:hidden;background:var(--room-stage,radial-gradient(ellipse at 50% 78%,#ddd6c9,transparent 58%),#f7f5ef);color:var(--room-text,#304135);font:13px system-ui;isolation:isolate';
     area.setAttribute('role', 'group');
     area.setAttribute(
       'aria-label',
@@ -559,10 +559,10 @@
     );
     const bar = document.createElement('div');
     bar.style.cssText =
-      'position:absolute;bottom:7px;right:9px;display:flex;gap:2px;background:#ffffffed;border:1px solid #dedbd4;border-radius:20px;padding:2px';
+      'position:absolute;bottom:7px;right:9px;display:flex;gap:2px;background:var(--room-controls,#ffffffed);border:1px solid var(--room-edge,#dedbd4);border-radius:20px;padding:2px';
     const mode = document.createElement('div');
     mode.style.cssText =
-      'position:absolute;left:12px;bottom:16px;font:12px system-ui;color:#4a514c;pointer-events:none';
+      'position:absolute;left:12px;bottom:16px;font:12px system-ui;color:var(--room-label,#4a514c);pointer-events:none';
     area.append(mode, bar);
     container.appendChild(area);
 

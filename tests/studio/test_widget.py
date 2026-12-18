@@ -342,3 +342,67 @@ def test_compare_room_in_svg_fallback(host):
     assert "#446677" in room.inner_html()
     frame.get_by_role("button", name="Текущий вид").click()
     assert room.inner_html() == before
+
+
+def test_host_theme_switch_preserves_scene_and_open_tab(host):
+    page, f = host
+    page.evaluate("show", VIEW)
+    doc = f.locator("html")
+    canvas = f.locator("canvas")
+    expect(canvas).to_be_visible()
+    f.get_by_title("Повернуть вправо").click()
+    canvas.evaluate("el => window.savedCanvas = el")
+    page.evaluate("send({method:'ui/notifications/host-context-changed',params:{theme:'dark'}})")
+    expect(doc).to_have_css("background-color", "rgb(32, 33, 34)")
+    expect(f.locator("#title")).to_have_css("color", "rgb(241, 243, 242)")
+    assert canvas.evaluate("el => window.savedCanvas === el")
+    expect(f.get_by_title("Повернуть вправо")).to_have_css("color", "rgb(242, 244, 243)")
+    f.get_by_text("План", exact=True).click()
+    expect(f.locator("#estimate")).to_be_visible()
+    page.evaluate("send({method:'ui/notifications/host-context-changed',params:{theme:'other'}})")
+    page.evaluate(
+        "send({method:'ui/notifications/host-context-changed',params:{containerDimensions:{width:320}}})"
+    )
+    expect(doc).to_have_attribute("data-theme", "dark")
+    page.evaluate("send({method:'ui/notifications/host-context-changed',params:{theme:'light'}})")
+    expect(doc).to_have_css("background-color", "rgb(255, 255, 255)")
+    expect(f.locator("#estimate")).to_be_visible()
+    page.emulate_media(color_scheme="dark")
+    expect(doc).to_have_attribute("data-theme", "light")
+
+
+@pytest.mark.parametrize("theme", ["light", "dark", None])
+def test_initial_theme_precedes_system_setting(browser, theme):
+    system = "dark" if theme != "dark" else "light"
+    page = browser.new_page(color_scheme=system)
+    try:
+        page.set_content(
+            HOST.replace(
+                "hostCapabilities:",
+                "hostContext:{theme:" + repr(theme or "") + "},hostCapabilities:",
+            )
+        )
+        page.evaluate("html => {frame.srcdoc=html}", widget())
+        page.wait_for_function("messages.some(m=>m.method==='ui/notifications/initialized')")
+        doc = page.frame_locator("iframe").locator("html")
+        expect(doc).to_have_attribute("data-theme", theme or system)
+        page.emulate_media(color_scheme="light" if system == "dark" else "dark")
+        expect(doc).to_have_attribute("data-theme", theme or "light")
+    finally:
+        page.close()
+
+
+def test_product_source_is_selectable_and_never_opens_untrusted_urls(host):
+    from app.studio.catalog import product_list
+
+    page, f = host
+    product = next(p for p in product_list() if p["id"] == "paper-leaves")
+    good = {**product, "quantity": 2, "total_minor": product["price_minor"] * 2}
+    forged = {**good, "url": "https://invalid.test/", "name": "Чужая ссылка"}
+    page.evaluate("show", {**VIEW, "shopping": {"items": [good, forged]}})
+    f.get_by_text("Покупки", exact=True).click()
+    expect(f.locator("#goods")).to_contain_text("Цена на 16.12.2026 · Наличие не проверено")
+    f.get_by_text("Адрес товара у продавца", exact=True).click()
+    expect(f.locator("#goods code")).to_have_text(product["url"])
+    expect(f.locator("#goods a")).to_have_count(0)
+    expect(f.locator("#goods")).not_to_contain_text("invalid.test")
