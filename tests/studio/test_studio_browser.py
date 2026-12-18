@@ -565,6 +565,37 @@ def test_surface_is_submitted_only_when_selected(studio, surface):
     assert fields.get("room.surface_condition") == (surface or None)
 
 
+def test_style_draft_is_separate_from_brief_through_concept_selection(studio):
+    page, _ = studio
+    example(page)
+    button(page, "Подтвердить требования").click()
+    start = button(page, "Рассчитать две концепции")
+    expect(start).to_be_visible()
+    message = page.locator("#message")
+    mode = page.locator("#mode")
+    text = "Сделай стену зелёной, оставь пол"
+    message.fill(text)
+    start.click()
+    button(page, "Изменить требования").click()
+    expect(mode).to_have_value("edit")
+    expect(message).to_have_value("")
+    page.locator("#flow .room-line").filter(has_text="Прямая").locator("button").click()
+    expect(page.locator("#results")).to_contain_text("С резервом", timeout=20000)
+    expect(mode).to_have_value("style")
+    expect(message).to_have_value(text)
+    mode.select_option("edit")
+    message.fill("Бюджет 82 000 рублей")
+    mode.select_option("style")
+    expect(message).to_have_value(text)
+    with page.expect_request(lambda r: r.method == "POST" and "/rooms/" in r.url) as sent:
+        page.locator("#send").click()
+    assert sent.value.post_data_json["action"] == "style"
+    expect(page.locator("#visual")).to_contain_text("Шалфейная стена")
+    expect(message).to_have_value("")
+    mode.select_option("edit")
+    expect(message).to_have_value("Бюджет 82 000 рублей")
+
+
 def test_background_render_preserves_draft_mode(studio):
     page, images = studio
     images.pause = True

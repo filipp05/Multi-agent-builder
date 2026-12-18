@@ -15,6 +15,17 @@ const busyPlan = ["designing", "planning", "procurement", "audit"];
 const active = (r) =>
   ["running", "queued"].includes(r.status) || busyPlan.includes(r.plan?.status);
 const uid = () => crypto.randomUUID();
+// A hidden editor can return after concept selection. Never move its text to another action.
+const drafts = new Map();
+function draftKey(r, action) {
+  const question = action === "answer" ? r.questions[0]?.id : "";
+  return [r.id, action, question].join("/");
+}
+$("message").oninput = () => {
+  const key = draftKey(room, $("mode").value);
+  if ($("message").value) drafts.set(key, $("message").value);
+  else drafts.delete(key);
+};
 let room,
   flat,
   scene,
@@ -168,6 +179,7 @@ function checkLater() {
 async function act(action, extra = {}) {
   if (busy) return;
   const id = room.id;
+  const submitted = ["edit", "answer", "style"].includes(action) ? draftKey(room, action) : null;
   const saving = action === "saveBasket";
   const removed = action === "product" && room.scene?.products.includes(extra.target)
     ? flat.products.find(product => product.id === extra.target) : null;
@@ -183,8 +195,8 @@ async function act(action, extra = {}) {
       action_id: uid(),
       ...extra,
     });
+    if (submitted && drafts.get(submitted) === extra.text) drafts.delete(submitted);
     if (location.hash !== "#" + id) return;
-    if (["edit", "answer", "style"].includes(action)) $("message").value = "";
     if (action === "render") {
       tab = "Фото";
       if (result.render?.state === "ready") selectedFile = "";
@@ -539,12 +551,10 @@ function controls(r, previous) {
       "Смета поддерживает окраску и ламинат. Остальные варианты можно изучить в 3D.",
     );
   const mode = $("mode");
-  // Keep the intended recipient of a draft when a background render finishes.
-  const keepMode =
-    previous?.id === r.id &&
-    ((previous.status === r.status && (previous.plan?.status === "choosing") === choosing) ||
-      $("message").value.trim());
   const priorMode = mode.value;
+  const keepMode = previous?.id === r.id &&
+    ((previous.status === r.status && (previous.plan?.status === "choosing") === choosing) ||
+      drafts.has(draftKey(r, priorMode)));
   mode.replaceChildren();
   const choice = (v, t) => {
     const x = add(mode, "option", t);
@@ -564,6 +574,7 @@ function controls(r, previous) {
   )
     mode.value = priorMode;
   mode.onchange = () => {
+    $("message").value = drafts.get(draftKey(r, mode.value)) || "";
     $("message").placeholder =
       mode.value === "answer"
         ? "Введите ответ"
