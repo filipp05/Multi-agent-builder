@@ -45,10 +45,11 @@
     if (!append) root.replaceChildren();
     return el(root, "div", "", "report");
   }
-  function header(p, name, total, budget, amount, schedule) {
+  function header(p, name, total, budget, amount, schedule, showBudget = false) {
     const hero = el(p, "div", "", "hero");
     el(hero, "div", name, "eyebrow");
     el(hero, "div", rub(total), "price");
+    if (showBudget) el(hero, "div", "Бюджет ремонта · " + rub(budget), "end");
     if (Number.isFinite(amount) && Number.isFinite(budget)) {
       const diff = budget - amount;
       el(
@@ -111,7 +112,7 @@
       return;
     }
     for (const room of s.rooms || [])
-      if (room.delay_days)
+      if (all && room.delay_days)
         note(
           p,
           room.room_name + " · позже срока на " + room.delay_days + " дн.",
@@ -132,6 +133,7 @@
       if (t.wait_minutes > 0) note(item, "Пауза до " + date(t.ready_at));
     }
     note(d, "Московское время · одна бригада");
+    return d;
   }
   function versionLabel(room) {
     const revision = room.plan?.revision;
@@ -224,15 +226,15 @@
     };
   }
   const supplies = {
-    "floor-req": "Ламинат",
-    "paint-req": "Краска",
-    "prep-req": "Подготовительный комплект",
+    "floor-req": { name: "Ламинат", category: "laminate" },
+    "paint-req": { name: "Краска", category: "paint" },
+    "prep-req": { name: "Комплект подготовки", category: "preparation" },
   };
   function deliveryForm(p, keys, submit, label, dates = {}) {
     const form = el(p, "form", "", "inputs");
     const select = el(form, "select");
     select.setAttribute("aria-label", "Материал");
-    for (const key of keys) el(select, "option", supplies[key]).value = key;
+    for (const key of keys) el(select, "option", supplies[key].name).value = key;
     const input = el(form, "input");
     input.type = "date";
     input.required = true;
@@ -262,43 +264,51 @@
         button.disabled = false;
       }
     };
+    return key => {
+      select.value = key;
+      showDate();
+      input.focus();
+    };
   }
-  function delay(p, v, act) {
-    const d = fold(
-      p,
-      "Поставка задержалась",
-      !!Object.keys(v.delays || {}).length,
-    );
-    for (const [key, value] of Object.entries(v.delays || {})) {
-      const req = v.plan?.work_plan?.requirements.find(item => item.id === key);
+  function deliveries(calendar, v, { act, editDelivery }) {
+    const dates = v.delays || {};
+    const keys = Object.keys(dates).filter(key => Object.hasOwn(supplies, key));
+    const pending = Object.keys(supplies).filter(key => !Object.hasOwn(dates, key));
+    const canEdit = keys.length && (act || editDelivery);
+    let editor, focusDate;
+    const openDate = key => {
+      calendar.open = true;
+      editor.open = true;
+      focusDate(key);
+    };
+    for (const key of keys) {
+      const supply = supplies[key];
       const replaced = v.quote?.lines.some(item =>
-        item.kind === "material" && item.product_id && item.category === req?.category);
-      line(d, supplies[key], value, replaced
-        ? "Дата исходного товара сохранена. Срок поставки замены уточняется."
-        : "Дата учтена в графике.");
+        item.kind === "material" && item.product_id && item.category === supply.category);
+      const day = new Date(dates[key]).toLocaleDateString("ru-RU", {
+        timeZone: "UTC", day: "numeric", month: "long", year: "numeric",
+      });
+      const row = line(calendar, supply.name + " · доставка", day, replaced
+        ? "Дата исходного товара. Поставка замены требует подтверждения." : "");
+      if (canEdit) {
+        const changeDate = el(row, "button", "Изменить");
+        changeDate.type = "button";
+        changeDate.setAttribute("aria-label", "Изменить дату поставки. " + supply.name);
+        changeDate.onclick = () => openDate(key);
+      }
     }
-    note(
-      d,
-      "Укажите новую дату для позиции базового плана. Перед сменой плана проверьте поставки.",
-    );
-    if (act)
-      deliveryForm(d, Object.keys(supplies), data => act("delay", data), "Пересчитать календарь");
-    else
-      note(
-        d,
-        "Напишите в чат, какой материал задержался и когда его привезут.",
-      );
-    if (v.alternatives?.length) {
-      const variants = fold(d, "Прогноз для исходной сметы");
-      note(variants, "Без ваших замен и мебели. Выбор поставщика не изменён.");
-      for (const alt of v.alternatives)
-        line(
-          variants,
-          date(alt.finish_at),
-          rub(alt.total_minor),
-          alt.audit_status === "passed" ? "Проверено" : "Требует проверки",
-        );
+    if (canEdit) {
+      editor = fold(calendar, "Новая дата поставки");
+      focusDate = deliveryForm(editor, keys,
+        act ? data => act("delay", { ...data, correct_delivery: true }) : editDelivery,
+        act ? "Пересчитать календарь" : "Отправить в чат", dates);
     }
+    if (act && pending.length)
+      deliveryForm(fold(calendar, "Сообщить о задержке"), pending,
+        data => act("delay", data), "Пересчитать календарь");
+    else if (!keys.length)
+      note(calendar, "Если поставка задержится, укажите в чате материал и новую дату.");
+    return canEdit ? openDate : undefined;
   }
   function preview(p, v) {
     if (!v.plan?.preview?.length) {
@@ -448,48 +458,52 @@
     note(coverage, "Проверено " + data.checked + " из " + data.combinations + " сочетаний." +
       (data.incomplete ? " Пропущено из-за неполных данных — " + data.incomplete + "." : ""));
   }
-  function basketPicker(p, v, load, saveBasket, lateDeliveries) {
+  function basketPicker(p, v, load, saveBasket) {
     if (!v.quote || v.quote.partial || (!load && !v.basket_options)) return;
-    const section = fold(p, lateDeliveries ? "Найти замену" : "Сравнить корзины");
+    const section = fold(p, "Сравнить корзины");
     section.className = "rr-picker";
     const content = el(section, "div");
-    let pending = false;
-    section.ontoggle = async () => {
+    let pending = false, lateDeliveries;
+    async function show() {
       if (!section.open || pending) return;
       pending = true;
       content.textContent = "Сравниваем цены и сроки…";
       try {
         const data = v.basket_options || await load();
-        if (section.isConnected) basketCards(content, v, data, saveBasket, lateDeliveries);
+        if (section.isConnected) {
+          basketCards(content, v, data, lateDeliveries ? null : saveBasket, lateDeliveries);
+          if (lateDeliveries) {
+            const all = el(content, "button", "Все варианты корзин");
+            all.type = "button";
+            all.onclick = () => { lateDeliveries = null; show(); };
+            content.prepend(all);
+          }
+        }
       } catch (error) {
         content.textContent = error.message || "Не удалось сравнить корзины.";
       } finally {
         pending = false;
       }
+    }
+    section.ontoggle = () => {
+      if (section.open) show();
+      else lateDeliveries = null;
+    };
+    return late => {
+      lateDeliveries = late;
+      if (section.open) show();
+      else section.open = true;
+      section.querySelector("summary").focus();
     };
   }
-  function roomAudit(p, v, { loadBaskets, editDelivery, deliveryLabel } = {}) {
-    const late = v.studio_conclusion?.late_deliveries;
-    audit(p, v.studio_audit, v.studio_conclusion, v.plan?.findings, box => {
-      const keys = Object.keys(late || {}).filter(key => Object.hasOwn(supplies, key));
-      if (!keys.length) return;
-      basketPicker(box, v, loadBaskets, null, late);
-      if (editDelivery)
-        deliveryForm(fold(box, "Изменить дату поставки"), keys, editDelivery, deliveryLabel, late);
-    });
-  }
-  function room(root, v, { act, loadBaskets, saveBasket, editDelivery } = {}) {
+  function room(root, v, { act, loadBaskets, saveBasket, editDelivery, purchases } = {}) {
     const p = start(root),
       q = v.quote;
-    const auditOptions = {
-      loadBaskets,
-      editDelivery: act ? data => act("delay", { ...data, correct_delivery: true }) : editDelivery,
-      deliveryLabel: act ? "Пересчитать календарь" : "Отправить в чат",
-    };
     if (!q) {
-      roomAudit(p, v, auditOptions);
+      audit(p, v.studio_audit, v.studio_conclusion, v.plan?.findings);
       if (v.limits) note(p, v.limits, true);
       else preview(p, v);
+      if (purchases) p.append(purchases);
       return;
     }
     const title = v.name + " · " + versionLabel(v);
@@ -500,6 +514,7 @@
       v.budget_minor,
       q.total_minor,
       v.schedule_view,
+      Boolean(purchases),
     );
     if (q.partial) {
       note(
@@ -516,7 +531,24 @@
       note(p, "В смете условная доставка. Тарифы и наличие у продавцов не подтверждены.", true);
     if (q.furniture_minor)
       line(p, "Мебель сверх сметы ремонта", rub(q.furniture_minor));
-    roomAudit(p, v, auditOptions);
+    let openBaskets, openDate;
+    audit(p, v.studio_audit, v.studio_conclusion, v.plan?.findings, box => {
+      const late = v.studio_conclusion?.late_deliveries;
+      const key = Object.keys(late || {}).find(id => Object.hasOwn(supplies, id));
+      if (!key) return;
+      const actions = el(box, "div", "", "inputs");
+      if (!q.partial && (loadBaskets || v.basket_options)) {
+        const replace = el(actions, "button", "Найти замену");
+        replace.type = "button";
+        replace.onclick = () => openBaskets(late);
+      }
+      if (act || editDelivery) {
+        const changeDate = el(actions, "button", "Изменить дату поставки");
+        changeDate.type = "button";
+        changeDate.onclick = () => openDate(key);
+      }
+    });
+    if (purchases) p.append(purchases);
     if (!v.studio_audit && v.plan?.audit !== "passed")
       note(
         p,
@@ -558,7 +590,7 @@
     line(d, "Ремонт с резервом", rub(q.total_minor));
     if (q.delta_minor) line(d, "К исходному плану", change(q.delta_minor));
     for (const w of q.warnings) note(d, w);
-    basketPicker(p, v, loadBaskets, saveBasket);
+    openBaskets = basketPicker(p, v, loadBaskets, saveBasket);
     compare(p, v);
     for (const review of v.plan?.feedback || []) {
       const log = fold(p, "Исправления исходного плана · корзина " + review.basket);
@@ -570,8 +602,8 @@
           date(step.before.finish_at) + " → " + date(step.after.finish_at));
       }
     }
-    calendar(p, v.schedule_view);
-    delay(p, v, act);
+    const crew = calendar(p, v.schedule_view) || fold(p, "Поставки");
+    openDate = deliveries(crew, v, { act, editDelivery });
     exportText(p, title);
   }
   function apartment(root, v, append = false) {
@@ -624,5 +656,5 @@
     calendar(p, q.schedule, true);
     exportText(p, "Вся квартира");
   }
-  window.StudioReport = { room, apartment, roomAudit, versionLabel };
+  window.StudioReport = { room, apartment, versionLabel };
 })();
