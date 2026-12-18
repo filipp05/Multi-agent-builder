@@ -48,6 +48,31 @@ def room(name, products=(), **style):
     return result
 
 
+def test_sale_lot_does_not_hide_known_cost_for_another_room_with_the_same_name():
+    rooms = [room(key, ["paper-leaves"], wallpaper=True) for key in ("first", "second")]
+    rooms.append(room("third"))
+    for item in rooms:
+        item["name"] = "Комната"
+    selected = portfolio(rooms)["selected"]
+    assert selected["total_minor"] is None
+    assert selected["known_minor"] == rooms[2]["quote"]["total_minor"] == 7425000
+    assert selected["missing_room_ids"] == ["first", "second"]
+    assert len(selected["missing"]) == 2
+    wallpaper = next(row for row in selected["items"] if row["category"] == "wallpaper")
+    assert wallpaper["room_ids"] == ["first", "second"]
+
+
+def test_sale_lot_is_shared_across_rooms():
+    rooms = [room(name, ["paper-leaves"], wallpaper=True) for name in ("a", "b")]
+    assert all(r["quote"]["total_minor"] for r in rooms)
+    result = portfolio(rooms)
+    assert result["base"]["total_minor"] == 14850000
+    assert result["selected"]["total_minor"] is None
+    assert result["selected"]["consolidated_minor"] is None
+    assert result["selected"]["budget_status"] == "unknown"
+    assert any("На квартиру нужно 4" in warning for warning in result["warnings"])
+
+
 def test_single_crew_shift_weekend_and_individual_deadlines():
     rooms = [room("a"), room("b")]
     before = deepcopy(rooms)
@@ -69,6 +94,21 @@ def test_single_crew_shift_weekend_and_individual_deadlines():
         assert schedule["finish_at"] == "2026-11-02T17:00:00+03:00"
         assert schedule["deadline_status"] == "violated"
         assert [x["delay_days"] for x in schedule["rooms"]] == [0, 3]
+
+
+def test_original_floor_delay_is_preserved_but_does_not_apply_to_retail_floor():
+    selected = room("room", ["oak-natural"])
+    before = portfolio([selected])["selected"]["schedule"]
+    selected["delays"] = {"floor-req": "2026-12-10"}
+    comparison = portfolio([selected])
+    assert comparison["base"]["schedule"]["finish_at"].startswith("2026-12-10")
+    assert comparison["selected"]["schedule"] == before
+    assert before["provisional"] and before["deadline_status"] == "unknown"
+    assert selected["delays"] == {"floor-req": "2026-12-10"}
+    selected["delays"]["paint-req"] = "2026-11-05"
+    updated = portfolio([selected])["selected"]["schedule"]
+    start = next(x["start_at"] for x in updated["items"] if x["task_id"] == "paint-task")
+    assert start.startswith("2026-11-05")
 
 
 def test_delayed_floor_does_not_block_other_room():

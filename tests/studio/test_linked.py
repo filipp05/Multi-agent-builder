@@ -2,6 +2,7 @@
 
 import sys
 import time
+from itertools import product
 from pathlib import Path
 from uuid import uuid4
 
@@ -9,6 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.studio.catalog import product_list
+from app.studio.schema import Finish
+from app.studio.service import look_summaries, select_product
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "design"))
 try:
@@ -83,6 +87,23 @@ def local(monkeypatch):
     monkeypatch.delenv("RENOVATION_MCP_SECRET", raising=False)
 
 
+def test_short_sale_lot_cannot_produce_a_complete_apartment_total(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        assert c.get(API).json()["total_minor"] is None
+        first = act(c, create(c, "Спальня"), "product", "paper-leaves")
+        second = act(c, create(c, "Зал"), "product", "paper-leaves")
+        assert first["quote"]["grand_total_minor"] and second["quote"]["grand_total_minor"]
+        result = c.get(API).json()
+        assert result["total_minor"] is None
+        assert result["missing"] == result["portfolio"]["selected"]["missing"]
+        assert set(result["missing"]) == {"Спальня", "Зал"}
+        act(c, second, "paint")
+        updated = c.get(API).json()
+        assert not updated["missing"]
+        assert updated["total_minor"] == updated["portfolio"]["selected"]["grand_total_minor"]
+        assert updated["total_minor"] == sum(card["total_minor"] for card in updated["rooms"])
+
+
 def test_retail_replaces_once_and_missing_sku_keeps_unknown(tmp_path):
     with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
         s = create(c, "Гостиная")
@@ -135,3 +156,198 @@ def test_delay_survives_concept_restore_retry_and_restart(tmp_path):
         assert reloaded["comparison"] == restored["comparison"]
         assert reloaded["delays"] == {"floor-req": "2027-02-19"}
         assert c.get(API).json()["portfolio"]["selected"]["schedule"] == restored["schedule_view"]
+
+
+def test_switch_looks_without_copying_then_edit_from_selection(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        base = create(c, "Гостиная")
+        oak = act(c, base, "product", "oak-natural")
+        paper = act(c, oak, "product", "paper-leaves")
+        s = paper
+        for expected in [base, paper, oak, base, oak]:
+            rev = expected["versions"][0]["revision"]
+            s = act(c, s, "restore", str(rev))
+            assert s["versions"] == paper["versions"]
+            assert s["active_revision"] == rev
+            assert s["scene"] == expected["scene"]
+            assert s["quote"] == expected["quote"]
+            assert s["comparison"]["current"]["look"] == rev
+        assert act(c, s, "restore", str(rev)) == s
+        act(c, s, "restore", "9999", expect=(422,))
+        act(c, paper, "restore", "1", expect=(409,))
+        with c.app.state.studio.store.db() as db:
+            count = db.execute("SELECT COUNT(*) FROM looks WHERE room=?", (s["id"],)).fetchone()[0]
+            assert count == len(paper["versions"])
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        saved = c.get(ROOM + "/" + s["id"]).json()
+        assert saved["active_revision"] == rev
+        assert saved["scene"] == oak["scene"]
+        edited = act(c, saved, "product", "paint-oasis")
+        assert edited["scene"]["products"] == ["oak-natural", "paint-oasis"]
+        assert edited["versions"][1:] == paper["versions"]
+        assert edited["active_revision"] == edited["versions"][0]["revision"]
+
+
+def test_legacy_restore_chains_keep_the_original_and_all_real_edits(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        base = create(c, "Гостиная")
+        oak = act(c, base, "product", "oak-natural")
+        rid = oak["id"]
+        first = base["versions"][0]["revision"]
+        # Older servers saved a copy even when the target itself was a copy.
+        with c.app.state.studio.store.db() as db:
+            previous = first
+            for new in (oak["version"] + 1, oak["version"] + 2):
+                db.execute(
+                    "INSERT INTO looks SELECT room, ?, finish, ? FROM looks WHERE room=? AND revision=?",
+                    (new, f"Возврат к интерьеру {previous}", rid, previous),
+                )
+                previous = new
+            db.execute("UPDATE rooms SET version=? WHERE id=?", (previous, rid))
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        s = c.get(ROOM + "/" + rid).json()
+        assert s["versions"] == oak["versions"]
+        assert s["active_revision"] == first and s["scene"] == base["scene"]
+        selected = act(c, s, "restore", str(oak["versions"][0]["revision"]))
+        assert selected["scene"] == oak["scene"]
+        with c.app.state.studio.store.db() as db:
+            count = db.execute("SELECT COUNT(*) FROM looks WHERE room=?", (rid,)).fetchone()[0]
+            assert count == len(oak["versions"]) + 2
+
+
+def test_reselecting_materials_and_layout_reuses_matching_look(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        base = create(c, "Гостиная")
+        oak = act(c, base, "product", "oak-natural")
+        smoke = act(c, oak, "product", "oak-smoke")
+        s = smoke
+        for expected in [oak, smoke, oak]:
+            s = act(c, s, "product", expected["scene"]["products"][0])
+            assert s["active_revision"] == expected["active_revision"]
+            assert s["scene"] == expected["scene"] and s["quote"] == expected["quote"]
+            assert s["versions"] == smoke["versions"]
+        diagonal = act(c, s, "choose", "accent")
+        paper = act(c, diagonal, "product", "paper-leaves")
+        straight = act(c, paper, "choose", "calm")
+        again = act(c, straight, "choose", "accent")
+        assert again["active_revision"] == paper["active_revision"]
+        assert again["versions"] == straight["versions"]
+        restored = act(c, again, "paint")
+        assert restored["active_revision"] == diagonal["active_revision"]
+        assert restored["versions"] == straight["versions"]
+        assert restored["version"] > again["version"]
+        assert restored["comparison"]["current"]["look"] == diagonal["active_revision"]
+        with c.app.state.studio.store.db() as db:
+            count = db.execute("SELECT COUNT(*) FROM looks WHERE room=?", (s["id"],)).fetchone()[0]
+            assert count == len(straight["versions"])
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        saved = c.get(ROOM + "/" + s["id"]).json()
+        assert saved["active_revision"] == diagonal["active_revision"]
+        assert saved["scene"] == diagonal["scene"]
+
+
+def test_same_concept_with_different_materials_has_distinct_labels(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        base = create(c, "Гостиная")
+        paper = act(c, base, "product", "paper-leaves")
+        first = act(c, paper, "choose", "accent")
+        second = act(c, act(c, first, "restore", str(base["active_revision"])), "choose", "accent")
+        a, b = first["versions"][0], second["versions"][0]
+        assert a["note"] == b["note"]
+        assert a["detail"] == "Обои · Диагональная укладка"
+        assert b["detail"] == "Окраска · Диагональная укладка"
+        assert a in second["versions"] and a["revision"] != b["revision"]
+
+
+def test_legacy_product_copies_and_reordered_products_keep_old_references(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        base = create(c, "Комната")
+        oak = act(c, base, "product", "oak-natural")
+        paper = act(c, oak, "product", "paper-leaves")
+        smoke = act(c, paper, "product", "oak-smoke")
+        again = act(c, smoke, "product", "oak-natural")
+        assert again["active_revision"] == paper["active_revision"]
+        assert again["versions"] == smoke["versions"]
+        rid, old = again["id"], again["version"] + 1
+        with c.app.state.studio.store.db() as db:
+            db.execute(
+                "INSERT INTO looks SELECT room, ?, finish, ? FROM looks WHERE room=? AND revision=?",
+                (old, "Ламинат Дуб Натур", rid, oak["active_revision"]),
+            )
+            db.execute("UPDATE rooms SET version=? WHERE id=?", (old, rid))
+            db.execute("DELETE FROM selected_looks WHERE room=?", (rid,))
+        saved = c.get(ROOM + "/" + rid).json()
+        assert saved["versions"] == smoke["versions"]
+        assert saved["active_revision"] == oak["active_revision"]
+        other = act(c, saved, "restore", str(base["active_revision"]))
+        back = act(c, other, "restore", str(old))
+        assert back["active_revision"] == oak["active_revision"]
+        assert back["scene"] == oak["scene"]
+
+
+def catalog_groups():
+    groups = {}
+    for item in product_list():
+        groups.setdefault(item["category"], []).append(item["id"])
+    return groups
+
+
+def test_catalog_round_trips_keep_one_look_per_selection(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        room = create(c, "Гостиная")
+        base_revision = room["active_revision"]
+        for group in catalog_groups().values():
+            room = act(c, room, "restore", str(base_revision))
+            chosen = {}
+            for sku in group:
+                room = act(c, room, "product", sku)
+                assert room["scene"]["products"] == [sku]
+                chosen[sku] = room
+                removed = act(c, room, "product", sku)
+                assert removed["scene"]["products"] == []
+                room = act(c, removed, "product", sku)
+                assert room["active_revision"] == chosen[sku]["active_revision"]
+                assert room["versions"] == removed["versions"]
+            count = len(room["versions"])
+            for sku in group:
+                if room["scene"]["products"] != [sku]:
+                    room = act(c, room, "product", sku)
+                assert room["active_revision"] == chosen[sku]["active_revision"]
+                assert room["shopping"] == chosen[sku]["shopping"]
+                assert room["quote"] == chosen[sku]["quote"]
+                assert len(room["versions"]) == count
+        with c.app.state.studio.store.db() as db:
+            rows = db.execute("SELECT COUNT(*) FROM looks WHERE room=?", (room["id"],)).fetchone()
+            assert rows[0] == len(room["versions"])
+
+
+@pytest.mark.parametrize("item", product_list(), ids=lambda item: item["id"])
+def test_product_labels_distinguish_other_selections(item):
+    groups = catalog_groups()
+    del groups[item["category"]]
+    looks = []
+    for selection in product(*([None, *ids] for ids in groups.values())):
+        finish = Finish().model_dump()
+        for sku in selection:
+            if sku:
+                finish = select_product(finish, sku)
+        # Adding and then removing this product both use its name as the note.
+        for _ in range(2):
+            finish = select_product(finish, item["id"])
+            looks.append(dict(revision=len(looks) + 1, note=item["name"], finish=finish))
+    labels = {(v["note"], v["detail"]) for v in look_summaries(looks)}
+    assert len(labels) == len(looks)
+
+
+def test_same_products_on_original_and_neutral_walls_show_the_style(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        room = create(c, "Гостиная")
+        neutral = room["active_revision"]
+        for item in product_list():
+            for revision in (neutral, 1):
+                room = act(c, room, "restore", str(revision))
+                room = act(c, room, "product", item["id"])
+            matches = [v for v in room["versions"] if v["note"] == item["name"]]
+            assert len(matches) == 2
+            assert "Исходный интерьер" in matches[0]["detail"]
+            assert "Нейтральный" in matches[1]["detail"]

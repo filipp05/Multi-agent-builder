@@ -94,8 +94,7 @@ header,
 nav,
 .heading,
 .row,
-.tabs,
-#history {
+.tabs {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -203,12 +202,38 @@ small {
 }
 #history {
   padding: 14px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  gap: 8px;
+}
+#history > small {
+  grid-column: 1 / -1;
 }
 #history button {
-  max-width: 195px;
-  white-space: nowrap;
+  min-width: 0;
+  text-align: left;
+  padding: 8px 12px;
+}
+#history button span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+#history button small {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#history button:disabled small {
+  color: #e0efe6;
+}
+#history button:disabled {
+  opacity: 1;
+  cursor: default;
+  color: white;
+  background: #225643;
+  border-color: #225643;
 }
 .data,
 #create {
@@ -439,8 +464,5 @@ details {
   }
   .intro h1 {
     font-size: 38px;
-  }
-  #history button {
-    max-width: 144px;
   }
 }

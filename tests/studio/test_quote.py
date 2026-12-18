@@ -35,6 +35,18 @@ def plan():
     }
 
 
+def test_sale_price_does_not_cover_more_rolls_than_the_snapshot(plan):
+    from app.studio.catalog import shopping
+
+    scene = {**ROOM, "length": 7, "width": 3, "wallpaper": True, "products": ["paper-leaves"]}
+    receipt = shopping(scene)
+    assert receipt["items"][0]["quantity"] == 3
+    assert receipt["subtotal_minor"] is None
+    result = quote(scene, plan)
+    assert result["partial"] and result["total_minor"] is None
+    assert any("Нужно 3" in text for text in result["warnings"])
+
+
 def rows(result):
     by_id = {row["id"]: row for row in result["lines"]}
     assert len(by_id) == len(result["lines"])
@@ -88,6 +100,17 @@ def test_retail_replaces_instead_of_adding_and_does_not_mutate_plan(plan):
         assert row["checked_on"] == "2026-12-16"
         assert row["quantity"] * row["price_minor"] == row["amount_minor"]
         assert row["quantity"] - 1 < Decimal(row["pack_need"]) <= row["quantity"]
+
+
+def test_seller_terms_and_finish_details_are_separate_from_teaching_rates(plan):
+    estimate = quote(RETAIL, plan)
+    shops = {item["shop"]: item for item in estimate["retail_suppliers"]}
+    assert len(shops) == 4
+    assert len(shops["Петрович"]["skus"]) == 2  # paint and glue
+    assert all(x["delivery_minor"] is None and x["available_on"] is None for x in shops.values())
+    assert "Белая база" in rows(estimate)["material-paint"]["note"]
+    assert any("Колеровка не включена" in note for note in estimate["warnings"])
+    assert quote(ROOM, plan)["retail_suppliers"] == []
 
 
 @pytest.mark.parametrize("width,length", [(4, 5), (5, 4)])

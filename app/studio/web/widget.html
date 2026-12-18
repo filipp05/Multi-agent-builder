@@ -645,7 +645,12 @@
           $("history").hidden = !list(v.versions).length;
           for (const rev of list(v.versions))
             $("revisions").append(
-              node("section", "№ " + rev.revision + " · " + rev.note),
+              node(
+                "section",
+                "№ " + rev.revision + " · " + rev.note +
+                  (rev.detail ? " · " + rev.detail : "") +
+                  (rev.revision === v.active_revision ? " · выбран" : ""),
+              ),
             );
           $("room").replaceChildren();
           if (!s)

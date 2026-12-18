@@ -320,9 +320,12 @@
       x.wait_minutes,
     ]);
     const notices = [
+      "Резерв начисляется на ремонт с доставкой. Мебель считается отдельно.",
       ...(q.warnings || []),
       ...(room.plan?.findings || []).map((x) => "Исходный план · " + x.message),
     ];
+    if (room.plan?.audit !== "passed")
+      notices.unshift("Аудит исходного плана не подтверждён. Перед заказом уточните ограничения.");
     if (q.partial) notices.unshift("Часть сумм или сроков ещё не рассчитана.");
     if (!jobs.length) notices.push("График пока недоступен.");
     else if (schedule.provisional)
