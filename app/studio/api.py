@@ -83,6 +83,12 @@ async def view(request: Request, rid: str):
     return request.app.state.studio.view(identity(request), rid)
 
 
+@router.get("/studio/api/rooms/{rid}/product-preview")
+def product_preview(request: Request, response: Response, rid: str, version: int, product: str):
+    response.headers["Cache-Control"] = "private, no-store"
+    return request.app.state.studio.product_preview(identity(request), rid, version, product)
+
+
 @router.get("/studio/api/rooms/{rid}/baskets")
 def baskets(request: Request, response: Response, rid: str, version: int, run: str):
     studio = request.app.state.studio

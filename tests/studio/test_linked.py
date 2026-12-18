@@ -218,6 +218,28 @@ def test_save_room_basket_protects_execution_and_studio_delays(tmp_path):
         assert c.get(f"{ROOM}/{other['id']}").json() == other
 
 
+def test_catalog_preview_matches_apply_without_changing_the_room(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        original = create(c, "Гостиная")
+        url = f"{ROOM}/{original['id']}"
+        params = {"product": "oak-natural", "version": original["version"]}
+        response = c.get(url + "/product-preview", params=params)
+        response.raise_for_status()
+        preview = response.json()
+        assert preview["current_minor"] == 7_183_000
+        assert preview["total_minor"] == 11_228_360
+        assert preview["delta_minor"] == 4_045_360
+        assert preview["item"]["id"] == "oak-natural"
+        assert c.get(url).json() == original
+
+        updated = act(c, original, "product", "oak-natural")
+        assert updated["quote"]["grand_total_minor"] == preview["total_minor"]
+        assert c.get(url + "/product-preview", params=params).status_code == 409
+        removed = act(c, updated, "product", "oak-natural")
+        assert removed["scene"]["floor"] == updated["scene"]["floor"]
+        assert removed["quote"]["grand_total_minor"] == original["quote"]["grand_total_minor"]
+
+
 def test_room_baskets_use_the_current_plan_without_writing(tmp_path):
     with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
         room = create(c, "Гостиная")

@@ -364,6 +364,37 @@ class Studio:
         result["comparison"] = compare(result)
         return result
 
+    def product_preview(self, owner, rid, version, target):
+        state = self.view(owner, rid)
+        if state["version"] != version:
+            raise Conflict("Комната изменилась. Откройте примерку заново.")
+        scene = state["scene"]
+        if not scene:
+            raise Conflict("Уточните размеры комнаты для примерки.")
+        if target in scene["products"]:
+            raise Conflict("Этот товар уже в покупках.")
+        candidate = select_product(scene, target)
+        item = next(item for item in shopping(candidate)["items"] if item["id"] == target)
+        current = estimate = None
+        missing = []
+        if state["quote"]:
+            # Applying a product keeps the layout and uses the same stored plan.
+            project = self.store.room(owner, rid)["project"]
+            plan = summary(self.state.pipeline.store.get(project, state["plan"]["run"]))
+            estimate = quote(candidate, plan)
+            current = state["quote"]["grand_total_minor"]
+            missing = [line["name"] for line in estimate["lines"] if line["amount_minor"] is None]
+        updated = estimate["grand_total_minor"] if estimate else None
+        return {
+            "item": item,
+            "current_minor": current,
+            "total_minor": updated,
+            "repair_minor": estimate["total_minor"] if estimate else None,
+            "delta_minor": updated - current if updated is not None and current is not None else None,
+            "missing": missing,
+            "can_apply": target not in SOFAS or sofa_fit(scene, SOFAS[target])["fits"],
+        }
+
     def _basket_comparison(self, room, state):
         if not state["quote"] or state["quote"]["partial"]:
             return {"message": "Сначала уточните недостающие позиции сметы."}, {}

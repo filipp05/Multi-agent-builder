@@ -107,6 +107,11 @@ def button(page, title):
     return page.get_by_role("button", name=title, exact=True)
 
 
+def apply_product(card):
+    button(card, "Примерить").click()
+    button(card, "Применить к смете").click()
+
+
 def example(page, name="Гостиная"):
     page.locator("#example").click()
     expect(page.locator("[name=rub]")).to_have_value("73000")
@@ -160,7 +165,7 @@ def test_save_material_in_studio_updates_price_and_keeps_the_look(studio):
     expect(start).to_be_visible(timeout=15000)
     button(page, "Товары").click()
     paper = page.locator("#shop article").filter(has_text="Victoria Stenova Green")
-    button(paper, "Примерить").click()
+    apply_product(paper)
     expect(button(paper, "Убрать из покупок")).to_be_visible()
     history = page.locator("#history button").count()
     fits(page, 320)
@@ -218,11 +223,29 @@ def test_studio_room_to_purchase_restore_and_reload(studio):
     button(page, "Товары").click()
     button(page, "Пол").click()
     product = page.locator("#shop article").filter(has_text="Дуб Натур")
+    current_price = page.locator("#amount strong").inner_text()
+    current_verdict = page.locator("#state").inner_text()
+    history_count = page.locator("#history button").count()
     button(product, "Примерить").click()
+    preview = product.get_by_role("region", name="Предпросмотр сметы")
+    expect(preview).to_contain_text(re.compile(r"112\s*283,6(?:0)?\s*₽"))
+    expect(preview).to_contain_text(re.compile(r"\+40\s*453,6(?:0)?\s*₽"))
+    expect(preview).to_contain_text("Наличие не подтверждено")
+    expect(preview).to_contain_text("Бюджет ремонта будет превышен")
+    expect(page.locator("#state")).to_have_text(current_verdict)
+    fits(page, 320)
+    button(preview, "Закрыть просмотр").click()
+    expect(preview).to_have_count(0)
+    expect(page.locator("#amount strong")).to_have_text(current_price)
+    expect(page.locator("#history button")).to_have_count(history_count)
+    expect(page.locator("#shop")).not_to_contain_text("Дуб Натур × 12")
+    apply_product(product)
     expect(page.locator("#shop")).to_contain_text("Дуб Натур × 12")
+    expect(page.locator("#amount strong")).to_have_text(re.compile(r"112\s*283,6(?:0)?\s*₽"))
+    expect(page.locator("#state")).to_have_text("Нужно пересмотреть бюджет")
     expect(button(product, "Убрать из покупок")).to_be_visible()
     button(page, "Обои").click()
-    button(page.locator("#shop article").filter(has_text="Stenova"), "Примерить").click()
+    apply_product(page.locator("#shop article").filter(has_text="Stenova"))
     expect(page.locator("#visual")).to_contain_text("Обои")
     expect(page.locator("#shop")).to_contain_text("Stenova Green × 2")
     expect(page.locator("#amount strong")).to_have_count(1)
@@ -238,6 +261,9 @@ def test_studio_room_to_purchase_restore_and_reload(studio):
     expect(page.locator("#history button:disabled")).to_contain_text("Обои · Прямая укладка")
     button(paper, "Убрать из покупок").click()
     expect(button(paper, "Примерить")).to_be_visible()
+    removal = page.locator("#shop").get_by_role("status")
+    expect(removal).to_contain_text("В оформлении остались обои на одной стене")
+    expect(removal).to_contain_text("ценой, шириной, длиной и раппортом")
     expect(page.locator("#history button:disabled")).to_contain_text("Без «Victoria Stenova Green»")
     expect(page.locator("#shop")).not_to_contain_text("Stenova Green ×")
     expect(page.locator("#visual")).to_contain_text("Обои")
@@ -298,7 +324,7 @@ def test_exports_match_current_api_quote_and_incomplete_selection(studio):
     expect(page.locator("#results")).to_contain_text("С резервом", timeout=20000)
     button(page, "Товары").click()
     button(page, "Пол").click()
-    button(page.locator("#shop article").filter(has_text="Дуб Натур"), "Примерить").click()
+    apply_product(page.locator("#shop article").filter(has_text="Дуб Натур"))
     expect(page.locator("#shop")).to_contain_text("Дуб Натур × 12")
     button(page, "Обои").click()
     card = page.locator("#shop article").filter(has_text="Stenova")
@@ -311,9 +337,12 @@ def test_exports_match_current_api_quote_and_incomplete_selection(studio):
     def rubles(minor):
         return "Уточняется" if minor is None else format(Decimal(minor) / 100, ".2f").replace(".", ",")
 
-    for action, partial in [("Примерить", False), ("Убрать из покупок", True)]:
+    for partial in (False, True):
         with page.expect_response(lambda r: "/api/rooms/" in r.url and r.request.method == "POST") as response:
-            button(card, action).click()
+            if partial:
+                button(card, "Убрать из покупок").click()
+            else:
+                apply_product(card)
         api = response.value.json()
         quote = api["quote"]
         assert (quote["total_minor"] is None) == partial
@@ -397,9 +426,9 @@ def test_history_distinguishes_the_same_paint_on_different_floors(studio):
     paint = shop.filter(has_text="Finncolor Oasis")
     for floor in ("Дуб Натур", "Дуб Смоук"):
         product = shop.filter(has_text=floor)
-        button(product, "Примерить").click()
+        apply_product(product)
         expect(button(product, "Убрать из покупок")).to_be_visible()
-        button(paint, "Примерить").click()
+        apply_product(paint)
         expect(button(paint, "Убрать из покупок")).to_be_visible()
         if floor == "Дуб Натур":
             button(paint, "Убрать из покупок").click()
