@@ -33,17 +33,20 @@ async def example():
     return {'label': service.EXAMPLE_LABEL, 'bundle': service.example_bundle()}
 
 
-async def execute(request, body, *, audit_only=False):
+async def execute(request, body, *, audit_only=False, repair=False):
+    async def perform(model=None):
+        if repair:
+            return await service.repair_existing(body.bundle, model=model)
+        if audit_only:
+            return await service.audit_existing(body.bundle, model=model)
+        return await service.run(body.bundle, model=model, wishes=body.calendar_wishes)
+
     try:
         if body.use_model:
             # Bound live calls per local process, like the foreman's local application.
             async with request.app.state.karina_model_lock:
-                if audit_only:
-                    return await service.audit_existing(body.bundle, model=request.app.state.karina_model)
-                return await service.run(body.bundle, model=request.app.state.karina_model, wishes=body.calendar_wishes)
-        if audit_only:
-            return await service.audit_existing(body.bundle)
-        return await service.run(body.bundle)
+                return await perform(request.app.state.karina_model)
+        return await perform()
     except service.StageFailed as error:
         return JSONResponse({'detail': str(error), 'result': error.result}, status_code=422)
     except ModelError as error:
@@ -61,6 +64,11 @@ async def run(request: Request, body: RunCommand):
 @router.post('/api/audit')
 async def audit(request: Request, body: RunCommand):
     return await execute(request, body, audit_only=True)
+
+
+@router.post('/api/repair')
+async def repair(request: Request, body: RunCommand):
+    return await execute(request, body, repair=True)
 
 
 def configure(app, model=None):

@@ -37,14 +37,14 @@ def test_complete_flow_and_reload(tmp_path):
         page.get_by_role('button',name='Получить две концепции').click()
         expect(page.locator('#concepts article')).to_have_count(2)
         page.get_by_role('button',name='Выбрать и рассчитать').first.click()
-        expect(page.locator('#status')).to_have_text('План рассчитан: есть ограничения',timeout=15000)
+        expect(page.locator('#status')).to_have_text('Расчётные проверки пройдены. Есть уточнения перед закупкой',timeout=15000)
         expect(page.locator('#stages li')).to_have_count(8)
-        expect(page.locator('#result')).to_contain_text('Независимый аудит: есть непроверенные условия')
+        expect(page.locator('#result')).to_contain_text('Расчётные проверки пройдены. Есть уточнения перед закупкой')
         assert page.evaluate('window.bad') is None
         assert not errors,errors
         before=page.locator('#documents').text_content()
         page.reload()
-        expect(page.locator('#status')).to_have_text('План рассчитан: есть ограничения')
+        expect(page.locator('#status')).to_have_text('Расчётные проверки пройдены. Есть уточнения перед закупкой')
         expect(page.locator('#documents')).to_have_text(before)
         target=Path('.scratch/misha-mvp/results');target.mkdir(parents=True,exist_ok=True)
         page.screenshot(path=str(target/'browser-preview.png'),full_page=True)
@@ -72,8 +72,9 @@ def test_revised_basket_history_and_incomplete_export(tmp_path):
         page.get_by_role('button',name='Получить две концепции').click()
         expect(page.locator('#concepts article')).to_have_count(2)
         page.get_by_role('button',name='Выбрать и рассчитать').first.click()
-        expect(page.locator('#status')).to_have_text('План рассчитан: есть ограничения',timeout=30000)
+        expect(page.locator('#status')).to_have_text('Расчётные проверки пройдены. Есть уточнения перед закупкой',timeout=30000)
         expect(page.locator('#result')).to_contain_text('Варианты расчёта: 2')
+        page.get_by_text('Замечания аудитора', exact=True).click()
         expect(page.locator('#result')).to_contain_text('В каталоге не подтверждены оттенки')
         assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
         page.locator('#technical > summary').click()
@@ -124,7 +125,7 @@ def test_tradeoff_confirmation_and_exact_recalculation_on_mobile(tmp_path):
         page.get_by_role('button', name='Подтвердить требования').click()
         page.get_by_role('link', name='К пересчёту выбранного варианта').click()
         page.get_by_role('button', name='Пересчитать выбранный вариант').click()
-        expect(page.locator('#status')).to_have_text('План рассчитан: есть ограничения', timeout=20000)
+        expect(page.locator('#status')).to_have_text('Расчётные проверки пройдены. Есть уточнения перед закупкой', timeout=20000)
         final = client.get(url + '/plan').json()
         assert final['basket_attempts'][0]['choices'] == first['choices']
         assert final['run_id'] != initial['run_id']

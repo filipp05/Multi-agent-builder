@@ -2,6 +2,7 @@
 
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 
+from app.design.scope import MAX_FLOOR_M2, MAX_WALLS_M2
 from app.procurement.calc import reserve_minor
 from app.studio.catalog import shopping
 from app.studio.schema import Scene
@@ -325,7 +326,7 @@ def quote(scene: dict, plan: dict) -> dict:
         (row["kind"], row["reference_id"]): row.get("amount_minor") for row in source
     }
     lines = list(_materials(plan, room, selected, painted, floor, amounts))
-    if room.scope() or painted > 60:
+    if room.scope() or painted > MAX_WALLS_M2:
         warnings.append(
             "Площадь выходит за пределы учебных тарифов. Уточните расценки."
         )
@@ -345,8 +346,8 @@ def quote(scene: dict, plan: dict) -> dict:
         minutes = _ceil(Decimal(hours) * 60) if hours else None
         amount = amounts.get(("labor", task_id))
         note = "Фиксированная ставка за комнату."
-        if (category == "paint" and max(net, painted) > 60) or (
-            category == "laminate" and floor > 25
+        if (category == "paint" and max(net, painted) > MAX_WALLS_M2) or (
+            category == "laminate" and floor > MAX_FLOOR_M2
         ):
             amount = None
         if category == "paint" and minutes and room.wallpaper:

@@ -464,11 +464,12 @@
           panel.append(
             node(
               "h2",
-              Object.hasOwn(audit, plan.audit)
-                ? audit[plan.audit]
-                : "Проверка ещё не завершена",
+              plan.audit_conclusion?.title ||
+                (Object.hasOwn(audit, plan.audit) ? audit[plan.audit] : "Проверка ещё не завершена"),
             ),
           );
+          for (const detail of list(plan.audit_conclusion?.details))
+            panel.append(node("p", detail, "note"));
           const seen = new Set();
           for (const f of list(plan.findings)) {
             if (f.message && !seen.has(f.message))
@@ -635,10 +636,12 @@
           const issues = [
             v.scope,
             v.limits,
-            v.plan?.audit && v.plan.audit !== "passed"
+            !v.studio_conclusion && !v.plan?.audit_conclusion && v.plan?.audit && v.plan.audit !== "passed"
               ? "Есть замечания контролёра. Откройте «Проверка»."
               : null,
           ].filter(Boolean);
+          const conclusion = v.studio_conclusion || v.plan?.audit_conclusion;
+          if (conclusion) money("Итог аудита", conclusion.title);
           put("scope", issues.join(" "));
           $("scope").hidden = !issues.length;
           $("revisions").replaceChildren();

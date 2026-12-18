@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.brief.types import UserInput
+from app.design.scope import area_limit_message, room_areas
 
 Colour = Annotated[str, Field(pattern=r"^#[a-fA-F0-9]{6}$")]
 RoomId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
@@ -39,14 +40,9 @@ class Scene(Finish):
         return self
 
     def scope(self):
-        floor = self.length * self.width
-        walls = 2 * (self.width + self.length) * self.height - self.openings
-        if floor > 25.000001 or walls > 60.000001:
-            return (
-                f"Пол {floor:g} м², стены {walls:g} м². Учебные расценки покрывают "
-                "до 25 м² пола и 60 м² стен. Доступна визуализация."
-            )
-        return None
+        areas = room_areas(self.length, self.width, self.height, self.openings)
+        limit = area_limit_message(*areas)
+        return f"{limit} Доступна визуализация." if limit else None
 
 
 class NewRoom(Strict):

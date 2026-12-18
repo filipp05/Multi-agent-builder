@@ -1,4 +1,5 @@
-from app.brief.brief import LABELS, format_field_value
+from app.brief.brief import LABELS, format_field_value, payload_from
+from app.design.scope import room_limit
 
 STATUS_LABELS={'queued':'Ожидает обработки','running':'Уточняем требования','waiting_input':'Нужны уточнения',
  'ready_to_confirm':'Проверьте сводку','confirmed':'Требования подтверждены','failed':'Не удалось получить ответ',
@@ -68,6 +69,11 @@ def present(s):
         'failed':'Ввод сохранён, обработка не завершена. Нажмите «Повторить», чтобы обработать сохранённый ввод.',
         'cancelled':'Можно повторить расчёт или изменить требования.',
         'interrupted':'Можно повторить прерванный расчёт.'}.get(s['status'],'Дождитесь окончания обработки или остановите расчёт.')
+    result['plan_limit'] = None
+    if s['status'] in ('ready_to_confirm', 'confirmed'):
+        result['plan_limit'] = room_limit(payload_from(s['draft']).get('room', {}))
+        if result['plan_limit']:
+            result['next_action'] = result['plan_limit']
     if s['status']=='failed':
         code=(s.get('error') or {}).get('code')
         if code in ('auth','quota','cli_missing'):

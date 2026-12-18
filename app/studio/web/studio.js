@@ -640,7 +640,7 @@ function render(data) {
   switchPage("workspace");
   $("name").textContent = data.name;
   $("state").textContent =
-    {
+    data.studio_conclusion?.title || data.plan?.audit_conclusion?.title || {
       designing: "Дизайнер готовит варианты",
       planning: "Технолог составляет план",
       procurement: "Считаем закупки",

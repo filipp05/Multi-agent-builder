@@ -73,6 +73,29 @@
         "end",
       );
   }
+  function audit(p, result, conclusion, sourceFindings = []) {
+    if (!result) return;
+    const label = {
+      failed: "Найдены ошибки в расчёте",
+      incomplete: "Остались непроверенные условия",
+      passed: "Расчёты согласованы",
+    }[result.status];
+    if (conclusion) {
+      const positive = ["passed", "advisory", "checks_only"].includes(conclusion.status);
+      const box = el(p, "div", "", positive ? "review-good" : "review-attention");
+      el(box, "b", conclusion.title);
+      for (const detail of conclusion.details) note(box, detail);
+    }
+    if (!conclusion || result.findings.length) {
+      const section = fold(p, "Проверка сметы и графика", result.status === "failed");
+      if (!conclusion) note(section, label);
+      const findings = sourceFindings.length
+        ? [...result.findings.filter(f => !["BASE_INCOMPLETE", "BASE_FAILED"].includes(f.code)), ...sourceFindings]
+        : result.findings;
+      for (const f of findings)
+        note(section, (f.room_name ? f.room_name + " · " : "") + f.message, f.severity === "blocking");
+    }
+  }
   function calendar(p, s, all = false) {
     if (!s?.items?.length) {
       note(p, "Срок появится после расчёта всех работ.");
@@ -294,7 +317,18 @@
       note(p, "В смете условная доставка. Тарифы и наличие у продавцов не подтверждены.", true);
     if (q.furniture_minor)
       line(p, "Мебель сверх сметы ремонта", rub(q.furniture_minor));
-    if (v.plan?.audit !== "passed")
+    audit(p, v.studio_audit, v.studio_conclusion, v.plan?.findings);
+    for (const review of v.plan?.feedback || []) {
+      const log = fold(p, "Исправления исходного плана · корзина " + review.basket);
+      note(log, review.message);
+      for (const step of review.attempts) {
+        note(log, step.role + " · " + step.codes.join(", "));
+        for (const message of step.messages || []) note(log, message);
+        if (step.after) line(log, rub(step.before.total_minor) + " → " + rub(step.after.total_minor),
+          date(step.before.finish_at) + " → " + date(step.after.finish_at));
+      }
+    }
+    if (!v.studio_audit && v.plan?.audit !== "passed")
       note(
         p,
         "Есть замечания к исходной смете. Проверьте их перед заказом.",
@@ -357,6 +391,7 @@
         q.total_minor,
         q.schedule,
       );
+    audit(p, q.audit, q.audit_conclusion);
     if (q.missing.length)
       note(
         p,

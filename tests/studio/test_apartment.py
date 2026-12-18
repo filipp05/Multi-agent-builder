@@ -71,6 +71,9 @@ def test_sale_lot_is_shared_across_rooms():
     assert result["selected"]["consolidated_minor"] is None
     assert result["selected"]["budget_status"] == "unknown"
     assert any("На квартиру нужно 4" in warning for warning in result["warnings"])
+    audit = result["selected"]["audit"]
+    assert audit["status"] == "incomplete"
+    assert {f["code"] for f in audit["findings"]} >= {"PARTIAL", "PROVISIONAL"}
 
 
 def test_single_crew_shift_weekend_and_individual_deadlines():
@@ -195,6 +198,8 @@ def test_partial_is_never_an_apartment_total():
     )
     assert partial["known_minor"] == rooms[0]["quote"]["total_minor"]
     assert partial["schedule"]["provisional"]
+    assert partial["audit"]["status"] == "incomplete"
+    assert "PARTIAL" in {f["code"] for f in partial["audit"]["findings"]}
     assert partial["schedule"]["finish_at"] is None
     assert (
         partial["schedule"]["known_finish_at"]
@@ -214,6 +219,8 @@ def test_invalid_input_and_unrepresentable_schedule():
     assert result["base"]["total_minor"] == 7425000
     assert result["base"]["schedule"]["deadline_status"] == "unknown"
     assert any("график" in warning for warning in result["warnings"])
+    assert result["selected"]["audit"]["status"] == "incomplete"
+    assert "NO_SCHEDULE" in {f["code"] for f in result["selected"]["audit"]["findings"]}
 
 
 def test_demo_rounding_unifies_only_compatible_packs():
@@ -245,3 +252,112 @@ def test_pooled_same_teaching_offer_for_mixed_painted_and_papered_rooms():
     paints = [line for line in lines if line["category"] == "paint"]
     assert len(paints) == 1
     assert paints[0]["rooms"] == ["a", "b"]
+
+
+def test_studio_audit_keeps_base_and_selected_separate():
+    state = room("Спальня", ["paper-assorti", "paint-harmony", "oak-natural", "sofa-arklow"],
+                 wallpaper=True, layout="diagonal")
+    state["plan"]["audit"] = "passed"
+    state["delays"] = {"floor-req": "2026-11-06"}
+    before = deepcopy(state)
+    result = portfolio([state], delay_days=2)
+    assert state == before
+    assert result["base"]["audit"] == {"status": "passed", "findings": []}
+    audit = result["selected"]["audit"]
+    assert audit["status"] == "incomplete"
+    assert [f["code"] for f in audit["findings"]] == ["PROVISIONAL"]
+    state["plan"]["audit"] = "failed"
+    assert portfolio([state])["selected"]["audit"]["status"] == "failed"
+
+
+@pytest.mark.parametrize("fault,code", [
+    ("crew", "CREW_OVERLAP"), ("wait", "TECHNOLOGICAL_WAIT"),
+    ("dry", "DRYING_RULE"), ("delay", "BEFORE_DELIVERY"),
+    ("shift", "WORKING_HOURS"), ("removed", "SCHEDULE_COVERAGE"),
+    ("deadline", "ROOM_FINISH"), ("finish", "SCHEDULE_TOTAL"),
+    ("retail", "QUOTE_MATERIAL"), ("reserve", "QUOTE_TOTAL"),
+    ("total", "APARTMENT_TOTAL"), ("labor", "QUOTE_LABOR"),
+    ("duration", "QUOTE_TIME"), ("lines", "QUOTE_LINES"),
+    ("area", "QUOTE_AREA"), ("shipping", "QUOTE_DELIVERY"), ("savings", "POOLED_AMOUNT"),
+])
+def test_review_damaged_snapshot_without_rebuilding(fault, code):
+    from app.planning.studio_audit import audit_variant
+
+    rooms = [room("a", ["paper-assorti", "oak-natural"], wallpaper=True), room("b")]
+    variant = portfolio(rooms)["selected"]
+    assert variant["audit"]["status"] == "incomplete"
+    schedule = variant["schedule"]
+    slots = {(s["room_id"], s["task_id"]): s for s in schedule["items"]}
+    floor = slots["a", "floor-task"]
+    paper = slots["a", "wallpaper-task"]
+    q = rooms[0]["quote"]
+    if fault == "crew":
+        slots["b", "prepare"]["start_at"] = slots["a", "prepare"]["start_at"]
+    elif fault == "wait":
+        floor["start_at"] = paper["finish_at"]
+    elif fault == "dry":
+        paper.update(ready_at=paper["finish_at"], wait_minutes=0)
+        q["wallpaper_dry_minutes"] = 0
+    elif fault == "delay":
+        # The second room still uses its original laminate order.
+        rooms[1]["delays"] = {"floor-req": "2026-12-01"}
+    elif fault == "shift":
+        floor["finish_at"] = floor["finish_at"][:11] + "21:00:00+03:00"
+    elif fault == "removed":
+        schedule["items"].remove(paper)
+    elif fault == "deadline":
+        schedule["rooms"][0]["delay_days"] += 1
+    elif fault == "finish":
+        schedule["deadline_status"] = "satisfied"
+    elif fault == "retail":
+        next(x for x in q["lines"] if x["product_id"] == "oak-natural")["quantity"] -= 1
+    elif fault == "reserve":
+        q["reserve_minor"] += 1
+    elif fault == "total":
+        variant["grand_total_minor"] -= 100
+    elif fault == "labor":
+        next(x for x in q["lines"] if x["kind"] == "labor")["quantity"] -= 1
+    elif fault == "duration":
+        q["task_minutes"]["wallpaper-task"] -= 1
+    elif fault == "lines":
+        q["lines"].append(deepcopy(q["lines"][0]))
+    elif fault == "area":
+        q["paint_m2"] -= 1
+    elif fault == "shipping":
+        q["delivery_minor"] = 0
+    elif fault == "savings":
+        variant["items"][0]["savings_minor"] += 1
+    before = deepcopy((rooms, variant))
+    audit = audit_variant(rooms, variant, selected=True)
+    assert (rooms, variant) == before
+    assert audit["status"] == "failed"
+    assert code in {f["code"] for f in audit["findings"] if f["severity"] == "blocking"}
+
+
+def test_use_scarce_shift_in_second_room_before_painting_first_room():
+    living, bedroom = room("living"), room("bedroom")
+    for state, deadline in ((living, "2027-02-15"), (bedroom, "2027-02-20")):
+        plan = state["plan"]
+        plan["brief"].update(start_date="2027-02-01", deadline=deadline)
+        for day, slot in enumerate(plan["schedule"]["items"], 1):
+            slot.update(start_at=f"2027-02-{day:02d}T09:00:00+03:00",
+                        finish_at=f"2027-02-{day:02d}T17:00:00+03:00")
+    living["delays"] = {"floor-req": "2027-02-19"}
+    bedroom["plan"]["brief"]["calendar"].update(
+        work_weekdays=[1, 3], day_start_hour=10, hours_per_day=4
+    )
+    for slot, (start, end) in zip(bedroom["plan"]["schedule"]["items"], [(2, 4), (9, 11), (16, 18)]):
+        slot.update(start_at=f"2027-02-{start:02d}T10:00:00+03:00",
+                    finish_at=f"2027-02-{end:02d}T14:00:00+03:00")
+    rooms = [living, bedroom]
+    before = deepcopy(rooms)
+    result = portfolio(rooms)
+    assert rooms == before
+    for name in ("base", "selected"):
+        variant = result[name]
+        schedule = variant["schedule"]
+        assert schedule["finish_at"] == "2027-02-19T17:00:00+03:00"
+        assert [r["delay_days"] for r in schedule["rooms"]] == [4, 0]
+        assert schedule["items"][1]["room_id"] == "bedroom"
+        assert all(a["finish_at"] <= b["start_at"] for a, b in pairwise(schedule["items"]))
+        assert variant["audit"]["status"] != "failed"

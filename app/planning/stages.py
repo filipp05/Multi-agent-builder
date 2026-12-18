@@ -53,7 +53,7 @@ def audit_handler(*, rules=None, semantic_findings=None, new_id=lambda: str(uuid
                 payload['findings'].append({**finding, 'id': f'finding-{len(payload["findings"])+1}'})
             if any(f['severity'] == 'blocking' for f in payload['findings']):
                 payload['status'] = 'failed'
-            elif any(f['code'] == 'LLM_DATA_INCOMPLETE' for f in semantic_findings):
+            elif any(f['code'] in {'LLM_DATA_INCOMPLETE', 'LLM_CATALOG_ADVISORY'} for f in semantic_findings):
                 payload['status'] = 'incomplete'
         sources = {rules['source']['id']} & {s['id'] for s in context['sources']}
         return payload, assumptions, sources

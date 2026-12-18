@@ -1,0 +1,1437 @@
+{
+  "manifest": "632e96508a4a119272839c0f3e126e69547427c7c5d82e4649c8f9ed17e6dab2",
+  "metrics": {
+    "plan": {
+      "cases": 128,
+      "tp": 96,
+      "fp": 0,
+      "tn": 32,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "false_positive_rate": 0.0,
+      "expected_codes": 144,
+      "found_codes": 144
+    },
+    "studio": {
+      "cases": 32,
+      "tp": 20,
+      "fp": 0,
+      "tn": 12,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "false_positive_rate": 0.0,
+      "expected_codes": 28,
+      "found_codes": 28
+    }
+  },
+  "trials": [
+    {
+      "case": "plan/1/calm/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/1/calm/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/1/calm/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/1/calm/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/1/calm/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "BUDGET_STATUS",
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/1/calm/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/1/calm/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/1/calm/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/1/accent/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/1/accent/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/1/accent/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/1/accent/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/1/accent/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "BUDGET_STATUS",
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/1/accent/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/1/accent/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/1/accent/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/2/calm/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/2/calm/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/2/calm/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/2/calm/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/2/calm/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/2/calm/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/2/calm/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/2/calm/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/2/accent/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/2/accent/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/2/accent/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/2/accent/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/2/accent/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/2/accent/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/2/accent/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/2/accent/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/3/calm/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/3/calm/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/3/calm/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/3/calm/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/3/calm/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "BUDGET_STATUS",
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/3/calm/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/3/calm/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/3/calm/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/3/accent/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/3/accent/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/3/accent/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/3/accent/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/3/accent/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "BUDGET_STATUS",
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/3/accent/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/3/accent/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/3/accent/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/4/calm/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/4/calm/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/4/calm/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/4/calm/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/4/calm/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/4/calm/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/4/calm/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/4/calm/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/4/accent/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/4/accent/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/4/accent/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/4/accent/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/4/accent/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/4/accent/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/4/accent/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/4/accent/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/5/calm/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/5/calm/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/5/calm/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/5/calm/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/5/calm/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/5/calm/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/5/calm/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/5/calm/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/5/accent/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/5/accent/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/5/accent/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/5/accent/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/5/accent/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/5/accent/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/5/accent/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/5/accent/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/6/calm/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/6/calm/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/6/calm/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/6/calm/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/6/calm/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/6/calm/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/6/calm/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/6/calm/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/6/accent/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/6/accent/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/6/accent/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/6/accent/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/6/accent/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/6/accent/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/6/accent/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/6/accent/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/7/calm/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/7/calm/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/7/calm/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/7/calm/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/7/calm/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/7/calm/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/7/calm/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/7/calm/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/7/accent/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/7/accent/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/7/accent/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/7/accent/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/7/accent/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/7/accent/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/7/accent/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/7/accent/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/8/calm/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/8/calm/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/8/calm/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/8/calm/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/8/calm/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/8/calm/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/8/calm/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/8/calm/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "plan/8/accent/calendar",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/8/accent/unknown_supplier",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "plan/8/accent/technology",
+      "expected": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ],
+      "blocking": [
+        "LABOR_RULE",
+        "WASTE_RULE"
+      ]
+    },
+    {
+      "case": "plan/8/accent/packs_and_reserve",
+      "expected": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ],
+      "blocking": [
+        "PACK_QUANTITY",
+        "RESERVE_RULE"
+      ]
+    },
+    {
+      "case": "plan/8/accent/missing_and_status",
+      "expected": [
+        "MISSING_LINE",
+        "DEADLINE_STATUS"
+      ],
+      "blocking": [
+        "DEADLINE_STATUS",
+        "MISSING_LINE",
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "plan/8/accent/delayed",
+      "expected": [
+        "BEFORE_DELIVERY"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY"
+      ]
+    },
+    {
+      "case": "plan/8/accent/price",
+      "expected": [
+        "PURCHASE_PRICE"
+      ],
+      "blocking": [
+        "PURCHASE_PRICE"
+      ]
+    },
+    {
+      "case": "plan/8/accent/lost_wish",
+      "expected": [
+        "LOST_PREFERENCE"
+      ],
+      "blocking": [
+        "LOST_PREFERENCE"
+      ]
+    },
+    {
+      "case": "studio/1/combined",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "studio/1/draft",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "studio/1/delayed_floor",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "studio/1/collision",
+      "expected": [
+        "CREW_OVERLAP"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY",
+        "CREW_OVERLAP",
+        "WORKING_HOURS"
+      ]
+    },
+    {
+      "case": "studio/1/cut_wait",
+      "expected": [
+        "DRYING_RULE",
+        "QUOTE_TIME"
+      ],
+      "blocking": [
+        "DRYING_RULE",
+        "QUOTE_TIME"
+      ]
+    },
+    {
+      "case": "studio/1/lost_job",
+      "expected": [
+        "SCHEDULE_COVERAGE"
+      ],
+      "blocking": [
+        "SCHEDULE_COVERAGE"
+      ]
+    },
+    {
+      "case": "studio/1/cost",
+      "expected": [
+        "QUOTE_TOTAL",
+        "APARTMENT_TOTAL"
+      ],
+      "blocking": [
+        "APARTMENT_TOTAL",
+        "QUOTE_TOTAL"
+      ]
+    },
+    {
+      "case": "studio/1/invented_finish",
+      "expected": [
+        "SCHEDULE_TOTAL"
+      ],
+      "blocking": [
+        "SCHEDULE_TOTAL"
+      ]
+    },
+    {
+      "case": "studio/2/combined",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "studio/2/draft",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "studio/2/delayed_floor",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "studio/2/collision",
+      "expected": [
+        "CREW_OVERLAP"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY",
+        "CREW_OVERLAP",
+        "WORKING_HOURS"
+      ]
+    },
+    {
+      "case": "studio/2/cut_wait",
+      "expected": [
+        "DRYING_RULE",
+        "QUOTE_TIME"
+      ],
+      "blocking": [
+        "DRYING_RULE",
+        "QUOTE_TIME"
+      ]
+    },
+    {
+      "case": "studio/2/lost_job",
+      "expected": [
+        "SCHEDULE_COVERAGE"
+      ],
+      "blocking": [
+        "SCHEDULE_COVERAGE"
+      ]
+    },
+    {
+      "case": "studio/2/cost",
+      "expected": [
+        "QUOTE_TOTAL",
+        "APARTMENT_TOTAL"
+      ],
+      "blocking": [
+        "APARTMENT_TOTAL",
+        "QUOTE_TOTAL"
+      ]
+    },
+    {
+      "case": "studio/2/invented_finish",
+      "expected": [
+        "SCHEDULE_TOTAL"
+      ],
+      "blocking": [
+        "SCHEDULE_TOTAL"
+      ]
+    },
+    {
+      "case": "studio/3/combined",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "studio/3/draft",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "studio/3/delayed_floor",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "studio/3/collision",
+      "expected": [
+        "CREW_OVERLAP"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY",
+        "CREW_OVERLAP",
+        "WORKING_HOURS"
+      ]
+    },
+    {
+      "case": "studio/3/cut_wait",
+      "expected": [
+        "DRYING_RULE",
+        "QUOTE_TIME"
+      ],
+      "blocking": [
+        "DRYING_RULE",
+        "QUOTE_TIME"
+      ]
+    },
+    {
+      "case": "studio/3/lost_job",
+      "expected": [
+        "SCHEDULE_COVERAGE"
+      ],
+      "blocking": [
+        "SCHEDULE_COVERAGE"
+      ]
+    },
+    {
+      "case": "studio/3/cost",
+      "expected": [
+        "QUOTE_TOTAL",
+        "APARTMENT_TOTAL"
+      ],
+      "blocking": [
+        "APARTMENT_TOTAL",
+        "QUOTE_TOTAL"
+      ]
+    },
+    {
+      "case": "studio/3/invented_finish",
+      "expected": [
+        "SCHEDULE_TOTAL"
+      ],
+      "blocking": [
+        "SCHEDULE_TOTAL"
+      ]
+    },
+    {
+      "case": "studio/4/combined",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "studio/4/draft",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "studio/4/delayed_floor",
+      "expected": [],
+      "blocking": []
+    },
+    {
+      "case": "studio/4/collision",
+      "expected": [
+        "CREW_OVERLAP"
+      ],
+      "blocking": [
+        "BEFORE_DELIVERY",
+        "CREW_OVERLAP",
+        "WORKING_HOURS"
+      ]
+    },
+    {
+      "case": "studio/4/cut_wait",
+      "expected": [
+        "DRYING_RULE",
+        "QUOTE_TIME"
+      ],
+      "blocking": [
+        "DRYING_RULE",
+        "QUOTE_TIME"
+      ]
+    },
+    {
+      "case": "studio/4/lost_job",
+      "expected": [
+        "SCHEDULE_COVERAGE"
+      ],
+      "blocking": [
+        "SCHEDULE_COVERAGE"
+      ]
+    },
+    {
+      "case": "studio/4/cost",
+      "expected": [
+        "QUOTE_TOTAL",
+        "APARTMENT_TOTAL"
+      ],
+      "blocking": [
+        "APARTMENT_TOTAL",
+        "QUOTE_TOTAL"
+      ]
+    },
+    {
+      "case": "studio/4/invented_finish",
+      "expected": [
+        "SCHEDULE_TOTAL"
+      ],
+      "blocking": [
+        "SCHEDULE_TOTAL"
+      ]
+    }
+  ]
+}

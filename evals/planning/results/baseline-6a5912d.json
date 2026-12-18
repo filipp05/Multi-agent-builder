@@ -1,0 +1,586 @@
+{
+  "metrics": {
+    "cases": 100,
+    "tp": 30,
+    "fp": 0,
+    "tn": 20,
+    "fn": 50,
+    "precision": 1.0,
+    "recall": 0.375,
+    "f1": 0.5455,
+    "false_positive_rate": 0.0,
+    "correct_code": 30
+  },
+  "trials": [
+    {
+      "case": "1/calm/original",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "1/calm/tight_deadline",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "1/calm/floor",
+      "expected": "LAMINATE_QUANTITY",
+      "blocking": []
+    },
+    {
+      "case": "1/calm/drying",
+      "expected": "DRYING_RULE",
+      "blocking": []
+    },
+    {
+      "case": "1/calm/dependency",
+      "expected": "TECH_DEPENDENCY",
+      "blocking": []
+    },
+    {
+      "case": "1/calm/hours",
+      "expected": "LABOR_RULE",
+      "blocking": []
+    },
+    {
+      "case": "1/calm/waste",
+      "expected": "WASTE_RULE",
+      "blocking": []
+    },
+    {
+      "case": "1/calm/paint",
+      "expected": "PAINT_QUANTITY",
+      "blocking": [
+        "PAINT_QUANTITY"
+      ]
+    },
+    {
+      "case": "1/calm/total",
+      "expected": "TOTALS",
+      "blocking": [
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "1/calm/overlap",
+      "expected": "CREW_OVERLAP",
+      "blocking": [
+        "CREW_OVERLAP",
+        "TECHNOLOGICAL_WAIT"
+      ]
+    },
+    {
+      "case": "1/accent/original",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "1/accent/tight_deadline",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "1/accent/floor",
+      "expected": "LAMINATE_QUANTITY",
+      "blocking": []
+    },
+    {
+      "case": "1/accent/drying",
+      "expected": "DRYING_RULE",
+      "blocking": []
+    },
+    {
+      "case": "1/accent/dependency",
+      "expected": "TECH_DEPENDENCY",
+      "blocking": []
+    },
+    {
+      "case": "1/accent/hours",
+      "expected": "LABOR_RULE",
+      "blocking": []
+    },
+    {
+      "case": "1/accent/waste",
+      "expected": "WASTE_RULE",
+      "blocking": []
+    },
+    {
+      "case": "1/accent/paint",
+      "expected": "PAINT_QUANTITY",
+      "blocking": [
+        "PAINT_QUANTITY"
+      ]
+    },
+    {
+      "case": "1/accent/total",
+      "expected": "TOTALS",
+      "blocking": [
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "1/accent/overlap",
+      "expected": "CREW_OVERLAP",
+      "blocking": [
+        "CREW_OVERLAP",
+        "TECHNOLOGICAL_WAIT"
+      ]
+    },
+    {
+      "case": "2/calm/original",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "2/calm/tight_deadline",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "2/calm/floor",
+      "expected": "LAMINATE_QUANTITY",
+      "blocking": []
+    },
+    {
+      "case": "2/calm/drying",
+      "expected": "DRYING_RULE",
+      "blocking": []
+    },
+    {
+      "case": "2/calm/dependency",
+      "expected": "TECH_DEPENDENCY",
+      "blocking": []
+    },
+    {
+      "case": "2/calm/hours",
+      "expected": "LABOR_RULE",
+      "blocking": []
+    },
+    {
+      "case": "2/calm/waste",
+      "expected": "WASTE_RULE",
+      "blocking": []
+    },
+    {
+      "case": "2/calm/paint",
+      "expected": "PAINT_QUANTITY",
+      "blocking": [
+        "PAINT_QUANTITY"
+      ]
+    },
+    {
+      "case": "2/calm/total",
+      "expected": "TOTALS",
+      "blocking": [
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "2/calm/overlap",
+      "expected": "CREW_OVERLAP",
+      "blocking": [
+        "CREW_OVERLAP",
+        "TECHNOLOGICAL_WAIT"
+      ]
+    },
+    {
+      "case": "2/accent/original",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "2/accent/tight_deadline",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "2/accent/floor",
+      "expected": "LAMINATE_QUANTITY",
+      "blocking": []
+    },
+    {
+      "case": "2/accent/drying",
+      "expected": "DRYING_RULE",
+      "blocking": []
+    },
+    {
+      "case": "2/accent/dependency",
+      "expected": "TECH_DEPENDENCY",
+      "blocking": []
+    },
+    {
+      "case": "2/accent/hours",
+      "expected": "LABOR_RULE",
+      "blocking": []
+    },
+    {
+      "case": "2/accent/waste",
+      "expected": "WASTE_RULE",
+      "blocking": []
+    },
+    {
+      "case": "2/accent/paint",
+      "expected": "PAINT_QUANTITY",
+      "blocking": [
+        "PAINT_QUANTITY"
+      ]
+    },
+    {
+      "case": "2/accent/total",
+      "expected": "TOTALS",
+      "blocking": [
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "2/accent/overlap",
+      "expected": "CREW_OVERLAP",
+      "blocking": [
+        "CREW_OVERLAP",
+        "TECHNOLOGICAL_WAIT"
+      ]
+    },
+    {
+      "case": "3/calm/original",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "3/calm/tight_deadline",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "3/calm/floor",
+      "expected": "LAMINATE_QUANTITY",
+      "blocking": []
+    },
+    {
+      "case": "3/calm/drying",
+      "expected": "DRYING_RULE",
+      "blocking": []
+    },
+    {
+      "case": "3/calm/dependency",
+      "expected": "TECH_DEPENDENCY",
+      "blocking": []
+    },
+    {
+      "case": "3/calm/hours",
+      "expected": "LABOR_RULE",
+      "blocking": []
+    },
+    {
+      "case": "3/calm/waste",
+      "expected": "WASTE_RULE",
+      "blocking": []
+    },
+    {
+      "case": "3/calm/paint",
+      "expected": "PAINT_QUANTITY",
+      "blocking": [
+        "PAINT_QUANTITY"
+      ]
+    },
+    {
+      "case": "3/calm/total",
+      "expected": "TOTALS",
+      "blocking": [
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "3/calm/overlap",
+      "expected": "CREW_OVERLAP",
+      "blocking": [
+        "CREW_OVERLAP",
+        "TECHNOLOGICAL_WAIT"
+      ]
+    },
+    {
+      "case": "3/accent/original",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "3/accent/tight_deadline",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "3/accent/floor",
+      "expected": "LAMINATE_QUANTITY",
+      "blocking": []
+    },
+    {
+      "case": "3/accent/drying",
+      "expected": "DRYING_RULE",
+      "blocking": []
+    },
+    {
+      "case": "3/accent/dependency",
+      "expected": "TECH_DEPENDENCY",
+      "blocking": []
+    },
+    {
+      "case": "3/accent/hours",
+      "expected": "LABOR_RULE",
+      "blocking": []
+    },
+    {
+      "case": "3/accent/waste",
+      "expected": "WASTE_RULE",
+      "blocking": []
+    },
+    {
+      "case": "3/accent/paint",
+      "expected": "PAINT_QUANTITY",
+      "blocking": [
+        "PAINT_QUANTITY"
+      ]
+    },
+    {
+      "case": "3/accent/total",
+      "expected": "TOTALS",
+      "blocking": [
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "3/accent/overlap",
+      "expected": "CREW_OVERLAP",
+      "blocking": [
+        "CREW_OVERLAP",
+        "TECHNOLOGICAL_WAIT"
+      ]
+    },
+    {
+      "case": "4/calm/original",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "4/calm/tight_deadline",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "4/calm/floor",
+      "expected": "LAMINATE_QUANTITY",
+      "blocking": []
+    },
+    {
+      "case": "4/calm/drying",
+      "expected": "DRYING_RULE",
+      "blocking": []
+    },
+    {
+      "case": "4/calm/dependency",
+      "expected": "TECH_DEPENDENCY",
+      "blocking": []
+    },
+    {
+      "case": "4/calm/hours",
+      "expected": "LABOR_RULE",
+      "blocking": []
+    },
+    {
+      "case": "4/calm/waste",
+      "expected": "WASTE_RULE",
+      "blocking": []
+    },
+    {
+      "case": "4/calm/paint",
+      "expected": "PAINT_QUANTITY",
+      "blocking": [
+        "PAINT_QUANTITY"
+      ]
+    },
+    {
+      "case": "4/calm/total",
+      "expected": "TOTALS",
+      "blocking": [
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "4/calm/overlap",
+      "expected": "CREW_OVERLAP",
+      "blocking": [
+        "CREW_OVERLAP",
+        "TECHNOLOGICAL_WAIT"
+      ]
+    },
+    {
+      "case": "4/accent/original",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "4/accent/tight_deadline",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "4/accent/floor",
+      "expected": "LAMINATE_QUANTITY",
+      "blocking": []
+    },
+    {
+      "case": "4/accent/drying",
+      "expected": "DRYING_RULE",
+      "blocking": []
+    },
+    {
+      "case": "4/accent/dependency",
+      "expected": "TECH_DEPENDENCY",
+      "blocking": []
+    },
+    {
+      "case": "4/accent/hours",
+      "expected": "LABOR_RULE",
+      "blocking": []
+    },
+    {
+      "case": "4/accent/waste",
+      "expected": "WASTE_RULE",
+      "blocking": []
+    },
+    {
+      "case": "4/accent/paint",
+      "expected": "PAINT_QUANTITY",
+      "blocking": [
+        "PAINT_QUANTITY"
+      ]
+    },
+    {
+      "case": "4/accent/total",
+      "expected": "TOTALS",
+      "blocking": [
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "4/accent/overlap",
+      "expected": "CREW_OVERLAP",
+      "blocking": [
+        "CREW_OVERLAP",
+        "TECHNOLOGICAL_WAIT"
+      ]
+    },
+    {
+      "case": "5/calm/original",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "5/calm/tight_deadline",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "5/calm/floor",
+      "expected": "LAMINATE_QUANTITY",
+      "blocking": []
+    },
+    {
+      "case": "5/calm/drying",
+      "expected": "DRYING_RULE",
+      "blocking": []
+    },
+    {
+      "case": "5/calm/dependency",
+      "expected": "TECH_DEPENDENCY",
+      "blocking": []
+    },
+    {
+      "case": "5/calm/hours",
+      "expected": "LABOR_RULE",
+      "blocking": []
+    },
+    {
+      "case": "5/calm/waste",
+      "expected": "WASTE_RULE",
+      "blocking": []
+    },
+    {
+      "case": "5/calm/paint",
+      "expected": "PAINT_QUANTITY",
+      "blocking": [
+        "PAINT_QUANTITY"
+      ]
+    },
+    {
+      "case": "5/calm/total",
+      "expected": "TOTALS",
+      "blocking": [
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "5/calm/overlap",
+      "expected": "CREW_OVERLAP",
+      "blocking": [
+        "CREW_OVERLAP",
+        "TECHNOLOGICAL_WAIT"
+      ]
+    },
+    {
+      "case": "5/accent/original",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "5/accent/tight_deadline",
+      "expected": null,
+      "blocking": []
+    },
+    {
+      "case": "5/accent/floor",
+      "expected": "LAMINATE_QUANTITY",
+      "blocking": []
+    },
+    {
+      "case": "5/accent/drying",
+      "expected": "DRYING_RULE",
+      "blocking": []
+    },
+    {
+      "case": "5/accent/dependency",
+      "expected": "TECH_DEPENDENCY",
+      "blocking": []
+    },
+    {
+      "case": "5/accent/hours",
+      "expected": "LABOR_RULE",
+      "blocking": []
+    },
+    {
+      "case": "5/accent/waste",
+      "expected": "WASTE_RULE",
+      "blocking": []
+    },
+    {
+      "case": "5/accent/paint",
+      "expected": "PAINT_QUANTITY",
+      "blocking": [
+        "PAINT_QUANTITY"
+      ]
+    },
+    {
+      "case": "5/accent/total",
+      "expected": "TOTALS",
+      "blocking": [
+        "TOTALS"
+      ]
+    },
+    {
+      "case": "5/accent/overlap",
+      "expected": "CREW_OVERLAP",
+      "blocking": [
+        "CREW_OVERLAP",
+        "TECHNOLOGICAL_WAIT"
+      ]
+    }
+  ]
+}

@@ -31,11 +31,31 @@ function list(id, items) {
 const dateTime = value => value && Number.isFinite(new Date(value).getTime()) ? new Intl.DateTimeFormat('ru-RU', {timeZone: 'Europe/Moscow', dateStyle: 'short', timeStyle: 'short'}).format(new Date(value)) : 'Неизвестно или неверная дата';
 function render(data) {
   const v = data.view;
+  const feedback = data.feedback;
+  $('feedback').hidden = !feedback;
+  if (feedback) {
+    $('feedback-note').textContent = feedback.message;
+    const cost = x => x == null ? 'сумма неизвестна' : (x / 100).toLocaleString('ru-RU') + ' ₽';
+    list('iterations', feedback.attempts.map(({role, codes, messages, before, after}) => {
+      const step = role + ' · ' + codes.join(', ') + ' · ' + messages.join(' ');
+      if (!after) return step + ' · пересчёт не выполнен';
+      return step + ' · ' + cost(before.total_minor) + ' → ' + cost(after.total_minor)
+        + ' · ' + dateTime(before.finish_at) + ' → ' + dateTime(after.finish_at)
+        + ' · ошибок после проверки ' + after.blocking.length;
+    }));
+    $('save-repair').hidden = feedback.status !== 'repaired' || v.audit_status === 'failed';
+    $('save-repair').onclick = () => {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data.bundle, null, 2)], {type: 'application/json'}));
+      const link = document.createElement('a');
+      link.href = url; link.download = 'repaired-plan.json'; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+  }
   $('result').hidden = false;
   $('mode').textContent = data.mode === 'model' ? 'Модель и программные проверки' : 'Только программные проверки';
   $('finish').textContent = dateTime(v.finish_at);
   $('deadline-view').textContent = v.deadline ? v.deadline.split('-').reverse().join('.') : 'Не указан';
-  $('outcome').textContent = v.status === 'completed' ? 'Проверено, ограничения соблюдены' : 'Есть нерешённые вопросы';
+  $('outcome').textContent = v.audit_conclusion.title;
   $('deadline-status').textContent = {satisfied: 'Расчётный график укладывается в желаемый срок.', violated: 'Расчётное окончание позже желаемого срока. Требуется согласовать изменение плана.', unknown: 'Срок не подтверждён: дата поставки неизвестна. График предварительный.'}[v.deadline_status] || 'Срок требует проверки.';
   $('schedule-rows').replaceChildren();
   const titles = Object.fromEntries(v.rows.map(row => [row.task_id, row.title]));
@@ -49,7 +69,7 @@ function render(data) {
   $('planner-summary').textContent = data.planner?.summary || 'Даты рассчитаны кодом. Объяснение моделью не запрашивалось.';
   list('calendar-notes', data.planner?.calendar_notes || []);
   list('task-explanations', (data.planner?.task_explanations || []).map(x => x.text));
-  $('audit-status').textContent = {passed: 'Проверка пройдена. Итоговый успех также зависит от бюджета и срока.', failed: 'Найдены ошибки: требуется исправление.', incomplete: 'Проверка не завершена: есть неизвестные данные или не запускался смысловой контролёр.'}[v.audit_status];
+  $('audit-status').textContent = v.audit_conclusion.details.join(' ');
   $('controller-summary').textContent = data.controller?.summary || '';
   $('findings').replaceChildren();
   for (const f of v.findings) {
@@ -63,15 +83,15 @@ function render(data) {
   list('assumptions', v.assumptions);
   $('raw').textContent = JSON.stringify({schedule: data.schedule || data.bundle.artifacts.find(a => a.kind === 'schedule'), audit: data.audit}, null, 2);
 }
-async function execute(auditOnly) {
+async function execute(action) {
   if (active) return;
   active = true; $('status').className = ''; $('result').hidden = true;
   for (const control of document.querySelectorAll('button,input,textarea,select')) control.disabled = true;
   try {
     const bundle = readBundle(); applyControls(bundle);
-    $('bundle').value = JSON.stringify(bundle, null, 2);
+    if (action !== 'repair') $('bundle').value = JSON.stringify(bundle, null, 2);
     $('status').textContent = $('use-model').checked ? 'Работают планировщик и контролёр. Вызов модели может занять несколько минут…' : 'Считаем и проверяем…';
-    const response = await fetch(`/karina/api/${auditOnly ? 'audit' : 'run'}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({bundle, use_model: $('use-model').checked, calendar_wishes: $('wishes').value})});
+    const response = await fetch(`/karina/api/${action}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({bundle, use_model: $('use-model').checked, calendar_wishes: $('wishes').value})});
     const data = await response.json();
     if (!response.ok) throw Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail));
     render(data); $('status').textContent = 'Расчёт завершён. Результат проверки показан ниже.';
@@ -88,13 +108,17 @@ async function loadExample() {
     $('result').hidden = true; $('fault').value = 'none';
   } catch (error) { $('status').className = 'error'; $('status').textContent = error.message; }
 }
-$('run').addEventListener('click', () => execute(false));
-$('audit').addEventListener('click', () => execute(true));
+for (const action of ['run', 'audit', 'repair'])
+  $(action).addEventListener('click', () => execute(action));
 $('load').addEventListener('click', loadExample);
 $('bundle').addEventListener('change', () => { try { loadControls(readBundle()); $('example-note').textContent = 'Загружен изменённый комплект. Проверьте происхождение данных.'; } catch (e) { $('status').textContent = e.message; } });
 $('inject').addEventListener('click', () => {
   try {
     const bundle = readBundle(); const fault = $('fault').value;
+    if (fault === 'floor') {
+      const need = byKind(bundle, 'work_plan').requirements.find(r => r.category === 'laminate');
+      need.base_quantity.value = String(Number(need.base_quantity.value) / 2);
+    }
     if (fault === 'missing-line') byKind(bundle, 'estimate').lines.pop();
     if (fault === 'duplicate-line') { const lines = byKind(bundle, 'estimate').lines; lines.push({...lines[0], id: crypto.randomUUID()}); }
     if (fault === 'late-delivery') byKind(bundle, 'procurement').deliveries[0].available_on = '2026-11-10';

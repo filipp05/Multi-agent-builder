@@ -16,6 +16,7 @@ from app.brief.repository import Conflict
 from app.brief.types import CommandMeta
 from app.execution import Event, forecast, record_event
 from app.pipeline import ACTIVE, ERRORS
+from app.planning.conclusion import plan_conclusion
 from app.studio.apartment import portfolio
 from app.studio.catalog import product_list, shopping
 from app.studio.quote import quote
@@ -166,7 +167,9 @@ def summary(plan):
         total_minor=d.get("estimate", {}).get("total_minor") if complete else None,
         end=d.get("schedule", {}).get("finish_at") if complete else None,
         audit=d.get("audit", {}).get("status"),
+        audit_conclusion=plan_conclusion(plan["bundle"], semantic_checked=plan.get("controller") is not None),
         findings=d.get("audit", {}).get("findings", []),
+        feedback=plan.get("feedback", []),
         purchases=d.get("procurement", {}).get("purchases", []),
         tasks=d.get("schedule", {}).get("items", []),
         tradeoffs=plan.get("tradeoffs", {}).get("options", []),
@@ -265,7 +268,10 @@ class Studio:
             result["delays"], result["alternatives"] = self.store.deliveries(rid, plan["run"])
             if (plan["concept"] == "accent") == (finish["layout"] == "diagonal"):
                 result["quote"] = quote(raw, plan)
-            result["schedule_view"] = portfolio([result])["selected"]["schedule"]
+            variant = portfolio([result])["selected"]
+            result["schedule_view"] = variant["schedule"]
+            result["studio_audit"] = variant["audit"]
+            result["studio_conclusion"] = variant["audit_conclusion"]
         if plan:
             compact_plan(plan)
         result["timeline"] = self.store.comparisons(rid)
