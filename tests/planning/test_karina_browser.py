@@ -42,7 +42,7 @@ def test_browser_builds_schedule_and_distinguishes_program_checks_from_full_audi
     page.get_by_label('Желаемое окончание', exact=True).fill('2026-10-26')
     page.get_by_role('button', name='Построить график и проверить').click()
     expect(page.locator('#deadline-status')).to_contain_text('позже желаемого срока')
-    expect(page.locator('#outcome')).to_have_text('Нужно пересмотреть срок')
+    expect(page.locator('#outcome')).to_have_text('По графику ремонт опоздает на 2 дня')
 
 
 @pytest.mark.parametrize('fault, code', [('missing-line', 'MISSING_LINE'), ('duplicate-line', 'DUPLICATE_LINE'),

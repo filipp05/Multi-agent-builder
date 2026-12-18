@@ -56,7 +56,7 @@ function render(data) {
   $('finish').textContent = dateTime(v.finish_at);
   $('deadline-view').textContent = v.deadline ? v.deadline.split('-').reverse().join('.') : 'Не указан';
   $('outcome').textContent = v.audit_conclusion.title;
-  $('deadline-status').textContent = {satisfied: 'Расчётный график укладывается в желаемый срок.', violated: 'Расчётное окончание позже желаемого срока. Требуется согласовать изменение плана.', unknown: 'Срок не подтверждён: дата поставки неизвестна. График предварительный.'}[v.deadline_status] || 'Срок требует проверки.';
+  $('deadline-status').textContent = {satisfied: 'Расчётный график укладывается в желаемый срок.', violated: 'Расчётное окончание позже желаемого срока.', unknown: 'Срок не подтверждён: дата поставки неизвестна. График предварительный.'}[v.deadline_status] || 'Срок требует проверки.';
   $('schedule-rows').replaceChildren();
   const titles = Object.fromEntries(v.rows.map(row => [row.task_id, row.title]));
   for (const row of v.rows) {

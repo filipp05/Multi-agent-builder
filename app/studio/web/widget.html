@@ -600,7 +600,7 @@
           );
           for (const detail of list(plan.audit_conclusion?.details))
             panel.append(node("p", detail, "note"));
-          const seen = new Set();
+          const seen = new Set(list(plan.audit_conclusion?.details));
           for (const f of list(plan.findings)) {
             if (f.message && !seen.has(f.message))
               panel.append(node("p", f.message, "note"));

@@ -86,14 +86,17 @@
       el(box, "b", conclusion.title);
       for (const detail of conclusion.details) note(box, detail);
     }
-    if (!conclusion || result.findings.length) {
+    const findings = sourceFindings.length
+      ? [...result.findings.filter(f => !["BASE_INCOMPLETE", "BASE_FAILED"].includes(f.code)), ...sourceFindings]
+      : result.findings;
+    const remaining = findings.map(f => ({
+      message: (f.room_name ? f.room_name + " · " : "") + f.message,
+      blocking: f.severity === "blocking",
+    })).filter(f => !conclusion?.details.includes(f.message));
+    if (!conclusion || remaining.length) {
       const section = fold(p, "Проверка сметы и графика", result.status === "failed");
       if (!conclusion) note(section, label);
-      const findings = sourceFindings.length
-        ? [...result.findings.filter(f => !["BASE_INCOMPLETE", "BASE_FAILED"].includes(f.code)), ...sourceFindings]
-        : result.findings;
-      for (const f of findings)
-        note(section, (f.room_name ? f.room_name + " · " : "") + f.message, f.severity === "blocking");
+      for (const f of remaining) note(section, f.message, f.blocking);
     }
   }
   function calendar(p, s, all = false) {
