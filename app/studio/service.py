@@ -477,8 +477,8 @@ class Studio:
             "Ты интерьерный дизайнер. Отредактируй визуальную версию по просьбе. "
             "Оставь неизменённые параметры и товары. Не меняй размеры, стоимость и срок. "
             "description — краткое описание результата по-русски, без цены и обещаний. "
-            "Цвета только #RRGGBB. На категорию максимум один артикул, только по просьбе о покупке. "
-            "Не добавляй товары для уже имеющейся мебели. Для обоев включи wallpaper."
+            "Цвета только #RRGGBB. Сохрани список products без изменений. "
+            "Покупки меняют отдельно. Для обоев включи wallpaper."
         )
         result = await self.model.generate(
             ModelRequest(
@@ -495,10 +495,9 @@ class Studio:
             )
         )
         updated = Finish.model_validate(result.data).model_dump()
-        # A visual edit cannot order, exchange or remove a sofa.
-        updated["products"] = [pid for pid in updated["products"] if pid not in SOFAS]
-        if selected := sofa_id(scene):
-            updated["products"].append(selected)
+        # A visual edit cannot change purchases or reorder their image cache key.
+        updated["products"] = list(scene["products"])
+        if sofa_id(scene):
             updated["furniture"] = True
         shopping({**scene, **updated})
         return updated

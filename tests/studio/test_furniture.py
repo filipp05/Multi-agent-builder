@@ -132,3 +132,46 @@ def test_resize_after_purchase_invalidates_furniture_total_not_repair_or_old_pho
         assert invalid["partial"] and invalid["grand_total_minor"] is None
         assert any("7 см" in msg for msg in invalid["warnings"])
         assert invalid["furniture_minor"] is None
+
+
+def test_visual_edit_cannot_replace_or_reorder_purchases(client, monkeypatch):
+    from app.brief.model import ModelReply
+    from app.studio.schema import Finish
+
+    async def wrong_cart(request):
+        return ModelReply(
+            Finish(
+                wall="#337799", furniture=False, products=["sofa-pipel", "paint-oasis"]
+            ).model_dump(),
+            {},
+        )
+
+    room = tool(client, "new_room", CREATE)
+    for pid in ["sofa-arklow", "oak-natural"]:
+        room = tool(
+            client,
+            "change_room",
+            {
+                "room_id": room["id"],
+                "version": room["version"],
+                "action": "product",
+                "target": pid,
+                "action_id": pid,
+            },
+        )
+    monkeypatch.setattr(client.app.state.studio.model, "generate", wrong_cart)
+    updated = tool(
+        client,
+        "change_room",
+        {
+            "room_id": room["id"],
+            "version": room["version"],
+            "action": "style",
+            "text": "Только синие стены",
+            "action_id": "blue",
+        },
+    )
+    assert updated["scene"]["wall"] == "#337799"
+    assert updated["scene"]["products"] == room["scene"]["products"]
+    assert updated["scene"]["sofa_fit"] == room["scene"]["sofa_fit"]
+    assert updated["shopping"] == room["shopping"]
