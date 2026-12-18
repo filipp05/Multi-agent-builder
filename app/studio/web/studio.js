@@ -189,6 +189,8 @@ async function act(action, extra = {}) {
   if (busy) return;
   const id = room.id;
   const saving = action === "saveBasket";
+  const removed = action === "product" && room.scene?.products.includes(extra.target)
+    ? flat.products.find(product => product.id === extra.target) : null;
   busy = true;
   clearTimeout(timer);
   $("send").disabled = true;
@@ -210,12 +212,12 @@ async function act(action, extra = {}) {
       tab = "3D";
       selectedFile = "";
     }
-    render(result);
+    render(result, removed);
     if (saving) $("workspace").scrollIntoView({ block: "start" });
   } catch (e) {
     if (location.hash === "#" + id) {
       warn(e.message);
-      if (saving) await load();
+      if (saving || (action === "product" && extra.version != null)) await load();
       else if (room?.id === id) render(room);
     }
   } finally {
@@ -638,7 +640,88 @@ function report(r) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 }
-function catalog(r) {
+async function previewCatalogProduct(r, p, card, trigger) {
+  const previous = $("catalog-preview");
+  if (previous) {
+    const sameProduct = previous.parentElement === card;
+    previous.closest("article").querySelector("[aria-expanded=true]").setAttribute("aria-expanded", "false");
+    previous.remove();
+    if (sameProduct) return;
+  }
+  trigger.setAttribute("aria-expanded", "true");
+  const panel = add(card, "section", "", "catalog-preview");
+  panel.id = "catalog-preview";
+  panel.setAttribute("aria-label", "Предпросмотр сметы");
+  const close = () => {
+    panel.remove();
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.focus();
+  };
+  add(panel, "h4", "Предварительная смета");
+  const content = add(panel, "div", "Считаем смету…");
+  content.setAttribute("aria-live", "polite");
+  const actions = add(panel, "div", "", "row");
+  const dismiss = button(actions, "Закрыть просмотр", close);
+  try {
+    const data = await request("/rooms/" + r.id + "/product-preview?" +
+      new URLSearchParams({ version: r.version, product: p.id }));
+    if (room !== r || !panel.isConnected) return;
+    content.replaceChildren();
+    line(content, "Текущий итог", money(data.current_minor));
+    line(content, "Итог с заменой", money(data.total_minor));
+    if (data.delta_minor != null)
+      line(content, "Разница", (data.delta_minor > 0 ? "+" : "") + money(data.delta_minor));
+    if (data.repair_minor != null && r.budget_minor != null && data.repair_minor > r.budget_minor)
+      note(content, "Бюджет ремонта будет превышен на " + money(data.repair_minor - r.budget_minor), "warn");
+    const item = data.item;
+    const quantity = item.quantity == null ? "" : " · " + item.quantity + " " + item.unit;
+    line(content, "Товар" + quantity, money(item.total_minor));
+    note(content, "Наличие не подтверждено. Уточните у продавца цену и дату доставки.");
+    if (data.total_minor != null) note(content, "В новый итог включена условная доставка из базовой сметы.");
+    if (item.sale_rolls_at_capture != null)
+      note(content, "В снимке магазина — " + item.sale_rolls_at_capture + " рул. Дата снимка — " + item.checked_on + ".");
+    if (data.missing.length)
+      note(content, "Для полного итога нужны данные по позициям «" + data.missing.join("», «") + "».");
+    else if (!r.quote) note(content, "Общий итог появится после расчёта плана.");
+    if (item.quantity == null || item.total_minor == null) note(content, item.note);
+    const apply = button(actions, "Применить к смете", async () => {
+      if (busy || room !== r || !panel.isConnected) return;
+      apply.disabled = dismiss.disabled = true;
+      apply.textContent = "Применяем…";
+      await act("product", { target: p.id, version: r.version });
+    }, "primary");
+    apply.disabled = !data.can_apply || active(r);
+    actions.prepend(apply);
+  } catch (e) {
+    content.textContent = e.message;
+  }
+}
+function removalNotice(root, r, product) {
+  const box = add(root, "div", "", "card pad");
+  box.setAttribute("role", "status");
+  add(box, "strong", "Убрали из покупок «" + product.name + "»");
+  const states = {
+    laminate: "Пол — ламинат, " + (r.scene.layout === "diagonal" ? "диагональная" : "прямая") +
+      " укладка. Оттенок на схеме сохранён.",
+    wallpaper: r.scene.wallpaper ? "В оформлении остались обои на одной стене." : "Стены под окраску.",
+    paint: r.scene.wallpaper ? "Одна стена с обоями, остальные под окраску." : "Цвет окраски на схеме сохранён.",
+    sofa: "Диван остаётся в оформлении комнаты.",
+  };
+  note(box, states[product.category]);
+  if (product.category === "wallpaper" && r.scene.wallpaper)
+    note(box, "Для полного итога выберите рулон с известными ценой, шириной, длиной и раппортом или вернитесь к окраске.");
+  else if (!r.quote)
+    note(box, "Для полного итога завершите расчёт плана комнаты.");
+  else if (r.quote.grand_total_minor != null) {
+    const base = product.category === "laminate" || product.category === "paint";
+    note(box, (base ? "В смете снова используется позиция базового расчёта. " : "") +
+      "Текущий итог — " + money(r.quote.grand_total_minor) + ".");
+  } else {
+    const missing = r.quote.lines.filter(line => line.amount_minor == null).map(line => line.name);
+    if (missing.length) note(box, "Для полного итога нужны данные по позициям «" + missing.join("», «") + "».");
+  }
+}
+function catalog(r, removed) {
   const root = $("shop");
   root.replaceChildren();
   if (!r.shopping) return;
@@ -647,6 +730,7 @@ function catalog(r) {
     root,
     "Цены из снимка 16 декабря 2026 года. Вариант подставляет товары вместо учебных позиций. Наличие уточните у продавца.",
   );
+  if (removed) removalNotice(root, r, removed);
   const list = r.shopping.items;
   if (list.length) {
     const summary = add(root, "div", "", "card pad");
@@ -674,7 +758,7 @@ function catalog(r) {
       name,
       () => {
         group = name;
-        catalog(r);
+        catalog(r, removed);
       },
       name === group ? "on" : "",
     );
@@ -689,12 +773,11 @@ function catalog(r) {
     note(x, p.description);
     add(x, "b", money(p.price_minor) + " / " + p.unit);
     const row = add(x, "div", "", "row");
-    button(
-      row,
-      chosen ? "Убрать из покупок" : "Примерить",
-      () => act("product", { target: p.id }),
-      chosen ? "on" : "",
-    );
+    if (chosen) button(row, "Убрать из покупок", () => act("product", { target: p.id }), "on");
+    else {
+      const tryOn = button(row, "Примерить", () => previewCatalogProduct(r, p, x, tryOn));
+      tryOn.setAttribute("aria-expanded", "false");
+    }
     const a = add(row, "a", "У продавца ↗");
     a.href = p.url;
     a.target = "_blank";
@@ -724,7 +807,7 @@ function basketStatus(data) {
     banner.textContent = plan.error || "Не удалось пересчитать смету. Прежний план сохранён.";
   }
 }
-function render(data) {
+function render(data, removed) {
   const previous = room;
   if (previous?.id !== data.id || previous?.active_revision !== data.active_revision ||
       previous?.brief_version !== data.brief_version ||
@@ -764,7 +847,7 @@ function render(data) {
   if (data.scene?.wallpaper)
     button($("flow"), "Вернуться к окраске", () => act("paint"));
   report(data);
-  catalog(data);
+  catalog(data, removed);
   checkLater();
 }
 $("new").onclick = () => {

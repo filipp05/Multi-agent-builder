@@ -409,6 +409,14 @@ details {
 #shop .card p {
   font-size: 14px;
 }
+.catalog-preview {
+  border-top: 1px solid #dfe5dc;
+  margin-top: 10px;
+  padding-top: 12px;
+}
+.catalog-preview h4 {
+  margin: 0 0 4px;
+}
 .card h3 {
   overflow-wrap: anywhere;
 }
