@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>Ремонт под контролем · Просмотр</title>
     <style>
       :root {
@@ -10,11 +11,55 @@
           14px/1.45 system-ui,
           -apple-system,
           sans-serif;
-        color: #252d27;
-        background: #fff;
+        color-scheme: light;
+        color: var(--ink);
+        background: var(--surface);
+        --ink: #252d27;
+        --surface: #fff;
+        --panel: #f2f4ef;
+        --raised: white;
+        --active-ink: white;
+        --warning: #99471e;
+        --warn-bg: #fbf0de;
+        --warn-ink: #7e4219;
+        --ok-bg: #edf3eb;
+        --image-bg: #f7f5ef;
+        --focus: #bb6b38;
         --line: #e4e6df;
         --muted: #606962;
         --green: #224e3c;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --rr-ink: var(--ink);
+        --rr-panel: var(--panel);
+        --rr-line: var(--line);
+        --rr-muted: var(--muted);
+        --rr-warn-ink: var(--warn-ink);
+        --rr-warn-bg: var(--warn-bg);
+        --rr-ok-bg: var(--ok-bg);
+        --rr-green: var(--green);
+        --rr-raised: var(--raised);
+        --rr-active-ink: var(--active-ink);
+        --ink: #f1f3f2;
+        --surface: #202122;
+        --panel: #2b2d2e;
+        --raised: #383c3c;
+        --line: #474c4b;
+        --muted: #b7bfbc;
+        --green: #9de0c2;
+        --active-ink: #123528;
+        --warning: #ffb987;
+        --warn-ink: #ffd1a7;
+        --warn-bg: #433224;
+        --ok-bg: #243d35;
+        --image-bg: #282b2d;
+        --focus: #f4bc82;
+        --room-stage: radial-gradient(ellipse at 50% 68%, #494640, #292b2e 75%);
+        --room-controls: #1d2021ee;
+        --room-edge: #565c5c;
+        --room-text: #f2f4f3;
+        --room-label: #d3dad6;
       }
       * {
         box-sizing: border-box;
@@ -72,7 +117,7 @@
         margin: 4px 0 11px;
       }
       nav {
-        background: #f2f4ef;
+        background: var(--panel);
         padding: 4px;
         border-radius: 14px;
         gap: 2px;
@@ -88,26 +133,46 @@
       }
       button:focus-visible,
       summary:focus-visible {
-        outline: 2px solid #bb6b38;
+        outline: 2px solid var(--focus);
         outline-offset: 2px;
       }
       nav button {
-        flex: 1;
+        flex: 1 0 auto;
+        white-space: nowrap;
         background: none;
-        color: #535f55;
+        color: var(--muted);
         font-size: 13px;
         padding: 4px;
       }
       nav button[aria-pressed="true"] {
-        background: white;
+        background: var(--raised);
         box-shadow: 0 1px 5px #1e352513;
         color: var(--green);
       }
       nav button:hover {
-        color: #15281d;
-        background: #ffffffa8;
+        color: var(--ink);
+        background: var(--raised);
       }
-      #space,
+      #compare {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        margin: 0 0 8px;
+      }
+      #compare button {
+        border: 1px solid var(--line);
+        background: var(--raised);
+        color: var(--green);
+        padding: 6px 14px;
+        font-size: 13px;
+        border-radius: 20px;
+      }
+      #compare button[aria-pressed="true"] {
+        border-color: var(--green);
+        background: var(--green);
+        color: var(--active-ink);
+      }
       #room,
       #image {
         width: 100%;
@@ -115,16 +180,36 @@
         border-radius: 15px;
         overflow: hidden;
       }
+      #sofaFit {
+        margin-top: 8px;
+        padding: 10px 12px;
+        font-size: 13px;
+        border-radius: 12px;
+        color: var(--green);
+        background: var(--ok-bg);
+      }
+      #sofaFit.blocked {
+        color: var(--warn-ink);
+        background: var(--warn-bg);
+      }
+      #sofaFit strong {
+        display: block;
+        margin-bottom: 3px;
+      }
+      #sofaFit .measure {
+        display: inline-block;
+        font-variant-numeric: tabular-nums;
+      }
       #image {
         object-fit: contain;
         display: block;
-        background: #f7f5ef;
+        background: var(--image-bg);
       }
       .message {
         padding: 21px 16px;
         border-radius: 15px;
-        background: #f5f6f1;
-        color: #4b554b;
+        background: var(--panel);
+        color: var(--ink);
       }
       #summary {
         align-items: flex-start;
@@ -143,12 +228,12 @@
         color: var(--green);
       }
       #summary .warn {
-        color: #99471e;
+        color: var(--warning);
       }
       #scope {
         padding: 10px 12px;
-        background: #fbf0de;
-        color: #7e4219;
+        background: var(--warn-bg);
+        color: var(--warn-ink);
         border-radius: 10px;
         font-size: 13px;
         margin: 8px 0;
@@ -161,7 +246,7 @@
         height: 22px;
         display: block;
         border-radius: 50%;
-        border: 2px solid white;
+        border: 2px solid var(--surface);
         margin-left: -4px;
         box-shadow: 0 0 0 1px #0000000c;
       }
@@ -202,7 +287,7 @@
         color: var(--green);
         font-size: 12px;
         padding: 5px 9px;
-        background: #edf3eb;
+        background: var(--ok-bg);
         border-radius: 9px;
       }
       .step b {
@@ -230,13 +315,14 @@
         font-size: 12px;
         margin: 8px 0 0;
       }
-      @media (max-width: 385px) {
+      @media (max-width: 420px) {
         main {
           padding: 8px;
         }
         nav button {
           font-size: 12px;
           min-height: 33px;
+          padding-inline: 3px;
         }
         #summary strong {
           font-size: 15px;
@@ -249,13 +335,33 @@
           height: 17px;
         }
       }
+      @media (max-width: 360px) {
+        nav button {
+          flex-basis: 30%;
+        }
+      }
       @media (prefers-reduced-motion: no-preference) {
         nav button {
           transition: background 0.18s ease;
         }
       }
+      .seller summary { color: var(--green); }
+      .seller code {
+        display: block;
+        user-select: all;
+        background: var(--panel);
+        padding: 9px;
+        border-radius: 8px;
+        white-space: normal;
+      }
       /*REPORT_CSS*/
     </style>
+    <script>
+      // Match the system until the host sends its explicit theme.
+      document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light";
+    </script>
   </head>
   <body>
     <main>
@@ -274,7 +380,14 @@
           <button data-panel="goods">Покупки</button>
           <button data-panel="path">Проверка</button>
         </nav>
-        <div id="space"><div id="room"></div></div>
+        <div id="space">
+          <div id="compare" role="group" aria-label="Сравнить оформление" hidden>
+            <button id="alternate"></button>
+            <button id="selected">Текущий вид</button>
+          </div>
+          <div id="room"></div>
+          <div id="sofaFit" role="status" hidden></div>
+        </div>
         <div id="illustration" hidden>
           <img
             id="image"
@@ -286,9 +399,11 @@
         <div id="estimate" hidden></div>
         <div id="goods" hidden></div>
         <div id="path" hidden></div>
-        <div id="caption"></div>
-        <div id="summary"></div>
-        <p id="scope" hidden></p>
+        <div id="caption" aria-live="polite"></div>
+        <div id="currentTotals">
+          <div id="summary"></div>
+          <p id="scope" hidden></p>
+        </div>
         <details id="history">
           <summary>История оформления</summary>
           <div id="revisions"></div>
@@ -383,6 +498,7 @@
           item.append(node("small", title), node("strong", sum, cls));
           $("summary").append(item);
         }
+        const sellerUrls = new Map(/*SELLER_URLS*/);
         function shopping(shop) {
           const goods = $("goods");
           goods.replaceChildren();
@@ -416,6 +532,20 @@
               ),
             );
             if (row.note) item.append(node("p", row.note, "detail"));
+            if (row.checked_on) {
+              const date = String(row.checked_on).split("-").reverse().join(".");
+              item.append(node("p", "Цена на " + date + " · Наличие не проверено", "quiet"));
+            }
+            // Chat cards stay offline. Show a selectable URL only for a known catalogue entry.
+            if (row.url && sellerUrls.get(row.id) === row.url) {
+              const seller = node("details", null, "seller");
+              seller.append(
+                node("summary", "Адрес товара у продавца"),
+                node("code", row.url),
+                node("p", "Скопируйте адрес или попросите ссылку у прораба.", "quiet"),
+              );
+              item.append(seller);
+            }
             goods.append(item);
           }
           goods.append(
@@ -551,8 +681,45 @@
           };
           image.src = "data:image/png;base64," + img.blob;
         }
-        function panel(name) {
-          const scene = current.scene;
+        function swatches(s) {
+          $("swatches").replaceChildren();
+          for (const [label, c] of [
+            ["Стена", s?.wall],
+            ["Пол", s?.floor],
+            ["Мебель", (s?.sofa_fit?.fits ?? s?.furniture) && s.sofa],
+          ]) {
+            if (!/^#[a-f0-9]{6}$/i.test(c)) continue;
+            const el = node("i");
+            el.style.backgroundColor = c;
+            el.title = label + " · " + c;
+            $("swatches").append(el);
+          }
+        }
+        function showSofa(fit) {
+          const wrap = $("sofaFit");
+          wrap.hidden = !fit;
+          wrap.replaceChildren();
+          if (!fit) return;
+          wrap.classList.toggle("blocked", !fit.fits);
+          const title = node("strong", fit.name);
+          if (fit.dimensions) {
+            const measure = node("span", fit.dimensions.join(" × ") + " см", "measure");
+            measure.title = "Длина × глубина × высота";
+            measure.setAttribute("aria-label", fit.dimensions.map((n, i) =>
+              ["Длина", "глубина", "высота"][i] + " " + n + " см").join(", "));
+            title.append(" · ", measure);
+          }
+          const status = fit.fits ? "Помещается по габаритам." : "Диван не показан.";
+          wrap.append(title, node("div", [status, fit.message].filter(Boolean).join(" ")));
+        }
+        function panel(name, alternate = false) {
+          const other = current.comparison_scene;
+          const preview = name === "space" && alternate && !$("compare").hidden;
+          const scene = preview ? other.scene : current.scene;
+          $("alternate").setAttribute("aria-pressed", String(preview));
+          $("selected").setAttribute("aria-pressed", String(!preview));
+          $("currentTotals").hidden = preview;
+          swatches(scene);
           const descriptions = {
             space: scene
               ? [
@@ -560,7 +727,15 @@
                   scene.layout === "diagonal"
                     ? "Укладка по диагонали"
                     : "Прямая укладка",
-                  "Поверните схему мышью или пальцем. Предметы и оттенки условны.",
+                  preview
+                    ? other.product
+                      ? "Примерка · " + rub(other.product.price_minor) +
+                        (other.product.checked_on ? " на " + other.product.checked_on : "") +
+                        ". Смета не изменилась. Проверяем габариты, форма и цвет условны."
+                      : "Сравнение на текущих размерах. План и смета не изменились."
+                    : scene.sofa_fit
+                      ? "Поверните схему мышью или пальцем. Форма и оттенки условны."
+                      : "Поверните схему мышью или пальцем. Предметы и оттенки условны.",
                 ].join(" · ")
               : "",
             illustration:
@@ -576,8 +751,13 @@
             btn.setAttribute("aria-pressed", String(active));
           }
           put("caption", descriptions[name]);
-          if (name === "space" && scene && !viewer)
-            viewer = window.mountRoom($("room"), scene);
+          if (name === "space" && scene) {
+            viewer ??= window.mountRoom($("room"), current.scene, other?.scene);
+            viewer.compare(preview);
+            showSofa(viewer.sofaFit);
+          } else {
+            showSofa(null);
+          }
           if (name === "illustration" && current.render?.state === "ready")
             loadImage();
         }
@@ -608,27 +788,19 @@
               .filter(Boolean)
               .join(" · "),
           );
-          $("swatches").replaceChildren();
-          for (const [label, c] of [
-            ["Стена", s?.wall],
-            ["Пол", s?.floor],
-            ["Мебель", s?.furniture && s.sofa],
-          ]) {
-            if (!/^#[a-f0-9]{6}$/i.test(c)) continue;
-            const el = node("i");
-            el.style.backgroundColor = c;
-            el.title = label + " · " + c;
-            $("swatches").append(el);
-          }
+          const other = v.comparison_scene;
+          $("compare").hidden = !(s && other?.scene && known(other.revision));
+          put("alternate", other?.product ? "Примерка" : other ? "Вариант №" + other.revision : "");
           $("summary").replaceChildren();
           const total = v.quote ? v.quote.grand_total_minor : v.total_minor;
-          money(v.quote ? "Предварительно" : "Учебная смета", rub(total));
-          money("Бюджет", rub(v.budget_minor));
+          const furniture = v.quote?.furniture_minor > 0;
+          money(furniture ? "Всего с мебелью" : v.quote ? "Предварительно" : "Учебная смета", rub(total));
+          money(furniture ? "Бюджет ремонта" : "Бюджет", rub(v.budget_minor));
           const repair = v.quote ? v.quote.total_minor : total;
           if (known(repair) && known(v.budget_minor)) {
             const delta = v.budget_minor - repair;
             money(
-              delta < 0 ? "Не хватает" : "Остаток",
+              (delta < 0 ? "Не хватает" : "Остаток") + (furniture ? " на ремонт" : ""),
               rub(Math.abs(delta)),
               delta < 0 ? "warn" : "good",
             );
@@ -675,6 +847,9 @@
           window.StudioReport.room($("estimate"), v);
           shopping(v.shopping);
           report(v);
+          if (other?.product && s) return panel("space", true);
+          if (["space", "illustration", "estimate", "goods", "path"].includes(v.panel))
+            return panel(!s && v.panel === "space" ? "path" : v.panel);
           panel(
             !s
               ? "path"
@@ -685,6 +860,8 @@
                   : "space",
           );
         }
+        $("alternate").onclick = () => current && panel("space", true);
+        $("selected").onclick = () => current && panel("space");
         for (const btn of document.querySelectorAll("[data-panel]"))
           btn.onclick = () => {
             if (current) panel(btn.dataset.panel);
@@ -694,6 +871,16 @@
             message("Ответ от чата пока не получен. Переоткройте просмотр."),
           12000,
         );
+        let hostTheme;
+        const scheme = matchMedia("(prefers-color-scheme: dark)");
+        function applyTheme(context) {
+          const value = context?.theme;
+          if (value === "dark" || value === "light") hostTheme = value;
+          document.documentElement.dataset.theme =
+            hostTheme ?? (scheme.matches ? "dark" : "light");
+        }
+        const systemChanged = () => applyTheme();
+        scheme.addEventListener("change", systemChanged);
         function receive(event) {
           const m = event.data;
           if (
@@ -706,6 +893,7 @@
           if (m.method === "ui/resource-teardown") {
             clearTimeout(timeout);
             observer.disconnect();
+            scheme.removeEventListener("change", systemChanged);
             clear();
             ready = false;
             window.removeEventListener("message", receive);
@@ -720,10 +908,15 @@
               return;
             }
             if (event.origin && event.origin !== "null") origin = event.origin;
+            applyTheme(m.result.hostContext);
             ready = true;
             canRead = Boolean(m.result.hostCapabilities?.serverResources);
             send({ method: "ui/notifications/initialized" });
             observer.observe(document.querySelector("main"));
+            return;
+          }
+          if (m.method === "ui/notifications/host-context-changed") {
+            applyTheme(m.params);
             return;
           }
           if (m.method === "ui/notifications/tool-result") {

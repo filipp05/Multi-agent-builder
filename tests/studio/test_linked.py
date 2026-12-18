@@ -524,3 +524,60 @@ def test_provisional_late_delivery_is_visible_in_chat_without_promising_a_date(t
         )
         assert "по прогнозу" in " ".join(card["studio_conclusion"]["details"]).lower()
         assert "Опоздание — 4 дня." in " ".join(card["studio_conclusion"]["details"])
+
+
+def test_preview_is_read_only_with_current_dimensions_and_no_shopping_metadata(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        base = create(c, "Гостиная")
+        paper = act(c, base, "product", "paper-leaves")
+        snapshot = paper["comparison_scene"]
+        assert snapshot["revision"] == 1
+        assert snapshot["scene"]["length"] == 5
+        assert not snapshot["scene"]["wallpaper"]
+        assert "products" not in snapshot["scene"] and "description" not in snapshot["scene"]
+        read = c.get(ROOM + "/" + paper["id"]).json()
+        for key in ("quote", "version", "comparison_scene", "active_revision"):
+            assert read[key] == paper[key]
+        restored = act(c, paper, "restore", "1")
+        assert restored["comparison_scene"]["revision"] == paper["active_revision"]
+        assert restored["comparison_scene"]["scene"]["wallpaper"]
+
+
+def test_comparison_ignores_metadata_colour_case_and_hidden_furniture():
+    from app.studio.service import comparison_scene
+
+    finish = Finish(furniture=False).model_dump()
+    scene = dict(finish, length=6, width=4, height=3, openings=0, kind="living")
+    old = dict(finish, wall=finish["wall"].upper(), description="draft", sofa="#999999")
+    versions = [{"revision": 2, "finish": finish}, {"revision": 1, "finish": old}]
+    assert comparison_scene(None, versions) is None
+    assert comparison_scene(scene, versions) is None
+    old["layout"] = "diagonal"
+    assert comparison_scene(scene, versions)["scene"]["length"] == 6
+
+
+def test_status_skips_basket_previews_and_keeps_current_totals(tmp_path, monkeypatch):
+    from app.studio.connector import call
+
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        s = create(c, "Гостиная")
+        studio = c.app.state.studio
+        calls = []
+        original = studio.basket_options
+
+        def track(owner, state):
+            calls.append(state["version"])
+            return original(owner, state)
+
+        monkeypatch.setattr(studio, "basket_options", track)
+        def read(name):
+            result = c.portal.call(call, studio, "local", name, {"room_id": s["id"]})
+            return result["structuredContent"]
+
+        for _ in range(2):
+            status = read("room_status")
+            assert "basket_options" not in status and status["quote"] == s["quote"]
+            assert status["studio_conclusion"] == s["studio_conclusion"]
+        assert not calls
+        assert read("show_room")["basket_options"]["baskets"]
+        assert calls == [s["version"]]

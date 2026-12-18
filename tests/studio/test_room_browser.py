@@ -142,3 +142,83 @@ def test_svg_no_webgl_safe_inputs_and_pinch(page):
     assert mount(page, wallpaper=True, kind="bedroom") == "svg"
     assert page.locator("svg").count() == 1
     assert page.locator("polygon").count() > 90
+
+
+def test_sofa_webgl_uses_product_size_and_never_shrinks_an_oversized_purchase(page):
+    room = {"length": 1.5, "width": 2.2, "height": 2.5, "kind": "bedroom"}
+    fit = {"dimensions_cm": [215, 90, 85], "fits": True, "wall_axis": "width"}
+    # Inspect the final world-space bounding box, including parent transforms.
+    page.evaluate("""() => {
+        const add = RoomThree.Group.prototype.add;
+        window.parts = [];
+        RoomThree.Group.prototype.add = function (object) {
+            if (object.geometry instanceof RoomThree.RoundedBoxGeometry) parts.push(object);
+            return add.call(this, object);
+        };
+    }""")
+    assert mount(page, **room, sofa_fit=fit) == "webgl"
+    original = snapshot(page)
+    bounds = page.evaluate("""() => {
+        const extents = parts.map(p => {
+            p.geometry.computeBoundingBox();
+            return p.geometry.boundingBox.clone().applyMatrix4(p.matrixWorld);
+        });
+        return ['x', 'y', 'z'].map(axis => [
+          Math.min(...extents.map(b => b.min[axis])),
+          Math.max(...extents.map(b => b.max[axis]))
+        ]).flat();
+    }""")
+    assert bounds == pytest.approx([-1.075, 1.075, 0, 0.85, -0.75, 0.15], abs=1e-5)
+    assert (
+        mount(
+            page,
+            length=2.2,
+            width=1.5,
+            height=2.5,
+            sofa_fit={**fit, "wall_axis": "length"},
+        )
+        == "webgl"
+    )
+    assert snapshot(page) == original
+    for dimensions in ([170, 90, 85], [215, 60, 85], [215, 90, 70]):
+        mount(page, **room, sofa_fit={**fit, "dimensions_cm": dimensions})
+        assert snapshot(page) != original
+    mount(page, length=2.2, width=1.5, height=2.5, furniture=False)
+    empty = snapshot(page)
+    assert empty != original
+    for invalid in (
+        {"fits": False},
+        {"dimensions_cm": [221, 90, 85]},
+        {"dimensions_cm": [215, 151, 85]},
+        {"dimensions_cm": [215, 90, 251]},
+        {"dimensions_cm": [215, -10, 85]},
+        {"dimensions_cm": ["bad"]},
+    ):
+        mount(page, **room, sofa_fit={**fit, **invalid})
+        assert snapshot(page) == empty
+
+
+def test_sofa_svg_uses_same_projection_and_wall_for_both_scenes(page):
+    page.evaluate("HTMLCanvasElement.prototype.getContext = () => null")
+    fit = {"wall_axis": "width", "fits": True, "dimensions_cm": [200, 80, 90]}
+    spec = {
+        "length": 1.5,
+        "width": 2.5,
+        "height": 2.4,
+        "sofa": "#decaff",
+        "sofa_fit": fit,
+    }
+    page.evaluate(
+        """s => { window.view = mountRoom(document.getElementById("room"), s,
+          {...s, wallpaper:true, sofa_fit:{...s.sofa_fit, fits:false}}); }""",
+        spec,
+    )
+    svg = page.locator("svg")
+    assert "2.5 × 1.5" in svg.get_attribute("aria-label")
+    sofa = svg.locator('polygon[fill="#decaff"]')
+    assert sofa.count() > 0
+    before = svg.inner_html()
+    page.evaluate("view.compare(true)")
+    assert sofa.count() == 0
+    page.evaluate("view.compare(false)")
+    assert svg.inner_html() == before

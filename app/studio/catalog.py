@@ -58,9 +58,43 @@ def _rolls(product, span, height):
     )
 
 
+def sofa_fit(scene, product):
+    length, width, height = (
+        int(Decimal(str(scene[k])) * 100) for k in ("length", "width", "height")
+    )
+    wall, side = max(length, width), min(length, width)
+    w, d, h = product["dimensions_cm"]
+    margins = (wall - w, side - d, height - h)
+    missing = [
+        f"{label} {-margin} см"
+        for label, margin in zip(
+            ("по длине стены", "по глубине", "по высоте"), margins, strict=True
+        )
+        if margin < 0
+    ]
+    message = (
+        "Не хватает " + ", ".join(missing) + "."
+        if missing
+        else f"Вдоль стены останется {wall - w} см, перед диваном {side - d} см. Двери, проходы и выступы проверьте отдельно."
+    )
+    return {
+        "name": product["name"],
+        "dimensions_cm": [w, d, h],
+        "fits": not missing,
+        "wall_axis": "length" if length >= width else "width",
+        "clearance_cm": max(0, side - d),
+        "message": message,
+    }
+
+
 def _quantity(product, scene):
     kind = product["category"]
     if kind == "sofa":
+        dims = {k: _metres(scene, k) for k in ("length", "width", "height")}
+        if all(dims.values()):
+            fit = sofa_fit(dims, product)
+            if not fit["fits"]:
+                return None, fit["message"] + " Уберите диван или выберите другой."
         return 1, "Отдельная покупка. Проверьте габариты, проходы и место в комнате."
     length, width = _metres(scene, "length"), _metres(scene, "width")
     if length is None or width is None:
@@ -121,7 +155,9 @@ def shopping(scene: dict) -> dict:
         stock = product.get("sale_rolls_at_capture")
         if stock is not None and quantity is not None and quantity > stock:
             total = None
-            note += f" Нужно {quantity} рул., на распродаже было {stock}. Уточните цену всей партии."
+            note += (
+                f" Нужно {quantity} рул., на распродаже было {stock}. Уточните цену всей партии."
+            )
             warnings.append(note)
         items.append(
             {**deepcopy(product), "quantity": quantity, "total_minor": total, "note": note}

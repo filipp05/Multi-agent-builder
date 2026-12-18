@@ -35,7 +35,12 @@ class Measurements:
         self.calls += 1
         source = request.data["inputs"][0]
         assert source["text"] == CREATE["text"]
-        values = {"length_m": "5", "width_m": "4", "height_m": "2.7", "openings_m2": "3"}
+        values = {
+            "length_m": "5",
+            "width_m": "4",
+            "height_m": "2.7",
+            "openings_m2": "3",
+        }
         facts = [
             {
                 "field_path": "room." + key,
@@ -110,10 +115,19 @@ def test_mcp_discovery_and_widget_require_the_correct_identity(client):
     assert {"tools", "resources"} <= init["capabilities"].keys()
     tools = rpc(client, "tools/list", headers=SERVICE)["result"]["tools"]
     by_name = {item["name"]: item for item in tools}
-    assert {"new_room", "change_room", "apartment", "products", "show_room"} <= by_name.keys()
+    assert {
+        "new_room",
+        "change_room",
+        "apartment",
+        "products",
+        "show_room",
+    } <= by_name.keys()
     assert by_name["show_room"]["annotations"]["readOnlyHint"]
     assert not by_name["change_room"]["annotations"]["readOnlyHint"]
-    uri = by_name["change_room"]["_meta"]["ui"]["resourceUri"]
+    assert {n for n, t in by_name.items() if "_meta" in t} == {"show_room", "apartment"}
+    for name in ("room_status", "list_rooms"):
+        assert by_name[name]["annotations"]["readOnlyHint"]
+    uri = by_name["show_room"]["_meta"]["ui"]["resourceUri"]
     assert uri in [
         r["uri"] for r in rpc(client, "resources/list", headers=SERVICE)["result"]["resources"]
     ]
@@ -124,7 +138,9 @@ def test_mcp_discovery_and_widget_require_the_correct_identity(client):
     assert SERVICE["x-service-key"] not in page["text"]
     assert (
         client.post(
-            "/mcp", headers=SERVICE, json={"jsonrpc": "2.0", "method": "notifications/initialized"}
+            "/mcp",
+            headers=SERVICE,
+            json={"jsonrpc": "2.0", "method": "notifications/initialized"},
         ).status_code
         == 202
     )
@@ -141,7 +157,9 @@ def test_mcp_discovery_and_widget_require_the_correct_identity(client):
         for method in ("tools/call", "resources/read"):
             assert (
                 client.post(
-                    "/mcp", headers=headers, json={"jsonrpc": "2.0", "method": method, "id": 1}
+                    "/mcp",
+                    headers=headers,
+                    json={"jsonrpc": "2.0", "method": method, "id": 1},
                 ).status_code
                 == 403
             )
@@ -159,7 +177,9 @@ def test_mcp_owner_isolation_and_idempotent_versioned_changes(client):
     assert tool(client, "apartment", headers=OTHER_CHAT)["rooms"] == []
     assert client.get("/studio/api", headers=WEB).json()["rooms"] == []
     assert client.get(f"{ROOMS}/{rid}", headers=WEB).status_code == 404
-    assert client.get(f"{ROOMS}/{rid}/baskets?version=1&run=unknown", headers=WEB).status_code == 404
+    assert (
+        client.get(f"{ROOMS}/{rid}/baskets?version=1&run=unknown", headers=WEB).status_code == 404
+    )
     save = {"action_id": "save", "version": 1, "key": "0" * 64, "run": "other"}
     assert client.post(f"{ROOMS}/{rid}/baskets", json=save, headers=WEB).status_code == 404
     assert client.post(f"{ROOMS}/{rid}/baskets", json=save, headers=CHAT).status_code == 403
@@ -174,14 +194,14 @@ def test_mcp_owner_isolation_and_idempotent_versioned_changes(client):
     }
     tool(client, "change_room", cmd, OTHER_CHAT, error=True)
     tool(client, "change_room", {**cmd, "owner": "alice"}, OTHER_CHAT, error=True)
-    assert tool(client, "show_room", {"room_id": rid}) == room
+    assert tool(client, "room_status", {"room_id": rid}) == room
     updated = tool(client, "change_room", cmd)
     assert updated["version"] == 2 and updated["scene"]["products"] == ["oak-natural"]
     assert updated["shopping"]["items"][0]["quantity"] == 12
     assert tool(client, "change_room", cmd) == updated
     tool(client, "change_room", {**cmd, "action_id": "stale"}, error=True)
     tool(client, "change_room", {**cmd, "version": 2, "target": "oak-smoke"}, error=True)
-    assert tool(client, "show_room", {"room_id": rid}) == updated
+    assert tool(client, "room_status", {"room_id": rid}) == updated
     assert len(tool(client, "apartment")["rooms"]) == 1
 
 
@@ -203,7 +223,7 @@ def test_mcp_null_optionals_match_omitted_fields_on_retry(client, optional):
         {**cmd, "action_id": "new", "action": "product", "target": None, "version": 2},
         error=True,
     )
-    assert tool(client, "show_room", {"room_id": rid}) == rendered
+    assert tool(client, "room_status", {"room_id": rid}) == rendered
 
 
 def test_mcp_render_is_idempotent_and_image_access_requires_owner_and_room(client):
@@ -220,7 +240,11 @@ def test_mcp_render_is_idempotent_and_image_access_requires_owner_and_room(clien
     assert rpc(client, "resources/read", {"uri": uri}, OTHER_CHAT)["error"]["code"] == -32002
     assert client.get(f"{ROOMS}/{rid}/images/{key}", headers=WEB).status_code == 404
     other = tool(client, "new_room", {**CREATE, "action_id": "second"})["id"]
-    for wrong in (uri.replace(rid, other), uri.replace(key, "0" * 64), "studio://images/other.png"):
+    for wrong in (
+        uri.replace(rid, other),
+        uri.replace(key, "0" * 64),
+        "studio://images/other.png",
+    ):
         assert rpc(client, "resources/read", {"uri": wrong})["error"]["code"] == -32002
 
 
@@ -254,7 +278,9 @@ def test_studio_owner_and_version_checks_include_images_and_command_retries(clie
     assert client.post(path, headers=WEB, json={**cmd, "action_id": "stale"}).status_code == 409
     assert (
         client.post(
-            path, headers=WEB, json={**cmd, "version": 2, "action": "restore", "target": "1"}
+            path,
+            headers=WEB,
+            json={**cmd, "version": 2, "action": "restore", "target": "1"},
         ).status_code
         == 409
     )
@@ -266,3 +292,44 @@ def test_studio_owner_and_version_checks_include_images_and_command_retries(clie
     uri = f"studio://images/{rid}/{key}.png"
     assert rpc(client, "resources/read", {"uri": uri})["error"]["code"] == -32002
     assert client.get(path, headers=WEB).json() == ready
+
+
+def test_mcp_one_presentation_for_a_multi_step_turn(client):
+    tools = rpc(client, "tools/list", headers=SERVICE)["result"]["tools"]
+    visible = {t["name"] for t in tools if t.get("_meta", {}).get("ui")}
+    opened = []
+
+    def step(name, /, **args):
+        if name in visible:
+            opened.append(name)
+        return tool(client, name, args)
+
+    room = step("new_room", **CREATE)
+    rid = room["id"]
+    assert step("list_rooms")["rooms"] == [
+        {"id": rid, "version": 1, "name": CREATE["name"], "kind": "living"}
+    ]
+    assert tool(client, "list_rooms", headers=OTHER_CHAT)["rooms"] == []
+    assert tool(client, "room_status", {"room_id": rid}, OTHER_CHAT, error=True)
+    state = step("room_status", room_id=rid)
+    changed = step(
+        "change_room",
+        room_id=rid,
+        version=state["version"],
+        action_id="paper",
+        action="product",
+        target="paper-leaves",
+    )
+    assert changed["version"] == 2 and changed["scene"]["wallpaper"]
+    assert "comparison_scene" not in changed
+    assert step("room_status", room_id=rid) == changed
+    assert not opened
+    card = step("show_room", room_id=rid)
+    assert opened == ["show_room"]
+    assert "show_room" in room["view_hint"] and "show_room" in changed.pop("view_hint")
+    assert "view_hint" not in card
+    assert all(card[key] == value for key, value in changed.items())
+    assert card["comparison_scene"]["revision"] == 1
+    assert not card["comparison_scene"]["scene"]["wallpaper"]
+    assert client.app.state.studio.model.calls == 1
+    assert not client.app.state.studio.images.calls

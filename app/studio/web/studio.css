@@ -210,7 +210,21 @@ small {
 }
 #visual input {
   font-size: 12px;
-  max-width: 260px;
+  max-width: min(100%, 260px);
+}
+.photo-preview,
+.photo-options {
+  margin: 12px 0;
+}
+.photo-preview img {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #f2f2eb;
+}
+.photo-options small {
+  flex-basis: 100%;
 }
 #history {
   padding: 14px 0;

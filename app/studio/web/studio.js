@@ -31,6 +31,7 @@ let room,
   epoch = 0,
   flash,
   selectedFile = "",
+  photoLoading = false,
   group = "Все",
   stageKey = "";
 function add(root, tag, text = "", cls = "") {
@@ -204,7 +205,7 @@ async function act(action, extra = {}) {
     if (["edit", "answer", "style"].includes(action)) $("message").value = "";
     if (action === "render") {
       tab = "Фото";
-      selectedFile = "";
+      if (result.render?.state === "ready") selectedFile = "";
     } else if (["restore", "style", "product", "choose"].includes(action)) {
       tab = "3D";
       selectedFile = "";
@@ -223,6 +224,112 @@ async function act(action, extra = {}) {
     if (location.hash === "#" + id) checkLater();
   }
 }
+// Re-encode pixels locally. No original file, filename or EXIF is sent to Studio.
+async function productPhoto(file) {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10000000)
+    throw Error("Выберите JPG, PNG или WebP до 10 МБ.");
+  const image = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    let scale = Math.min(1, 1280 / Math.max(image.width, image.height));
+    for (let i = 0; i < 6; i++, scale *= 0.75) {
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const data = canvas.toDataURL("image/png");
+      // Together with a 3D snapshot and JSON this fits the 5 MB proxy limit.
+      if (data.startsWith("data:image/png;base64,") && data.length <= 1600000) return data;
+    }
+    throw Error("Не удалось уменьшить фото. Попробуйте другое.");
+  } finally {
+    image.close();
+  }
+}
+
+function photoControls(panel, r) {
+  const options = r.image_options || [];
+  const ready = r.render?.state === "ready";
+  const pending = r.render?.state === "pending";
+  const fit = r.scene.sofa_fit;
+  if (fit?.message) note(panel, fit.message, fit.fits ? "muted" : "warn");
+  if (r.render?.error) note(panel, r.render.error, "warn");
+  if (ready && tab !== "Фото")
+    button(panel, "Открыть готовую иллюстрацию", () => {
+      tab = "Фото";
+      media(r);
+    });
+  if (!pending && options.length && (!ready || options.length > 1)) {
+    const saved = add(panel, "div", "", "row photo-options");
+    add(saved, "small", "Сохранённые фото · бесплатно");
+    let index = 0;
+    for (const item of options) {
+      const current = item.id === r.render?.id;
+      const title = item.has_reference ? "Примерка " + ++index : "Без фото товара";
+      const choice = button(saved, title, () => {
+        if (current) {
+          tab = "Фото";
+          media(r);
+        } else act("render", { target: "photo:" + item.id });
+      }, current ? "on" : "");
+      choice.disabled = (current && tab === "Фото") || active(r);
+    }
+  }
+  if (pending) return note(panel, "Дизайнер готовит изображение…");
+  if (!r.images_available)
+    return note(panel, "Для генерации фото нужен ключ Gemini на сервере.");
+  if (fit && !fit.fits) return;
+  if (active(r)) return note(panel, "Примерка станет доступна после расчёта.");
+  const extra = box(panel, "Примерить товар по фото", !!selectedFile || photoLoading);
+  note(extra, "Выберите снимок одного предмета без людей и личных данных. JPG, PNG или WebP до 10 МБ. Примерка не меняет размеры, покупки и смету.");
+  const file = add(extra, "input");
+  file.type = "file";
+  file.accept = "image/png,image/jpeg,image/webp";
+  file.setAttribute("aria-label", "Фото товара");
+  file.disabled = photoLoading;
+  file.onchange = async () => {
+    const candidate = file.files[0];
+    if (!candidate || busy || photoLoading) return;
+    selectedFile = "";
+    photoLoading = true;
+    const seq = epoch;
+    media(r);
+    try {
+      const data = await productPhoto(candidate);
+      if (epoch === seq && room === r) selectedFile = data;
+    } catch (e) {
+      if (epoch === seq) warn(e.name === "Error" ? e.message : "Не удалось открыть изображение.");
+    } finally {
+      photoLoading = false;
+      if (room && location.hash === "#" + room.id) media(room);
+    }
+  };
+  if (photoLoading) return note(extra, "Подготавливаем фото на устройстве…");
+  if (selectedFile) {
+    const preview = add(extra, "div", "", "row photo-preview");
+    const image = add(preview, "img");
+    image.src = selectedFile;
+    image.alt = "Выбранное фото товара";
+    button(preview, "Убрать фото", () => {
+      selectedFile = "";
+      media(r);
+    });
+  }
+  if (!selectedFile && options.some((item) => !item.has_reference)) return;
+  const title = selectedFile
+    ? "Примерить по фото · платный вызов Gemini"
+    : options.length || r.render?.has_reference
+      ? "Создать без фото товара · платный вызов Gemini"
+      : "Создать фото · платный вызов Gemini";
+  const payload = [selectedFile && "фото товара", "описание комнаты", scene && "кадр 3D"];
+  note(panel, "По кнопке в Gemini отправим " + payload.filter(Boolean).join(", ") + ". Повтор того же варианта бесплатный.");
+  button(panel, title, () => {
+    const snapshot = scene?.snapshot() || "";
+    if (snapshot.length > 3200022) return warn("Снимок слишком большой. Уменьшите окно.");
+    act("render", { snapshot, reference: selectedFile, target: selectedFile ? "" : "base" });
+  }, "primary");
+}
+
 function media(r) {
   const tabs = $("tabs");
   tabs.replaceChildren();
@@ -298,62 +405,7 @@ function media(r) {
       ? "Фото предыдущей версии. Для новой отделки запустите генерацию."
       : "Мебель условная. Точное положение окон и дверей не задано.",
   );
-  if (r.render?.error) note(panel, r.render.error, "warn");
-  if (!r.images_available)
-    note(panel, "Для генерации фото нужен ключ Gemini на сервере.");
-  else if (r.render?.state === "pending")
-    note(panel, "Дизайнер готовит изображение…");
-  else if (r.render?.state === "ready")
-    button(panel, "Открыть готовую иллюстрацию", () => {
-      tab = "Фото";
-      media(r);
-    });
-  else {
-    const extra = box(panel, "Добавить свой референс для Gemini");
-    note(
-      extra,
-      "Прикрепите PNG до 2,4 МБ, который можно отправить в Gemini. Избегайте личных данных. Будут отправлены также описание сцены, кадр 3D при наличии и предыдущий рендер.",
-    );
-    const file = add(extra, "input");
-    file.type = "file";
-    file.accept = "image/png";
-    file.onchange = async () => {
-      selectedFile = "";
-      const f = file.files[0];
-      if (!f) return;
-      if (f.type !== "image/png" || f.size > 2400000) {
-        warn("Нужен PNG до 2,4 МБ");
-        file.value = "";
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (room === r) {
-          selectedFile = reader.result;
-          media(r);
-        }
-      };
-      reader.readAsDataURL(f);
-    };
-    if (selectedFile)
-      button(panel, "Убрать референс", () => {
-        selectedFile = "";
-        media(r);
-      });
-    button(
-      panel,
-      "Создать фото · платный вызов Gemini",
-      () => {
-        const snapshot = scene?.snapshot() || "";
-        if (snapshot.length > 3300000) {
-          warn("Снимок слишком большой. Уменьшите окно.");
-          return;
-        }
-        act("render", { snapshot, reference: selectedFile });
-      },
-      "primary",
-    );
-  }
+  photoControls(panel, r);
   add(h, "small", "Версии интерьера · " + r.versions.length);
   for (const v of r.versions) {
     const selected = v.revision === r.active_revision;
@@ -674,6 +726,10 @@ function basketStatus(data) {
 }
 function render(data) {
   const previous = room;
+  if (previous?.id !== data.id || previous?.active_revision !== data.active_revision ||
+      previous?.brief_version !== data.brief_version ||
+      (previous?.render?.state === "pending" && data.render?.state === "ready"))
+    selectedFile = "";
   room = data;
   switchPage("workspace");
   basketStatus(data);

@@ -9,22 +9,37 @@
   const colour = (s, fallback) => (typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s) ? s : fallback);
   const initial = () => ({ yaw: 0.65, pitch: 0.51, zoom: 1 });
 
-  function readScene(data) {
+  // A selected product replaces all illustrative furniture, including a bedroom's bed.
+  // Never squeeze it into a smaller room, even on stale or malformed input.
+  function readSofa(fit, x, z, h) {
+    if (fit == null) return null;
+    const cm = fit.dimensions_cm;
+    const valid = Array.isArray(cm) && cm.length === 3 && cm.every((n) => Number.isFinite(n) && n > 0);
+    const fits = valid && cm[0] / 100 <= x && cm[1] / 100 <= z && cm[2] / 100 <= h;
+    return {
+      name: fit.name || 'Диван',
+      dimensions: valid ? cm : null,
+      fits: fit.fits === true && fits,
+      message: !fits && fit.fits !== false ? 'Перепроверьте размеры комнаты и дивана.' : fit.message,
+    };
+  }
+
+  function readScene(data, alignLongWall) {
     const length = size(data.length, 5);
     const width = size(data.width, 4);
     // Keep wallpaper on the longest wall used by the shop quote.
-    const flip = data.wallpaper === true && width > length;
+    const flip = alignLongWall && width > length;
+    const x = flip ? width : length, z = flip ? length : width, h = size(data.height, 2.7);
+    const fit = readSofa(data.sofa_fit, x, z, h);
     return {
-      x: flip ? width : length,
-      z: flip ? length : width,
-      h: size(data.height, 2.7),
+      x, z, h, fit,
       wall: colour(data.wall, '#969e7e'),
       floor: colour(data.floor, '#d7ad79'),
       sofa: colour(data.sofa, '#f3e7d5'),
       paper: data.wallpaper === true,
       bedroom: data.kind === 'bedroom',
       diagonal: data.layout === 'diagonal',
-      furniture: data.furniture !== false,
+      furniture: fit ? fit.fits : data.furniture !== false,
     };
   }
 
@@ -161,7 +176,34 @@
     }
   }
 
+  // The same measured envelope in both renderers. y is the base of each part.
+  // z starts at the wall. Only the proportions of the upholstery are illustrative.
+  function sofaParts(s) {
+    const [w, d, h] = s.fit.dimensions.map((cm) => cm / 100);
+    const parts = [];
+    function part(x, y, z, width, height, depth, colour = s.sofa) {
+      parts.push([x * w, y * h, z * d - s.z / 2, width * w, height * h, depth * d, colour]);
+    }
+    part(0, .13, .50, .98, .21, 1);
+    part(0, .34, .09, .98, .61, .18);
+    for (const sign of [-1, 1]) {
+      for (const z of [.12, .88]) part(sign * .43, 0, z, .045, .13, .09, '#714529');
+      part(sign * .455, .13, .51, .09, .55, .98);
+      part(sign * .204, .34, .59, .405, .18, .82);
+      part(sign * .204, .52, .28, .405, .48, .2);
+      part(sign * .32, .52, .48, .17, .36, .19, sign > 0 ? '#546948' : '#c56d41');
+    }
+    return parts;
+  }
+
   function furnish(T, add, s, floorGroup) {
+    if (s.fit) {
+      for (const [x, y, z, w, h, d, colour] of sofaParts(s)) {
+        const radius = Math.min(.075, .38 * Math.min(w, h, d));
+        add(floorGroup, new T.RoundedBoxGeometry(w, h, d, 2, radius), colour, x, y + h / 2, z);
+      }
+      return;
+    }
     const wood = '#975d3e',
       cream = '#fff2d6',
       rust = '#c56d41',
@@ -299,17 +341,20 @@
       wall.translateZ(-(side % 2 === 0 ? s.z : s.x) / 2);
       scene.add(wall);
       walls.push(wall);
-      const finish = side === 0 ? s.wall : '#f5ecde';
+      // The other three walls remain painted when the feature wall has paper.
+      const finish = side === 0 || s.paper ? s.wall : '#f5ecde';
       box(wall, 0, s.h / 2, -0.051, long + 0.14, s.h, 0.1, finish).castShadow = false;
-      box(wall, 0, 0.068, 0.015, long, 0.135, 0.034, '#fdf7eb').castShadow = false;
+      if (!s.fit?.fits) {
+        box(wall, 0, 0.068, 0.015, long, 0.135, 0.034, '#fdf7eb').castShadow = false;
+      }
       box(wall, 0, s.h + 0.014, -0.051, long + 0.14, 0.032, 0.11, '#fdf7eb').castShadow = false;
       if (side === 0 && s.paper) {
         const map = bitmap(512, leaves);
         map.repeat.set(s.x / 2.5, s.h / 2.5);
         add(wall, new T.PlaneGeometry(s.x, s.h), { map }, 0, s.h / 2, 0.001).castShadow = false;
       }
-      if (side === 0 && s.furniture) {
-        const f = Math.min(1, s.h / 2.55, s.x / 3);
+      const f = Math.min(1, s.h / 2.55, s.x / 3);
+      if (side === 0 && s.furniture && (!s.fit || s.fit.dimensions[2] / 100 < 1.2 * f)) {
         box(wall, 0, 1.746 * f, 0.052, 1.317 * f, 0.98 * f, 0.07, '#935f40');
         add(wall, new T.PlaneGeometry(1.25 * f, 0.92 * f), { map: bitmap(512, poster) }, 0, 1.746 * f, 0.09);
       }
@@ -350,19 +395,26 @@
     };
   }
 
-  function webgl(canvas, gl, s) {
+  function webgl(canvas, gl) {
     const T = RoomThree;
     const renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
-    const world = createWorld(T, s);
+    // A card owns at most two scenes. Build the alternate only on the first comparison.
+    const worlds = new Map();
+    let world;
     const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
     let W = 0,
       H = 0;
     return {
-      draw(width, height, state) {
+      draw(width, height, state, s) {
+        if (!worlds.has(s)) worlds.set(s, createWorld(T, s));
+        if (world !== worlds.get(s)) {
+          world = worlds.get(s);
+          renderer.shadowMap.needsUpdate = true;
+        }
         if (width !== W || height !== H) {
           W = width;
           H = height;
@@ -386,7 +438,8 @@
         renderer.render(world.scene, camera);
       },
       dispose() {
-        world.dispose();
+        for (const entry of worlds.values()) entry.dispose();
+        worlds.clear();
         renderer.dispose();
         if (!gl.isContextLost()) renderer.forceContextLoss();
       },
@@ -395,7 +448,7 @@
 
   // SVG is also used after a lost WebGL context. Only known numeric and colour
   // attributes are emitted. Coordinates use the same camera as the WebGL room.
-  function svgView(svg, s) {
+  function svgView(svg) {
     function path(d, fill, stroke = '#47352840') {
       const el = document.createElementNS(svg.namespaceURI, 'polygon');
       el.setAttribute('points', d.join(' '));
@@ -405,7 +458,7 @@
       svg.appendChild(el);
     }
     return {
-      draw(w, h, state) {
+      draw(w, h, state, s) {
         svg.replaceChildren();
         const { sx, cz, up, level, px } = frame(s, state, w, h);
         function point(x, y, z) {
@@ -450,8 +503,8 @@
         block(0, -0.14, 0, s.x, 0.14, s.z, s.floor);
         const X = (-Math.sign(sx) * s.x) / 2,
           Z = (-Math.sign(cz) * s.z) / 2;
-        block(X, 0, 0, 0.055, s.h, s.z, '#eee4d6');
-        block(0, 0, Z, s.x, s.h, 0.055, cz < 0 ? '#f8f2e7' : s.paper ? '#e4d7b6' : s.wall);
+        block(X, 0, 0, 0.055, s.h, s.z, s.paper ? s.wall : '#eee4d6');
+        block(0, 0, Z, s.x, s.h, 0.055, s.paper ? (cz < 0 ? s.wall : '#e4d7b6') : (cz < 0 ? '#f8f2e7' : s.wall));
         const run = s.diagonal ? s.x : 0;
         const count = clamp(Math.round((s.z + run) / (s.diagonal ? 0.28 : 0.2)), 5, 75);
         for (let i = 1; i < count; i++) {
@@ -484,7 +537,11 @@
             }
           }
         }
-        if (s.furniture) {
+        const depth = ([x, y, z]) => sx * x + cz * z + y * up;
+        if (s.fit?.fits) {
+          const parts = sofaParts(s).sort((a, b) => depth(a) - depth(b));
+          for (const part of parts) block(...part);
+        } else if (s.furniture) {
           const k = Math.min(1, s.x / 4.55, s.z / 3.45, s.h / 2.55);
           const items = s.bedroom
             ? [
@@ -511,7 +568,6 @@
             [1.75, 1.43, 0.62, 0.46, 0.39, 0.46, '#fff0c1'],
           );
           if (cz > 0.01) items.push([0, 1.24, 0.05, 1.26, 0.93, 0.055, '#c79c70']);
-          const depth = ([x, y, z]) => sx * x + cz * z + y * up;
           items.sort((a, b) => depth(a) - depth(b));
           block(0, 0.01, 1.71 * k - s.z / 2, 3.43 * k, 0.01, 2.52 * k, '#ebd7b6');
           for (const [x, y, z, a, b, c, f] of items)
@@ -522,9 +578,15 @@
     };
   }
 
-  window.mountRoom = (container, data = {}) => {
+  window.mountRoom = (container, data = {}, alternate = null) => {
     mounted.get(container)?.dispose();
-    const scene = readScene(data || {});
+    // Both looks keep the same axes and camera, including a wall shared with wallpaper.
+    const align = [data, alternate].some((s) => s?.wallpaper === true || s?.sofa_fit != null);
+    const selected = readScene(data || {}, align);
+    const comparison = data && alternate && readScene({
+      ...alternate, length: data.length, width: data.width, height: data.height, kind: data.kind,
+    }, align);
+    let scene = selected;
     let state = initial(),
       dead = false,
       pending = 0,
@@ -536,7 +598,7 @@
       el.addEventListener(name, fn, { ...opts, signal: listeners.signal });
     const area = document.createElement('div');
     area.style.cssText =
-      'position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 78%,#ddd6c9,transparent 58%),#f7f5ef;color:#304135;font:13px system-ui;isolation:isolate';
+      'position:relative;width:100%;height:100%;overflow:hidden;background:var(--room-stage,radial-gradient(ellipse at 50% 78%,#ddd6c9,transparent 58%),#f7f5ef);color:var(--room-text,#304135);font:13px system-ui;isolation:isolate';
     area.setAttribute('role', 'group');
     area.setAttribute(
       'aria-label',
@@ -544,10 +606,10 @@
     );
     const bar = document.createElement('div');
     bar.style.cssText =
-      'position:absolute;bottom:7px;right:9px;display:flex;gap:2px;background:#ffffffed;border:1px solid #dedbd4;border-radius:20px;padding:2px';
+      'position:absolute;bottom:7px;right:9px;display:flex;gap:2px;background:var(--room-controls,#ffffffed);border:1px solid var(--room-edge,#dedbd4);border-radius:20px;padding:2px';
     const mode = document.createElement('div');
     mode.style.cssText =
-      'position:absolute;left:12px;bottom:16px;font:12px system-ui;color:#4a514c;pointer-events:none';
+      'position:absolute;left:12px;bottom:16px;font:12px system-ui;color:var(--room-label,#4a514c);pointer-events:none';
     area.append(mode, bar);
     container.appendChild(area);
 
@@ -556,7 +618,7 @@
       const width = area.clientWidth,
         height = area.clientHeight - 39;
       mode.hidden = width < 306;
-      if (width > 0 && height > 0) view.draw(width, height, state);
+      if (width > 0 && height > 0) view.draw(width, height, state, scene);
     }
     function schedule() {
       if (!pending && !dead)
@@ -590,7 +652,7 @@
       surface?.remove();
       view?.dispose();
       mountSurface(document.createElementNS('http://www.w3.org/2000/svg', 'svg'), true);
-      view = svgView(surface, scene);
+      view = svgView(surface);
       draw();
     }
     const canvas = document.createElement('canvas');
@@ -598,7 +660,7 @@
       const gl = window.RoomThree && canvas.getContext('webgl2', { alpha: true, antialias: true });
       if (!gl) fallback();
       else {
-        view = webgl(canvas, gl, scene);
+        view = webgl(canvas, gl);
         mountSurface(canvas, false);
         listen(canvas, 'webglcontextlost', fallback);
         draw();
@@ -691,6 +753,19 @@
       { passive: false },
     );
     const api = {
+      get sofaFit() {
+        return scene.fit;
+      },
+      compare(preview) {
+        const next = preview && comparison ? comparison : selected;
+        if (dead || scene === next) return;
+        scene = next;
+        try {
+          draw();
+        } catch {
+          fallback();
+        }
+      },
       snapshot() {
         if (dead || surface !== canvas || !area.clientWidth || area.clientHeight <= 39) return null;
         draw(); // Drawing buffer is only guaranteed during this turn.

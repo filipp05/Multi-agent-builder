@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import sqlite3
+import time
 from contextlib import closing
 from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
@@ -40,6 +41,18 @@ class Budget:
                 )
             """)
 
+            # Older ledgers have spend rows but no usage evidence. Leave those rows untouched.
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS studio_token_usage (
+                    spend_id INTEGER PRIMARY KEY REFERENCES studio_spend(id),
+                    input_tokens INTEGER NOT NULL,
+                    output_tokens INTEGER NOT NULL,
+                    cached_tokens INTEGER,
+                    cache_write_tokens INTEGER,
+                    duration_ms INTEGER NOT NULL
+                )
+            """)
+
     @classmethod
     def from_env(cls, data_dir):
         return cls(
@@ -72,11 +85,29 @@ class Budget:
             ).lastrowid
 
     def settle(self, reservation: int, micros: int):
+        self.settle_with_usage(reservation, micros, None, 0)
+
+    def settle_with_usage(self, reservation: int, micros: int, usage, duration_ms: int):
+        """One transaction per physical response. No prompt, user or provider identifiers."""
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute(
                 "UPDATE studio_spend SET micros=?, status='estimated' WHERE id=?",
                 (micros, reservation),
             )
+            if usage is not None:
+                db.execute(
+                    """INSERT INTO studio_token_usage (
+                        spend_id,input_tokens,output_tokens,cached_tokens,cache_write_tokens,duration_ms
+                    ) VALUES (?, ?, ?, ?, ?, ?)""",
+                    (
+                        reservation,
+                        usage["input_tokens"],
+                        usage["output_tokens"],
+                        usage.get("cached_tokens"),
+                        usage.get("cache_write_tokens"),
+                        duration_ms,
+                    ),
+                )
 
 
 def token_cost(usage, rates: dict[str, str]) -> int | None:
@@ -107,8 +138,13 @@ class PaidClient:
         self.transport = transport
         self.lock = asyncio.Lock()
 
+    def token_counts(self, usage: dict) -> dict:
+        """Normalize provider counters after token_cost validates the required counts."""
+        raise NotImplementedError
+
     async def request(self, headers, body, reserve_micros: int, rates):
         rid = await asyncio.to_thread(self.budget.reserve, self.model, reserve_micros)
+        started = time.monotonic()
         try:
             async with httpx.AsyncClient(
                 transport=self.transport, trust_env=False, timeout=httpx.Timeout(None, connect=10)
@@ -136,7 +172,15 @@ class PaidClient:
             raise ModelError("invalid_response") from None
 
         # Even a refusal or a malformed answer may have cost tokens.
+        duration_ms = round(1000 * (time.monotonic() - started))
         amount = token_cost(result.get("usage"), rates)
+        counts = None
         if amount is not None:
-            await asyncio.to_thread(self.budget.settle, rid, amount)
-        return result, amount
+            counts = self.token_counts(result["usage"])
+            # Experiment allowance wrappers may only support the original settle method.
+            settle = getattr(self.budget, "settle_with_usage", None)
+            if settle is None:
+                await asyncio.to_thread(self.budget.settle, rid, amount)
+            else:
+                await asyncio.to_thread(settle, rid, amount, counts, duration_ms)
+        return result, amount, counts

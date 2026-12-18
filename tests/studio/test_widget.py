@@ -121,6 +121,11 @@ def test_chat_compares_the_saved_room_without_network_or_write_tools(host, tmp_p
     panel.get_by_role("button", name="Примерить вариант 1").click()
     expect(panel.locator(".rr-basket-preview")).to_contain_text("Предварительная смета")
     expect(panel.get_by_role("button", name="Сохранить новую смету")).to_have_count(0)
+    frame.get_by_text("Комната", exact=True).click()
+    frame.get_by_role("button", name="Вариант №1").click()
+    expect(frame.locator("#caption")).to_contain_text("Сравнение")
+    frame.get_by_role("button", name="Текущий вид").click()
+    expect(frame.locator("#summary")).to_be_visible()
     page.evaluate("show", VIEW)
     expect(frame.locator(".rr-picker")).to_have_count(0)
 
@@ -269,3 +274,206 @@ def test_apartment_report_does_not_show_previous_room(host):
     page.evaluate("show", VIEW)
     expect(frame.locator("#apartment")).to_be_hidden()
     expect(frame.locator("#project")).to_be_visible()
+
+
+def test_compare_room_keeps_one_viewer_and_camera_without_changing_the_plan(host):
+    page, frame = host
+    page.set_viewport_size({"width": 390, "height": 900})
+    previous = {**VIEW["scene"], "wall": "#446677", "wallpaper": True, "layout": "straight"}
+    page.evaluate("show", {**VIEW, "comparison_scene": {"revision": 1, "scene": previous}})
+    current = frame.get_by_role("button", name="Текущий вид")
+    alt = frame.get_by_role("button", name="Вариант №1")
+    expect(current).to_have_attribute("aria-pressed", "true")
+    room = frame.locator("canvas")
+    expect(room).to_be_visible()
+    initial = room.screenshot()
+    frame.get_by_title("Повернуть вправо").click()
+    frame.get_by_title("Приблизить", exact=True).click()
+    moved = room.screenshot()
+    assert moved != initial
+    alt.click()
+    expect(alt).to_have_attribute("aria-pressed", "true")
+    expect(frame.locator("#caption")).to_contain_text("Обои")
+    expect(frame.get_by_title("Стена · #446677")).to_be_visible()
+    expect(frame.locator("#summary")).to_be_hidden()
+    assert moved != room.screenshot()
+    current.click()
+    assert moved == room.screenshot()
+    expect(frame.locator("#summary")).to_contain_text("590 ₽")
+    expect(frame.locator("#caption")).to_contain_text("Окраска")
+    expect(room).to_have_count(1)
+    alt.click()
+    frame.get_by_text("Покупки", exact=True).click()
+    expect(frame.get_by_title("Стена · #7f8054")).to_be_visible()
+    expect(frame.locator("#summary")).to_contain_text("590 ₽")
+    expect(frame.locator("#goods")).to_contain_text("Паркет")
+    page.evaluate("show", {**VIEW, "id": "d" * 32})
+    expect(alt).to_be_hidden()
+    expect(frame.locator("#caption")).to_contain_text("Окраска")
+    assert not page.evaluate("messages.some(m=>m.method==='resources/read')")
+
+
+def test_mobile_tabs_fit_without_breaking_words(host):
+    page, frame = host
+    page.evaluate("show", VIEW)
+    buttons = frame.locator("nav button")
+    expect(buttons).to_have_count(5)
+    for width in (390, 320):
+        page.set_viewport_size({"width": width, "height": 900})
+        rows = buttons.evaluate_all("""buttons => buttons.map(button => {
+            const range = document.createRange();
+            range.selectNodeContents(button);
+            const rect = button.getBoundingClientRect();
+            return [rect.top, rect.right, range.getClientRects().length];
+        })""")
+        assert all(right <= width and lines == 1 for _, right, lines in rows)
+        assert len({top for top, _, _ in rows}) <= (1 if width == 390 else 2)
+
+
+def test_compare_room_in_svg_fallback(host):
+    page, frame = host
+    other = {**VIEW["scene"], "wall": "#446677", "wallpaper": True}
+    page.evaluate("show", {**VIEW, "comparison_scene": {"revision": 3, "scene": other}})
+    frame.locator("canvas").dispatch_event("webglcontextlost")
+    room = frame.locator("#room svg")
+    expect(room).to_be_visible()
+    before = room.inner_html()
+    frame.get_by_role("button", name="Вариант №3").click()
+    assert "#446677" in room.inner_html()
+    frame.get_by_role("button", name="Текущий вид").click()
+    assert room.inner_html() == before
+
+
+def test_host_theme_switch_preserves_scene_and_open_tab(host):
+    page, f = host
+    page.evaluate("show", VIEW)
+    doc = f.locator("html")
+    canvas = f.locator("canvas")
+    expect(canvas).to_be_visible()
+    f.get_by_title("Повернуть вправо").click()
+    canvas.evaluate("el => window.savedCanvas = el")
+    page.evaluate("send({method:'ui/notifications/host-context-changed',params:{theme:'dark'}})")
+    expect(doc).to_have_css("background-color", "rgb(32, 33, 34)")
+    expect(f.locator("#title")).to_have_css("color", "rgb(241, 243, 242)")
+    assert canvas.evaluate("el => window.savedCanvas === el")
+    expect(f.get_by_title("Повернуть вправо")).to_have_css("color", "rgb(242, 244, 243)")
+    f.get_by_text("План", exact=True).click()
+    expect(f.locator("#estimate")).to_be_visible()
+    page.evaluate("send({method:'ui/notifications/host-context-changed',params:{theme:'other'}})")
+    page.evaluate(
+        "send({method:'ui/notifications/host-context-changed',params:{containerDimensions:{width:320}}})"
+    )
+    expect(doc).to_have_attribute("data-theme", "dark")
+    page.evaluate("send({method:'ui/notifications/host-context-changed',params:{theme:'light'}})")
+    expect(doc).to_have_css("background-color", "rgb(255, 255, 255)")
+    expect(f.locator("#estimate")).to_be_visible()
+    page.emulate_media(color_scheme="dark")
+    expect(doc).to_have_attribute("data-theme", "light")
+
+
+@pytest.mark.parametrize("theme", ["light", "dark", None])
+def test_initial_theme_precedes_system_setting(browser, theme):
+    system = "dark" if theme != "dark" else "light"
+    page = browser.new_page(color_scheme=system)
+    try:
+        page.set_content(
+            HOST.replace(
+                "hostCapabilities:",
+                "hostContext:{theme:" + repr(theme or "") + "},hostCapabilities:",
+            )
+        )
+        page.evaluate("html => {frame.srcdoc=html}", widget())
+        page.wait_for_function("messages.some(m=>m.method==='ui/notifications/initialized')")
+        doc = page.frame_locator("iframe").locator("html")
+        expect(doc).to_have_attribute("data-theme", theme or system)
+        page.emulate_media(color_scheme="light" if system == "dark" else "dark")
+        expect(doc).to_have_attribute("data-theme", theme or "light")
+    finally:
+        page.close()
+
+
+def test_product_source_is_selectable_and_never_opens_untrusted_urls(host):
+    from app.studio.catalog import product_list
+
+    page, f = host
+    product = next(p for p in product_list() if p["id"] == "paper-leaves")
+    good = {**product, "quantity": 2, "total_minor": product["price_minor"] * 2}
+    forged = {**good, "url": "https://invalid.test/", "name": "Чужая ссылка"}
+    page.evaluate("show", {**VIEW, "shopping": {"items": [good, forged]}})
+    f.get_by_text("Покупки", exact=True).click()
+    expect(f.locator("#goods")).to_contain_text("Цена на 16.12.2026 · Наличие не проверено")
+    f.get_by_text("Адрес товара у продавца", exact=True).click()
+    expect(f.locator("#goods code")).to_have_text(product["url"])
+    expect(f.locator("#goods a")).to_have_count(0)
+    expect(f.locator("#goods")).not_to_contain_text("invalid.test")
+
+
+def test_sofa_measurements_follow_preview_on_mobile_and_both_themes(host):
+    page, frame = host
+    page.set_viewport_size({"width": 390, "height": 900})
+    fit = {
+        "name": "Диван Лён <img>",
+        "dimensions_cm": [177, 86, 85],
+        "wall_axis": "length",
+        "fits": True,
+        "message": "Перед диваном 314 см. Проверьте двери и проходы.",
+        "clearance_cm": 314,
+    }
+    blocked = {
+        **fit,
+        "name": "Диван XL",
+        "dimensions_cm": [510, 86, 85],
+        "fits": False,
+        "message": "Не хватает 10 см вдоль стены.",
+    }
+    scene = {**VIEW["scene"], "sofa_fit": fit}
+    previous = {"scene": {**scene, "sofa_fit": blocked}, "revision": 1}
+    page.evaluate("show", {**VIEW, "scene": scene, "comparison_scene": previous})
+    info = frame.locator("#sofaFit")
+    expect(info).to_contain_text("Диван Лён <img>")
+    expect(info.locator("img")).to_have_count(0)
+    expect(info).to_contain_text("177 × 86 × 85 см")
+    expect(info).to_contain_text(fit["message"])
+    expect(info).to_have_css("background-color", "rgb(237, 243, 235)")
+    frame.get_by_role("button", name="Вариант №1").click()
+    expect(info).to_contain_text("Диван XL")
+    expect(info).to_contain_text(blocked["message"])
+    expect(info).not_to_contain_text("314 см")
+    expect(info).to_have_css("background-color", "rgb(251, 240, 222)")
+    page.set_viewport_size({"width": 320, "height": 900})
+    page.evaluate(
+        "send({method:'ui/notifications/host-context-changed',params:{theme:'dark'}})"
+    )
+    expect(info).to_have_css("background-color", "rgb(67, 50, 36)")
+    assert frame.locator("html").evaluate("el => el.scrollWidth <= el.clientWidth")
+    frame.get_by_role("button", name="Текущий вид").click()
+    expect(info).to_have_css("background-color", "rgb(36, 61, 53)")
+    expect(info).to_contain_text(fit["message"])
+    frame.get_by_text("Покупки", exact=True).click()
+    expect(info).to_be_hidden()
+    page.evaluate("show", VIEW)
+    expect(frame.locator("#space")).to_be_visible()
+    expect(info).to_be_hidden()
+
+
+def test_requested_panel_and_preview_before_selection(host, tmp_path, monkeypatch):
+    from test_linked import Model, TestClient, create, create_app
+    from app.studio.connector import call
+
+    monkeypatch.delenv("RENOVATION_MCP_SECRET", raising=False)
+    page, frame = host
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as client:
+        room = create(client, "Примерка")
+        for extra in ({"panel":"space"}, {"preview_product_id":"sofa-arklow"}):
+            result = client.portal.call(call, client.app.state.studio, "local","show_room",{"room_id":room["id"], **extra})
+            page.evaluate("show",result["structuredContent"])
+            expect(frame.locator("#space")).to_be_visible()
+            if "panel" in extra:
+                expect(frame.locator("#currentTotals")).to_be_visible()
+            else:
+                expect(frame.locator("#currentTotals")).to_be_hidden()
+                expect(frame.locator("#sofaFit")).to_contain_text("Арклоу")
+                expect(frame.locator("#caption")).to_contain_text("Смета не изменилась")
+                frame.locator("#selected").click()
+                expect(frame.locator("#currentTotals")).to_be_visible()
+                expect(frame.locator("#sofaFit")).to_be_hidden()
