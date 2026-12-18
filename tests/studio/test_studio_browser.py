@@ -148,6 +148,35 @@ def example(page, name="Гостиная"):
     expect(button(page, "Подтвердить требования")).to_be_visible(timeout=12000)
 
 
+def test_budget_proposal_retains_oak_and_requires_confirmation(studio):
+    page, _ = studio
+    page.locator("#example").click()
+    page.locator("[name=rub]").fill("65000")
+    page.locator("#create button.primary").click()
+    confirm = button(page, "Подтвердить требования")
+    expect(confirm).to_be_visible(timeout=12000)
+    button(page, "Товары").click()
+    button(page, "Пол").click()
+    apply_product(page.locator("#shop article").filter(has_text="Дуб Натур"))
+    expect(page.locator("#shop")).to_contain_text("Дуб Натур × 12")
+    confirm.click()
+    button(page, "Рассчитать две концепции").click()
+    page.locator("#flow .room-line").filter(has_text="Прямая").locator("button").click()
+    flow = page.locator("#flow")
+    offer = flow.get_by_role("button", name=re.compile("Предложить лимит ремонта"))
+    expect(offer.first).to_be_visible(timeout=20000)
+    expect(offer.first).to_contain_text(re.compile(r"112\s*283,60"))
+    expect(flow).to_contain_text("Останутся в смете · Ламинат Дуб Натур")
+    offer.first.click()
+    expect(confirm).to_be_visible()
+    expect(flow).to_contain_text(re.compile(r"112\s*283,60"))
+    confirm.click()
+    button(page, "Пересчитать согласованный вариант").click()
+    expect(page.locator("#results .rr-balance")).to_contain_text("Остаток на ремонт 0 ₽", timeout=20000)
+    expect(page.locator("#amount strong")).to_have_text(re.compile(r"112\s*283,60\s*₽"))
+    expect(page.locator("#shop")).to_contain_text("Дуб Натур × 12")
+
+
 def test_compare_room_baskets_without_changing_estimate_or_history(studio):
     page, _ = studio
     example(page)

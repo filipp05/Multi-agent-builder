@@ -133,6 +133,41 @@ def _preview(room, context, rates, calendar, choices, current):
     )
 
 
+def price_tradeoffs(room, bundle):
+    """Offer only revisions that cover the retained finish and the actual schedule."""
+    if not room["quote"] or room["quote"]["partial"]:
+        return []
+    plan = room["plan"]
+    rates = load("rates.json")
+    *_, context = service.contexts_from(bundle, rates)
+    calendar = CalendarPreview(context, include_schedule=True)
+    current = {p["requirement_id"]: p["offer_id"] for p in plan["purchases"]}
+    result = []
+    for option in plan["tradeoffs"]:
+        priced = _price(room, context, rates, calendar, option["choices"], current)
+        if not priced:
+            continue
+        cost, schedule = priced
+        patch = dict(option["patch"])
+        deadline = patch.get("deadline", plan["brief"]["deadline"])
+        if schedule["finish_at"][:10] > deadline:
+            continue
+        repair = cost["total_minor"]
+        if "budget_minor" in patch:
+            # The base planner must also be able to honour the proposed limit.
+            if repair < patch["budget_minor"]:
+                continue
+            patch["budget_minor"] = repair
+        elif repair > room["budget_minor"]:
+            continue
+        result.append(dict(
+            option, patch=patch, total_minor=repair, furniture_minor=cost["furniture_minor"],
+            grand_total_minor=cost["grand_total_minor"], finish_at=schedule["finish_at"],
+            provisional=schedule["provisional"],
+        ))
+    return result
+
+
 def compare_baskets(room, bundle):
     """Return display data and a server-only lookup for the visible options."""
     rates = load("rates.json")

@@ -19,7 +19,7 @@ from app.execution import Event, forecast, record_event
 from app.pipeline import ACTIVE, ERRORS
 from app.planning.conclusion import plan_conclusion
 from app.studio.apartment import portfolio
-from app.studio.baskets import compare_baskets, matching_delays, price_concepts
+from app.studio.baskets import compare_baskets, matching_delays, price_concepts, price_tradeoffs
 from app.studio.catalog import product_list, shopping, sofa_fit
 from app.studio.finder import ProductFinder
 from app.studio.furniture import SOFAS, attach_sofa, sofa_id
@@ -376,6 +376,12 @@ class Studio:
             result["schedule_view"] = variant["schedule"]
             result["studio_audit"] = variant["audit"]
             result["studio_conclusion"] = variant["audit_conclusion"]
+            if plan["tradeoffs"] and (raw["products"] or raw["wallpaper"] or result["delays"]):
+                try:
+                    plan["tradeoffs"] = price_tradeoffs(result, current["bundle"])
+                except (ValueError, KeyError, ArithmeticError):
+                    # An obsolete proposal must never replace a verified Studio price.
+                    plan["tradeoffs"] = []
         if plan:
             compact_plan(plan)
         result["timeline"] = self.store.comparisons(rid)
@@ -643,8 +649,12 @@ class Studio:
         elif a == "resolve":
             if not plan:
                 raise Conflict("План устарел")
+            option = next((t for t in plan["tradeoffs"] if t["id"] == cmd.target), None)
+            if not option:
+                raise Conflict("Уточните выбранные товары и сроки, затем обновите расчёт.")
             await self.state.pipeline.stage_tradeoff(
-                self.state.service, pid, meta, plan["run"], cmd.target
+                self.state.service, pid, meta, plan["run"], cmd.target,
+                studio_budget=option["patch"].get("budget_minor"),
             )
         elif a in {"design", "choose"}:
             if not raw or state["scope"]:

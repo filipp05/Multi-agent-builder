@@ -518,12 +518,19 @@ function controls(r, previous) {
           );
         else add(row, "small", "Текущая укладка");
       }
-      for (const t of p.tradeoffs)
-        button(
-          root,
-          "Предложить " + money(t.total_minor) + " к " + date(t.finish_at),
-          () => act("resolve", { target: t.id }),
-        );
+      for (const t of p.tradeoffs) {
+        const changes = [];
+        if (t.patch.budget_minor) changes.push("лимит ремонта " + money(t.patch.budget_minor));
+        if (t.patch.deadline) changes.push("срок до " + t.patch.deadline.split("-").reverse().join("."));
+        if (t.grand_total_minor != null) {
+          const selected = r.quote.lines.filter(x => x.product_id).map(x => x.name);
+          if (selected.length) note(root, "Останутся в смете · " + selected.join(", "));
+          if (t.furniture_minor)
+            note(root, "С мебелью " + money(t.grand_total_minor) + ". Мебель вне лимита ремонта.");
+        }
+        note(root, (t.provisional ? "Прогноз · " : "Окончание · ") + date(t.finish_at));
+        button(root, "Предложить " + changes.join(" и "), () => act("resolve", { target: t.id }));
+      }
     }
   }
   if (r.status === "blocked_scope")
