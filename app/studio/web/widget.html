@@ -591,6 +591,14 @@
                 "note",
               ),
             );
+          if (v.studio_audit) {
+            const review = node("div", null, "rr-report");
+            panel.append(review);
+            window.StudioReport.audit(
+              review, v.studio_audit, v.studio_conclusion, plan.findings,
+            );
+            return;
+          }
           panel.append(
             node(
               "h2",

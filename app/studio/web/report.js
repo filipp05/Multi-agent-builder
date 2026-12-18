@@ -86,8 +86,13 @@
       el(box, "b", conclusion.title);
       for (const detail of conclusion.details) note(box, detail);
     }
-    const findings = sourceFindings.length
-      ? [...result.findings.filter(f => !["BASE_INCOMPLETE", "BASE_FAILED"].includes(f.code)), ...sourceFindings]
+    // The Studio conclusion already checks the selected budget and schedule.
+    const inherited = sourceFindings.filter(f => ![
+      "BUDGET_EXCEEDED", "DEADLINE_EXCEEDED",
+      "LLM_BUDGET_EXCEEDED", "LLM_DEADLINE_CONSTRAINT",
+    ].includes(f.code));
+    const findings = inherited.length
+      ? [...result.findings.filter(f => !["BASE_INCOMPLETE", "BASE_FAILED"].includes(f.code)), ...inherited]
       : result.findings;
     const remaining = findings.map(f => ({
       message: (f.room_name ? f.room_name + " · " : "") + f.message,
@@ -439,6 +444,7 @@
     const p = start(root),
       q = v.quote;
     if (!q) {
+      audit(p, v.studio_audit, v.studio_conclusion, v.plan?.findings);
       if (v.limits) note(p, v.limits, true);
       else preview(p, v);
       return;
@@ -575,5 +581,5 @@
     calendar(p, q.schedule, true);
     exportText(p, "Вся квартира");
   }
-  window.StudioReport = { room, apartment, versionLabel };
+  window.StudioReport = { room, apartment, audit, versionLabel };
 })();

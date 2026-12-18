@@ -130,6 +130,39 @@ def test_chat_compares_the_saved_room_without_network_or_write_tools(host, tmp_p
     expect(frame.locator(".rr-picker")).to_have_count(0)
 
 
+def test_chat_audit_tabs_follow_the_delayed_delivery(host, tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from test_linked import Model, act, create
+
+    from app.main import create_app
+    from app.studio.connector import call
+
+    monkeypatch.delenv("RENOVATION_MCP_SECRET", raising=False)
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as client:
+        original = create(client, "Гостиная")
+        room = act(client, original, "delay", "floor-req", "2027-02-19")
+        result = client.portal.call(
+            call, client.app.state.studio, "local", "show_room", {"room_id": room["id"]}
+        )
+
+    card = result["structuredContent"]
+    original_conclusion = original["plan"]["audit_conclusion"]
+    assert card["plan"]["audit_conclusion"] == original_conclusion
+    title = "По графику ремонт опоздает на 4 дня"
+    page, frame = host
+    page.evaluate("show", card)
+    expect(frame.locator("#summary")).to_contain_text(title)
+    for tab, panel_id in (("План", "#estimate"), ("Проверка", "#path")):
+        frame.get_by_role("button", name=tab, exact=True).click()
+        panel = frame.locator(panel_id)
+        expect(panel.get_by_text(title, exact=True)).to_be_visible()
+        expect(panel).to_contain_text("Окончание по графику — 19.02.2027 в 17:00.")
+        expect(panel).to_contain_text("Дедлайн — 15.02.2027. Опоздание — 4 дня.")
+        expect(panel).to_contain_text("Поставка ламината запланирована на 19.02.2027, позже дедлайна.")
+        expect(panel).not_to_contain_text(original_conclusion["title"])
+        expect(panel).not_to_contain_text("Расчётный график укладывается в срок")
+
+
 def test_room_in_chat_and_readonly_image(host):
     page, f = host
     view = {
