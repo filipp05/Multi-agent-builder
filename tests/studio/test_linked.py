@@ -1,15 +1,19 @@
 """Cross-module scenarios through production HTTP, with a deterministic model."""
 
+import asyncio
 import sys
 import time
 from itertools import product
 from pathlib import Path
+from threading import Event
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.planning import service as planning
+from app.studio import connector
 from app.studio.catalog import product_list
 from app.studio.schema import Finish
 from app.studio.service import look_summaries, select_product
@@ -581,3 +585,56 @@ def test_status_skips_basket_previews_and_keeps_current_totals(tmp_path, monkeyp
         assert not calls
         assert read("show_room")["basket_options"]["baskets"]
         assert calls == [s["version"]]
+
+
+def test_chat_reports_a_running_audit_without_publishing_a_draft_estimate(tmp_path, monkeypatch):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        previous = create(c, "Гостиная")
+        audit_started = Event()
+        finish_audit = Event()
+        run_audit = planning.run
+
+        async def slow_audit(*args, **kwargs):
+            audit_started.set()
+            assert await asyncio.to_thread(finish_audit.wait, 45)
+            return await run_audit(*args, **kwargs)
+
+        monkeypatch.setattr(planning, "run", slow_audit)
+        monkeypatch.setattr(connector, "ROOM_WAIT_POLLS", 1, raising=False)
+        studio = c.app.state.studio
+        room_id = previous["id"]
+
+        def read_room(tool):
+            return c.portal.call(connector.call, studio, "local", tool, {
+                "room_id": room_id,
+            })["structuredContent"]
+
+        try:
+            response = c.post(f"{ROOM}/{room_id}", json={
+                "version": previous["version"],
+                "action_id": "recalculate",
+                "action": "choose",
+                "target": "calm",
+            })
+            response.raise_for_status()
+            assert audit_started.wait(5)
+            for tool in ("room_status", "room_status", "show_room"):
+                progress = read_room(tool)
+                plan = progress["plan"]
+                assert progress["status"] == "confirmed"
+                assert plan["status"] == "audit"
+                assert plan["error"] is None
+                assert "Расчёт ещё идёт" in plan.get("progress_message", "")
+                assert "estimate" not in plan
+                assert plan["total_minor"] is None
+                assert progress["quote"] is None
+            run_id = plan["run"]
+        finally:
+            finish_audit.set()
+
+        wait(c, c.get(f"{ROOM}/{room_id}"))
+        finished = read_room("show_room")
+        assert finished["plan"]["run"] == run_id
+        assert "progress_message" not in finished["plan"]
+        assert finished["quote"]["total_minor"] == 7183000
+        assert finished["schedule_view"]["finish_at"] == "2027-02-03T17:00:00+03:00"
