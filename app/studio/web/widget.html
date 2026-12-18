@@ -532,15 +532,23 @@
           $("summary").append(item);
         }
         const sellerUrls = new Map(/*SELLER_URLS*/);
-        function shopping(shop) {
+        const purchaseUnits = new Map([
+          ["упаковка", "уп."], ["банка", "бан."], ["рулон", "рул."], ["пачка", "пач."],
+        ]);
+        function shopping(v) {
           const goods = $("goods");
           goods.replaceChildren();
-          const items = list(shop?.items);
+          const fromQuote = Array.isArray(v.quote?.lines);
+          const items = fromQuote
+            ? v.quote.lines
+              .filter(row => row.kind === "material" || row.kind === "furniture")
+              .map(row => ({ ...row, id: row.product_id, shop: row.source, total_minor: row.amount_minor }))
+            : list(v.shopping?.items);
           if (!items.length) {
             goods.append(
               node(
                 "p",
-                "Выбранных товаров пока нет. Попросите прораба подобрать покрытие или мебель.",
+                "Список покупок появится после расчёта сметы.",
                 "message",
               ),
             );
@@ -553,14 +561,16 @@
               node("span", row.name),
               node("strong", rub(row.total_minor)),
             );
+            const unit = purchaseUnits.get(row.unit) ?? row.unit;
             const count = known(row.quantity)
-              ? row.quantity + " × " + rub(row.price_minor)
+              ? [row.quantity, unit].filter(Boolean).join(" ")
               : "Количество уточняется";
+            const unitPrice = known(row.price_minor) ? rub(row.price_minor) + " за ед." : null;
             item.append(
               line,
               node(
                 "div",
-                [row.shop, row.sku, count].filter(Boolean).join(" · "),
+                [row.shop, row.sku, count, unitPrice].filter(Boolean).join(" · "),
                 "quiet",
               ),
             );
@@ -581,11 +591,16 @@
             }
             goods.append(item);
           }
-          goods.append(
-            node("h2", "Выбранные товары · " + rub(shop.subtotal_minor)),
-          );
-          for (const note of list(shop.warnings))
-            goods.append(node("p", note, "note"));
+          const total = fromQuote
+            ? items.every(row => known(row.total_minor))
+              ? items.reduce((sum, row) => sum + row.total_minor, 0)
+              : null
+            : v.shopping.subtotal_minor;
+          const title = fromQuote ? "Материалы и товары" : "Товары из каталога";
+          goods.append(node("h2", title + " · " + rub(total)));
+          if (!fromQuote)
+            for (const note of list(v.shopping.warnings))
+              goods.append(node("p", note, "note"));
         }
         function report(v, editDelivery) {
           const panel = $("path"),
@@ -783,7 +798,7 @@
               "Иллюстрация создана нейросетью. Размеры и точный цвет проверьте по материалам.",
             estimate:
               "Сценарий с выбранными товарами. Проверьте стоимость и сроки перед заказом.",
-            goods: "Выбранные позиции уже учтены в варианте на вкладке «План».",
+            goods: current.quote ? "Работы, доставка и резерв указаны на вкладке «План»." : "",
             path: "Этапы с сохранёнными документами. Итог ограничен условиями расчёта.",
           };
           for (const btn of document.querySelectorAll("[data-panel]")) {
@@ -887,7 +902,7 @@
           );
           const editDelivery = canMessage ? data => sendDelivery(v, data) : undefined;
           window.StudioReport.room($("estimate"), v, { editDelivery });
-          shopping(v.shopping);
+          shopping(v);
           report(v, editDelivery);
           if (other?.product && s) return panel("space", true);
           if (["space", "illustration", "estimate", "goods", "path"].includes(v.panel))

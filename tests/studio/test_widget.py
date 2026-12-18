@@ -131,6 +131,52 @@ def test_chat_compares_the_saved_room_without_network_or_write_tools(host, tmp_p
     expect(frame.locator(".rr-picker")).to_have_count(0)
 
 
+def test_chat_shopping_lists_materials_from_the_current_estimate(host, tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from test_linked import Model, act, create
+
+    from app.main import create_app
+    from app.studio.connector import call
+
+    monkeypatch.delenv("RENOVATION_MCP_SECRET", raising=False)
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as client:
+        def goods_card(room):
+            return client.portal.call(
+                call, client.app.state.studio, "local", "show_room",
+                {"room_id": room["id"], "panel": "goods"},
+            )["structuredContent"]
+
+        base = create(client, "Гостиная без замен")
+        original = goods_card(base)
+        oak = act(client, base, "product", "oak-natural")
+        with_oak = goods_card(oak)
+        wallpaper = act(client, oak, "product", "paper-leaves")
+        incomplete = goods_card(act(client, wallpaper, "product", "paper-leaves"))
+
+    page, frame = host
+    goods = frame.locator("#goods")
+    titles = goods.locator(".product-title span")
+    page.evaluate("show", original)
+    expect(titles).to_have_text(["Комплект подготовки", "Краска", "Ламинат"])
+    expect(goods).to_contain_text("Учебная смета")
+    laminate = next(line for line in original["quote"]["lines"]
+                    if line["kind"] == "material" and line["category"] == "laminate")
+    expect(goods.locator(".product").filter(has_text="Ламинат")).to_contain_text(f"{laminate['quantity']} уп.")
+    expect(goods).not_to_contain_text("Выбранных товаров пока нет")
+
+    page.evaluate("show", with_oak)
+    expect(titles).to_have_text(["Комплект подготовки", "Краска", "Ламинат Дуб Натур"])
+    expect(goods.locator(".product").filter(has_text="Дуб Натур")).to_contain_text("12 уп.")
+    expect(goods.locator("code")).to_have_count(1)
+
+    page.evaluate("show", incomplete)
+    expect(titles).to_have_text(
+        ["Комплект подготовки", "Краска", "Ламинат Дуб Натур", "Обои", "Kleo Extra 35, 240 г"]
+    )
+    expect(goods.locator(".product").filter(has_text="Обои")).to_contain_text("Уточняется")
+    expect(goods.get_by_role("heading")).to_have_text("Материалы и товары · Уточняется")
+
+
 def test_chat_audit_tabs_follow_the_delayed_delivery(host, tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     from test_linked import Model, act, create
