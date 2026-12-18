@@ -296,3 +296,38 @@ async def test_experiment_allowance_can_record_an_estimate(budget):
     result = await _client(Allowance(), _page()).search(url=URL)
     assert result["products"]
     assert _ledger(budget)[0][1:3] == (358, "estimated")
+
+
+@pytest.mark.parametrize(
+    ("card", "tracking"),
+    [
+        (
+            "https://www.ozon.ru/product/oboi-na-flizeline-6079595088/",
+            "from_sku=123&oos_search=false&utm_source=openai",
+        ),
+        (
+            "https://market.yandex.ru/card/oboi-60sm/103834206803",
+            "cpa=1&cpc=" + "a" * 2300,
+        ),
+    ],
+)
+async def test_marketplace_product_links_keep_sku_without_tracking(
+    budget, card, tracking
+):
+    link = card + "?" + tracking + "&sku=765"
+    canonical = card + "?sku=765"
+    for r in (
+        await _client(budget, _search((ROW, link))).search(query="диван"),
+        await _client(budget, _page(url=canonical)).search(url=link),
+    ):
+        assert [p["url"] for p in r["products"]] == [canonical]
+    assert not (
+        await _client(budget, _search((ROW, link + "&token=private"))).search(
+            query="диван"
+        )
+    )["products"]
+    with pytest.raises(ValueError):
+        await _client(budget, _page()).search(
+            url=link + "&redirect=https://shop.ru/elsewhere"
+        )
+    assert len(_ledger(budget)) == 3

@@ -7,7 +7,7 @@ import re
 import time
 from datetime import UTC, datetime
 from decimal import Decimal
-from urllib.parse import parse_qsl, unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit
 
 import httpx
 
@@ -112,6 +112,60 @@ def _public_url(value):
     )
 
 
+def _card_url(value):
+    """Drop marketplace campaign parameters only on stable product paths.
+
+    Preserve SKU/variant selectors. Revalidate after removing tracking. Neither a
+    redirect URL nor credentials can be made valid by deleting the query string.
+    """
+    if (
+        not isinstance(value, str)
+        or len(value) > 8192
+        or re.search(r"[\s\\\x00-\x1f\x7f]", value)
+    ):
+        return None
+    try:
+        parts = urlsplit(value)
+        host = parts.netloc.lower()
+        tracking = set()
+        if host in {"www.ozon.ru", "ozon.ru"} and re.fullmatch(
+            r"/product/(?:[\w%-]+-)?[0-9]+/?", parts.path
+        ):
+            tracking = {"from_sku", "oos_search", "advert", "avtc", "avte", "avts"}
+        elif host == "market.yandex.ru" and re.fullmatch(
+            r"/(?:card|product--[\w%-]+)/(?:[\w%-]+/)?[0-9]+/?", parts.path
+        ):
+            tracking = {
+                "cpa",
+                "cpc",
+                "clid",
+                "distr_type",
+                "do-waremd5",
+                "cpcsource",
+                "from",
+                "src_pof",
+                "nid",
+                "hid",
+                "lr",
+                "text",
+                "track",
+                "rtr",
+                "show-uid",
+                "sponsored",
+            }
+        if tracking:
+            params = parse_qsl(parts.query, keep_blank_values=True, max_num_fields=40)
+            keep = [
+                (k, v)
+                for k, v in params
+                if k not in tracking and not k.lower().startswith("utm_")
+            ]
+            value = parts._replace(query=urlencode(keep)).geturl()
+    except ValueError:
+        return None
+    return value if _public_url(value) else None
+
+
 def _charge(result, model):
     if model == _PAGE:
         raw = result.get("usageMetadata", {})
@@ -180,7 +234,7 @@ def _rows(result, url):
                     and type(a["end_index"]) is int
                     and line.start() <= a["start_index"] < a["end_index"] <= line.end()
                 }
-                if len(urls) == 1 and _public_url(link := urls.pop()):
+                if len(urls) == 1 and (link := _card_url(urls.pop())):
                     yield line.group().split("|", 5)[:5], link
 
 
@@ -337,7 +391,7 @@ class WebSearch:
             or category not in {"", "sofa", "laminate", "paint", "wallpaper", "other"}
         ):
             raise ValueError("Укажите только название товара и нужные характеристики.")
-        if url and not _public_url(url):
+        if url and not (url := _card_url(url)):
             raise ValueError(
                 "Укажите публичную HTTPS-ссылку на товар без параметров авторизации."
             )

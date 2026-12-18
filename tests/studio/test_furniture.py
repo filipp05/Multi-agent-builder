@@ -175,3 +175,15 @@ def test_visual_edit_cannot_replace_or_reorder_purchases(client, monkeypatch):
     assert updated["scene"]["products"] == room["scene"]["products"]
     assert updated["scene"]["sofa_fit"] == room["scene"]["sofa_fit"]
     assert updated["shopping"] == room["shopping"]
+
+
+def test_missing_action_id_is_actionable_without_duplicate_write(client):
+    room = tool(client, "new_room", CREATE)
+    message = tool(
+        client,
+        "change_room",
+        {"room_id": room["id"], "version": 1, "action": "answer", "target": "q", "text": "5 м"},
+        error=True,
+    )
+    assert "action_id" in message and "edit" in message
+    assert tool(client, "room_status", {"room_id": room["id"]})["version"] == 1

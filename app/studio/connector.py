@@ -58,7 +58,7 @@ FILTERS = {
         "maximum": 10000000000,
         "description": "Лимит за единицу, копейки.",
     },
-    "url": {"type": "string", "maxLength": 2048},
+    "url": {"type": "string", "maxLength": 8192},
 }
 
 TOOLS = [
@@ -203,6 +203,10 @@ async def call(studio, owner, name, args):
         schema = spec["inputSchema"]
         optional = schema["properties"].keys() - set(schema["required"])
         args = {k: v for k, v in args.items() if v is not None or k not in optional}
+    if name in ("change_room", "new_room") and isinstance(args, dict) and not args.get("action_id"):
+        raise ValueError(
+            "Укажи уникальный action_id для действия. Для нескольких ответов в одном сообщении используй edit с полным текстом."
+        )
     if not spec or not Draft202012Validator(spec["inputSchema"]).is_valid(args):
         raise ValueError("Проверьте название инструмента и параметры.")
     if name == "list_rooms":
