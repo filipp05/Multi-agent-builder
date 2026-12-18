@@ -320,6 +320,7 @@
       x.wait_minutes,
     ]);
     const notices = [
+      ...(room.studio_audit?.findings || []).map((x) => "Проверка варианта · " + x.message),
       ...(q.warnings || []),
       ...(room.plan?.findings || []).map((x) => "Исходный план · " + x.message),
     ];

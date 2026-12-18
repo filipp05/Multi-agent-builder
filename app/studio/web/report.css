@@ -159,3 +159,10 @@
     break-inside: avoid;
   }
 }
+
+.rr-review-good, .rr-review-attention {
+  border-radius: 12px;
+  padding: 12px;
+}
+.rr-review-good { background: #e8f4eb; }
+.rr-review-attention { background: #fff3e4; }

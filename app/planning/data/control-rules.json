@@ -10,6 +10,21 @@
   "recognized_quantity_sources": ["demo-rules", "misha-tech-v1"],
   "reserve_percent": "10",
   "paint_litres_per_m2": "0.2",
+  "technology": {
+    "revision": "2026-12-18",
+    "profiles": {
+      "calm": {"floor_hours": 8, "floor_waste": 10},
+      "accent": {"floor_hours": 12, "floor_waste": 15},
+      "concept-1": {"floor_hours": 8, "floor_waste": 10}
+    },
+    "prepare_hours": 8,
+    "paint_hours": 8,
+    "paint_waste": 10,
+    "paint_wait_hours": 16,
+    "wallpaper_wait_hours": 24,
+    "glue_pack_minor": 59100,
+    "glue_coverage_m2": 35
+  },
   "required_categories": ["preparation", "paint", "laminate"],
   "labor": {
     "preparation": {"unit": "set", "max_quantity": "1", "amount_minor": 1000000},

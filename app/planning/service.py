@@ -11,6 +11,8 @@ from app.planning import agents
 from app.input_validation import require_object_lists
 from app.planning.audit import load_rules
 from app.planning.common import InputError, ROOT, require
+from app.planning.conclusion import plan_conclusion
+from app.planning.feedback import MAX_ATTEMPTS, repair
 from app.planning.schedule import build_schedule
 from app.planning.stages import audit_handler, schedule_handler
 
@@ -102,27 +104,60 @@ async def audit_existing(bundle, *, model=None, new_id=lambda: str(uuid4())):
     assembled = assemble(data, doc)
     return {'mode': 'model' if semantic is not None else 'checks_only', 'audit': doc,
             'controller': semantic, 'model_log': log, 'results': [result],
-            'bundle': assembled, 'view': present(assembled)}
+            'bundle': assembled, 'view': present(assembled, semantic_checked=semantic is not None)}
 
 
-async def run(bundle, *, model=None, wishes='', new_id=lambda: str(uuid4())):
+def _with_feedback(review, feedback):
+    if any(f['severity'] == 'blocking' and f['code'].startswith('LLM_')
+           for f in review['view']['findings']):
+        feedback = {**feedback, 'status': 'semantic',
+                    'message': 'Смысловой контролёр обнаружил противоречие. Проверьте замечания вручную.'}
+    return {**review, 'feedback': feedback}
+
+
+async def repair_existing(bundle, *, model=None, limit=MAX_ATTEMPTS):
+    """Explicitly repair a detached plan. Always start with fresh program findings."""
+    initial = await audit_existing(bundle)
+    review = await repair(initial, audit_existing, limit=limit)
+    if model is not None:
+        final = await audit_existing(review['bundle'], model=model)
+        review = _with_feedback(final, review['feedback'])
+    return review
+
+
+async def run(bundle, *, model=None, wishes='', new_id=lambda: str(uuid4()), feedback_limit=None):
     data = snapshot(bundle)
     upstream = [a for a in data['artifacts'] if a['kind'] in UPSTREAM]
     context = make_context(data, 'schedule', upstream, data['sources'], data['offers'])
     result, schedule = call_stage(schedule_handler(new_id=new_id), context)
     accepted(result, schedule)
+    data['artifacts'] = upstream+[schedule]
+    extra = {}
+    if feedback_limit is not None:
+        # All deterministic iterations precede the usual two model calls.
+        original = await audit_existing(data)
+        checked = await repair(original, audit_existing, limit=feedback_limit)
+        extra['feedback'] = checked['feedback']
+        if checked['feedback']['status'] == 'repaired':
+            extra['before_repair'] = original['bundle']
+            data = checked['bundle']
+            upstream = [a for a in data['artifacts'] if a['kind'] in UPSTREAM]
+            schedule = next(a for a in data['artifacts'] if a['kind'] == 'schedule')
+            result = {**result, 'artifact_id': schedule['artifact_id']}
+            context = make_context(data, 'schedule', upstream, data['sources'], data['offers'])
     _, _, details = build_schedule(context)
     planner, log = None, []
     if model is not None:
         planner, metadata = await agents.explain_schedule(model, context, schedule, details, wishes)
         log.append({'agent': 'планировщик', **metadata})
-    data['artifacts'] = upstream+[schedule]
     review = await audit_existing(data, model=model, new_id=new_id)
-    return {**review, 'schedule': schedule, 'planner': planner, 'calculation_details': details,
+    if feedback_limit is not None:
+        review = _with_feedback(review, extra.pop('feedback'))
+    return {**review, **extra, 'schedule': schedule, 'planner': planner, 'calculation_details': details,
             'model_log': log+review['model_log'], 'results': [result]+review['results']}
 
 
-def present(bundle):
+def present(bundle, *, semantic_checked=False):
     docs = {a['kind']: a for a in bundle['artifacts']}
     brief, work, schedule, audit = (docs[k]['payload'] for k in ('brief', 'work_plan', 'schedule', 'audit'))
     tasks = {t['id']: t for t in work.get('tasks', [])}
@@ -132,6 +167,7 @@ def present(bundle):
              'wait_after_hours': tasks.get(slot['task_id'], {}).get('wait_after_hours')}
             for slot in schedule.get('items', [])]
     return {'status': bundle['status'], 'audit_status': audit['status'], 'findings': audit['findings'],
+            'audit_conclusion': plan_conclusion(bundle, semantic_checked=semantic_checked),
             'finish_at': schedule.get('finish_at'), 'deadline_status': schedule.get('deadline_status'),
             'deadline': brief.get('deadline'), 'calendar': brief.get('calendar'), 'rows': rows,
             'assumptions': docs['schedule']['assumptions']+docs['audit']['assumptions']}

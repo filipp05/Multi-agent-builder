@@ -101,13 +101,24 @@ def host(browser):
 
 def test_room_in_chat_and_readonly_image(host):
     page, f = host
-    page.evaluate("show", VIEW)
+    view = {
+        **VIEW, "plan": {
+            **VIEW["plan"], "audit_conclusion": {
+                "status": "revise",
+                "title": "Нужно пересмотреть бюджет",
+                "details": ["Расчётная смета превышает бюджет."],
+            },
+        },
+    }
+    page.evaluate("show", view)
     expect(f.locator("canvas")).to_be_visible()
     expect(f.locator("#summary")).to_contain_text("590 ₽")
+    expect(f.locator("#summary")).to_contain_text("Нужно пересмотреть бюджет")
     f.get_by_text("Покупки", exact=True).click()
     expect(f.locator("#goods")).to_contain_text("Паркет")
     expect(f.locator("#goods")).to_contain_text("Проверьте наличие")
     f.get_by_text("Проверка", exact=True).click()
+    expect(f.locator("#path")).to_contain_text("Расчётная смета превышает бюджет.")
     expect(f.locator("#path")).to_contain_text("Нет оттенка краски")
     f.get_by_text("Интерьер", exact=True).click()
     page.wait_for_function("messages.some(m=>m.method==='resources/read')")

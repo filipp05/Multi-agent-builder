@@ -132,6 +132,11 @@ def test_studio_room_to_purchase_restore_and_reload(studio):
     expect(page.locator("#amount strong")).to_have_text(re.compile(r"71\s*830(?:,00)?\s*₽"))
     expect(page.locator("#results")).to_contain_text("Контроль")
     expect(page.locator("#results")).to_contain_text("График")
+    check = page.locator("#results summary").filter(has_text="Проверка сметы и графика")
+    expect(page.locator("#results")).to_contain_text("Расчётные проверки пройдены. Есть уточнения перед закупкой")
+    check.click()
+    expect(page.get_by_text("В каталоге не подтверждены оттенки", exact=False).first).to_be_visible()
+    check.click()
     assert not images.calls
     page.locator("#message").fill("Сделай стену зелёной, оставь пол")
     page.locator("#send").click()

@@ -22,6 +22,7 @@ from app.execution import ExecutionStore, router as execution_router
 from app.project_evidence import router as evidence_router
 from app.procurement import api as oleg
 from app.planning.api import configure as configure_karina
+from app.planning.conclusion import plan_conclusion
 
 BASE=Path(__file__).parent
 class PlanCommand(BaseModel):
@@ -82,7 +83,11 @@ def create_app(*, data_dir=None,model=None,allowed_hosts=None,images=None):
     @app.get('/api/projects/{pid}/plan')
     async def get_plan(pid:str):
         app.state.repo.get_project(pid)
-        return app.state.pipeline.current(pid)
+        plan = app.state.pipeline.current(pid)
+        if plan:
+            plan['audit_conclusion'] = plan_conclusion(
+                plan['bundle'], semantic_checked=plan.get('controller') is not None)
+        return plan
     @app.get('/api/projects/{pid}/plan/history')
     async def history(pid:str):
         app.state.repo.get_project(pid)

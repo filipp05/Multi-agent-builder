@@ -1,0 +1,1086 @@
+{
+  "manifest": "632e96508a4a119272839c0f3e126e69547427c7c5d82e4649c8f9ed17e6dab2",
+  "metrics": {
+    "faulty": {
+      "repaired": 80,
+      "design": 16
+    },
+    "controls": {
+      "unchanged": 32
+    }
+  },
+  "trials": [
+    {
+      "case": "plan/1/calm/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/1/calm/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/1/calm/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/1/calm/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/1/calm/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/1/calm/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/1/calm/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/1/calm/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/1/accent/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/1/accent/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/1/accent/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/1/accent/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/1/accent/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/1/accent/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/1/accent/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/1/accent/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/2/calm/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/2/calm/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/2/calm/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/2/calm/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/2/calm/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/2/calm/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/2/calm/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/2/calm/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/2/accent/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/2/accent/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/2/accent/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/2/accent/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/2/accent/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/2/accent/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/2/accent/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/2/accent/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/3/calm/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/3/calm/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/3/calm/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/3/calm/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/3/calm/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/3/calm/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/3/calm/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/3/calm/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/3/accent/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/3/accent/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/3/accent/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/3/accent/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/3/accent/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/3/accent/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/3/accent/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/3/accent/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/4/calm/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/4/calm/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/4/calm/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/4/calm/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/4/calm/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/4/calm/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/4/calm/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/4/calm/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/4/accent/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/4/accent/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/4/accent/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/4/accent/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/4/accent/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/4/accent/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/4/accent/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/4/accent/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/5/calm/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/5/calm/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/5/calm/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/5/calm/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/5/calm/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/5/calm/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/5/calm/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/5/calm/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/5/accent/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/5/accent/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/5/accent/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/5/accent/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/5/accent/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/5/accent/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/5/accent/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/5/accent/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/6/calm/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/6/calm/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/6/calm/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/6/calm/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/6/calm/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/6/calm/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/6/calm/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/6/calm/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/6/accent/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/6/accent/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/6/accent/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/6/accent/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/6/accent/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/6/accent/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/6/accent/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/6/accent/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/7/calm/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/7/calm/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/7/calm/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/7/calm/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/7/calm/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/7/calm/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/7/calm/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/7/calm/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/7/accent/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/7/accent/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/7/accent/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/7/accent/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/7/accent/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/7/accent/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/7/accent/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/7/accent/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/8/calm/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/8/calm/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/8/calm/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/8/calm/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/8/calm/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/8/calm/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/8/calm/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/8/calm/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    },
+    {
+      "case": "plan/8/accent/calendar",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/8/accent/unknown_supplier",
+      "faulty": false,
+      "status": "unchanged",
+      "stages": [],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/8/accent/technology",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "work_plan"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/8/accent/packs_and_reserve",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/8/accent/missing_and_status",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "estimate",
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/8/accent/delayed",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "schedule"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/8/accent/price",
+      "faulty": true,
+      "status": "repaired",
+      "stages": [
+        "procurement"
+      ],
+      "audit": "incomplete"
+    },
+    {
+      "case": "plan/8/accent/lost_wish",
+      "faulty": true,
+      "status": "design",
+      "stages": [],
+      "audit": "failed"
+    }
+  ]
+}

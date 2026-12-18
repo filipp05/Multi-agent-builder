@@ -37,6 +37,9 @@ def test_program_only_path_is_honest_and_does_not_call_model():
     data = client(model).post('/karina/api/run', json={'bundle': bundle()}).json()
     assert model.requests == [] and data['mode'] == 'checks_only'
     assert data['view']['audit_status'] == 'incomplete'
+    conclusion = data['view']['audit_conclusion']
+    assert conclusion['status'] == 'advisory'
+    assert 'Смысловая проверка моделью не запускалась.' in conclusion['details']
     assert data['bundle']['status'] == 'constraints_unresolved'
     validate_bundle(data['bundle'])
 
@@ -63,6 +66,10 @@ def test_budget_or_deadline_conflict_cannot_become_completed():
     result = response.json()
     assert result['view']['status'] == 'constraints_unresolved'
     assert result['view']['deadline_status'] == 'violated'
+    conclusion = result['view']['audit_conclusion']
+    assert conclusion['status'] == 'revise'
+    assert 'Расчётная смета превышает бюджет.' in conclusion['details']
+    assert 'Расчётный график выходит за согласованный срок.' in conclusion['details']
     assert {'BUDGET_EXCEEDED', 'DEADLINE_EXCEEDED'} <= {f['code'] for f in result['view']['findings']}
 
 
@@ -74,6 +81,7 @@ def test_existing_schedule_is_audited_without_silently_repairing_it():
     result = response.json()
     assert response.status_code == 200
     assert result['view']['audit_status'] == 'failed'
+    assert result['view']['audit_conclusion']['status'] == 'blocked'
     assert 'BEFORE_DELIVERY' in {f['code'] for f in result['view']['findings']}
     assert payload(result['bundle'], 'schedule') == existing
 
@@ -96,6 +104,13 @@ def test_semantic_insufficiency_is_incomplete_and_valid_findings_are_retained():
     result = client(model).post('/karina/api/run', json={'bundle': bundle(), 'use_model': True}).json()
     assert result['view']['audit_status'] == 'incomplete' and result['view']['status'] == 'constraints_unresolved'
     assert 'LLM_DATA_INCOMPLETE' in {f['code'] for f in result['view']['findings']}
+    assert result['view']['audit_conclusion']['status'] == 'missing'
+
+    model.findings[0]['code'] = 'CATALOG_ADVISORY'
+    model.findings[0]['message'] = 'Уточните декор ламината перед закупкой.'
+    result = client(model).post('/karina/api/run', json={'bundle': bundle(), 'use_model': True}).json()
+    assert result['view']['audit_status'] == 'incomplete'
+    assert result['view']['audit_conclusion']['status'] == 'advisory'
 
 
 def test_controller_can_reference_existing_catalogue_items():

@@ -66,21 +66,57 @@ async function chooseTradeoff(optionId) {
 }
 
 const stages={brief:'Требования',design_options:'Концепции',design_selection:'Ваш выбор',work_plan:'Работы',procurement:'Покупки',estimate:'Смета',schedule:'График',audit:'Проверка'};
-function controls(){const running=active(plan?.status);$('design').disabled=busy||!project||project.status!=='confirmed'||running;$('new-concepts').hidden=!canResumeResolution();$('new-concepts').disabled=busy||running;$('cancel').hidden=!running;$('cancel').disabled=busy;$('projects').disabled=busy||!$('projects').options.length;$('activity').hidden=!(busy||running);for(const b of document.querySelectorAll('#concepts button, [data-tradeoff]'))b.disabled=busy||plan?.stale||running}
+function controls(){const running=active(plan?.status);$('design').disabled=busy||!project||project.status!=='confirmed'||!!project.plan_limit||running;$('new-concepts').hidden=!canResumeResolution();$('new-concepts').disabled=busy||running;$('cancel').hidden=!running;$('cancel').disabled=busy;$('projects').disabled=busy||!$('projects').options.length;$('activity').hidden=!(busy||running);for(const b of document.querySelectorAll('#concepts button, [data-tradeoff]'))b.disabled=busy||plan?.stale||running}
 async function safe(fn){if(busy)return;busy=true;controls();$('error').textContent='';try{await fn()}catch(e){$('error').textContent=e.message||'Нет связи с сервером. Попробуйте ещё раз.'}finally{busy=false;controls();schedulePoll()}}
 function schedulePoll(){clearTimeout(timer);if(active(plan?.status))timer=setTimeout(()=>safe(refresh),1500)}
 async function refresh(){const e=epoch,id=project?.project_id;if(!id)return;const [p,s]=await Promise.all([api('/api/projects/'+id),api('/api/projects/'+id+'/plan')]);if(e!==epoch)return;project=p;plan=s;render()}
 function panel(title,parent,cls=''){const section=el('section','',parent);section.className='result-card '+cls;el('h2',title,section);return section}
 function row(label,value,parent){const r=el('div','',parent);r.className='result-row';el('span',label,r);el('b',value,r)}
 function render(){window.renderExecution(project,plan);const id=project?.project_id;const back=id?'/?project='+encodeURIComponent(id):'/';$('back').href=back;$('edit-brief').href=back;$('brief').textContent=project?project.inputs[project.active_input_start||0]?.text||project.inputs[0].text:'Сначала опишите комнату и подтвердите требования.';$('concepts').replaceChildren();$('stages').replaceChildren();$('result').replaceChildren();$('result').hidden=true;$('technical').hidden=!plan;$('status').textContent=plan?labels[plan.status]||plan.status:project?.status==='confirmed'?'Комната готова к переменам':'Начните с требований';$('guidance').textContent=plan?'':'Подтвердите параметры комнаты на странице требований, затем вернитесь сюда.';$('design').textContent=canResumeResolution()?'Пересчитать выбранный вариант':plan?'Получить новые концепции':'Получить две концепции';$('step-plan').classList.toggle('current',!!plan?.selected_concept_id);$('step-concept').classList.toggle('current',!plan?.selected_concept_id);
+if(project?.plan_limit){
+    $('status').textContent='Площадь превышает предел расчёта';
+    $('guidance').textContent=project.plan_limit;
+    controls();
+    return;
+}
 if(!plan){if(project?.status==='confirmed')$('guidance').textContent=canResumeResolution()?'Пересчитайте подтверждённый вариант.':'Нажмите «Получить две концепции». Сравните варианты и выберите подходящий.';controls();return}
 const guidance={designing:'Собираем два варианта по вашим пожеланиям. Можно оставить страницу открытой или вернуться позже.',choosing:'Сравните палитры и способ укладки. Выбранная концепция определит состав работ и расход материалов.',planning:'Рассчитываем объёмы и порядок работ по выбранной концепции.',procurement:'Подбираем материалы из учебного каталога и считаем стоимость.',audit:'Составляем график и проверяем бюджет, сроки и совместимость документов.',completed:'План готов к обсуждению. Ниже — работы, стоимость, график и результат проверки.',constraints_unresolved:'Расчёт сохранён, но есть нерешённые условия. Прочитайте замечания проверки перед использованием плана.',failed:'Не удалось закончить расчёт. Уже полученные документы сохранены. Можно повторить выбор или запросить новые концепции.',interrupted:'Расчёт остановлен. Выберите концепцию снова или начните новый расчёт.'};$('guidance').textContent=guidance[plan.status]||'';
+if (!plan.stale && plan.audit_conclusion && ['completed', 'constraints_unresolved'].includes(plan.status)) {
+    $('status').textContent = plan.audit_conclusion.title;
+    $('guidance').textContent = '';
+}
 if(plan.stale){$('status').textContent='Требования изменились';$('guidance').textContent=canResumeResolution()?'Новые требования подтверждены. Пересчитайте выбранную корзину и проверьте аудит.':'Ниже показан предыдущий расчёт. Подтвердите обновлённые требования и получите новые концепции.'}if(plan.error)$('error').textContent=plan.error;
 const docs=plan.bundle.artifacts,by=Object.fromEntries(docs.map(d=>[d.kind,d]));for(const [kind,title]of Object.entries(stages)){const item=el('li',(by[kind]?'✓ ':'')+title,$('stages'));if(by[kind])item.className='done'}
 for(const [index,c]of (by.design_options?.payload.concepts||[]).entries()){const selected=plan.selected_concept_id===c.id,card=el('article','',$('concepts'));card.className='card'+(selected?' selected':'');el('p',selected?'Выбранная концепция':'Вариант 0'+(index+1),card).className='concept-number';el('h2',c.name,card);el('p',c.description,card);const preview=plan.concept_previews?.find(p=>p.concept_id===c.id);if(preview?.choices){row('Смета и окончание',money(preview.total_minor)+' · '+date(preview.finish_at),card);el('p',preview.status==='feasible'?'Бюджет и срок сходятся. Окончательный аудит после выбора.':'Нужно пересмотреть бюджет или срок.',card)}else if(preview)el('p','Подтверждённый предварительный расчёт недоступен.',card);const palette=el('div','',card);palette.className='palette';el('p','Палитра концепции',palette);const chips=el('div','',palette);chips.className='color-chips';for(const color of c.colors){if(/^#[0-9a-f]{6}$/i.test(color)){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 40 40');svg.setAttribute('role','img');svg.setAttribute('aria-label',color);const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');circle.setAttribute('cx','20');circle.setAttribute('cy','20');circle.setAttribute('r','19');circle.setAttribute('fill',color);svg.append(circle);chips.append(svg)}else el('span',color,chips)}el('p',c.id==='accent'?'Диагональная укладка · запас пола 15% · 12 часов':'Прямая укладка · запас пола 10% · 8 часов',card).className='concept-meta';const button=el('button',selected?'Пересчитать этот вариант':'Выбрать и рассчитать',card);if(selected)button.className='secondary';button.onclick=()=>safe(()=>start(c.id));if(preview?.choices&&!selected){const exact=el('button','Использовать рассчитанную корзину',card);exact.className='secondary';exact.onclick=()=>safe(()=>start(c.id,false,true))}}
 if(by.work_plan){$('result').hidden=false;el('h2','Ваш план ремонта',$('result')).className='result-heading';const grid=el('div','',$('result'));grid.className='result-grid';
 if(plan.basket_attempts?.length){const history=panel('Проверка корзины',grid,'wide');if(plan.revision_note)el('p',plan.revision_note,history);const details=el('details','',history);el('summary','Варианты расчёта: '+plan.basket_attempts.length,details);for(const attempt of plan.basket_attempts){row('Вариант '+attempt.number,money(attempt.total_minor)+' · '+date(attempt.finish_at),details);el('p',attempt.reason,details);el('p',labels[attempt.status]||attempt.status,details)}}
-if(by.audit){const audit=by.audit.payload,box=panel('Независимый аудит: '+(verdicts[audit.status]||audit.status),grid,'wide audit-card'+(audit.status==='passed'?'':' needs-attention'));if(audit.findings.length){const list=el('ul','',box);for(const f of audit.findings)el('li',f.message,list);el('p','Уточните условия и пересчитайте проект. Непроверенные позиции нельзя считать готовым решением.',box);const a=el('a','Открыть требования →',box);a.href=back;a.className='button secondary'}else el('p','Проверки пройдены. Цены и нормы учебные — перед закупкой их нужно подтвердить.',box)}
+if (by.audit && plan.audit_conclusion) {
+    const audit = by.audit.payload, result = plan.audit_conclusion;
+    const good = ['passed', 'advisory', 'checks_only'].includes(result.status);
+    const tone = good ? ' verified' : result.status === 'blocked' ? ' has-errors' : ' needs-attention';
+    const box = panel(result.title, grid, 'wide audit-card' + tone);
+    for (const detail of result.details) el('p', detail, box);
+    if (audit.findings.length) {
+        const details = el('details', '', box);
+        details.open = !good;
+        el('summary', 'Замечания аудитора', details);
+        const list = el('ul', '', details);
+        for (const finding of audit.findings) el('li', finding.message, list);
+    }
+}
+if(plan.feedback?.length){
+    const box=panel('История исправлений',grid,'wide');
+    for (const review of plan.feedback) {
+        el('h3','Корзина '+review.basket,box);
+        el('p',review.message,box);
+        for (const {role,codes,messages,before,after} of review.attempts) {
+            row(role,codes.join(', '),box);
+            for (const message of messages || []) el('p',message,box);
+            if (after) el('p',money(before.total_minor)+' → '+money(after.total_minor)+' · '+
+                date(before.finish_at)+' → '+date(after.finish_at)+' · ошибок после проверки '+after.blocking.length,box);
+        }
+    }
+}
 if(!plan.stale && plan.status==='constraints_unresolved')renderTradeoffs(plan.tradeoffs,by.brief.payload,grid);
 const work=panel('Состав работ',grid);for(const t of by.work_plan.payload.tasks)row(t.title,t.quantity.value+' '+(units[t.quantity.unit]||t.quantity.unit)+' · '+t.labor_hours+' ч',work);if(by.work_plan.assumptions.length){const details=el('details','',work);el('summary','Условия расчёта',details);for(const a of by.work_plan.assumptions)el('p',a,details)}
 if(by.estimate){const box=panel('Стоимость ремонта',grid);el('p',money(by.estimate.payload.total_minor),box).className='amount';el('p','Бюджет: '+money(by.brief.payload.budget_minor)+' · '+(verdicts[by.estimate.payload.budget_status]||by.estimate.payload.budget_status),box);for(const l of plan.purchases?.lines||[]){const purchase=plan.purchases.purchases.find(p=>p.id===l.reference_id);const label=purchase?({preparation:'Комплект подготовки',paint:'Краска',laminate:'Ламинат'}[purchase.category]||purchase.category)+' · '+purchase.pack_count+' уп. по '+purchase.pack_quantity.value+' '+(units[purchase.pack_quantity.unit]||purchase.pack_quantity.unit):l.label;row(label,money(l.amount_minor),box)}row('Резерв '+by.estimate.payload.reserve_percent+'%',money(by.estimate.payload.reserve_minor),box);el('p','Цены из демонстрационного каталога.',box)}

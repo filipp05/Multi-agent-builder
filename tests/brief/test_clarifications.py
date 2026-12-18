@@ -83,3 +83,35 @@ def test_studio_preview_is_not_a_construction_request():
     draft = merge_extraction(empty_draft(), extraction, [])
     assert draft['unsupported_requests'] == requests[3:]
     assert not draft['ignored_requests']
+
+
+def test_calendar_proposals_are_not_sent_as_user_constraints(tmp_path):
+    class CalendarModel(EmptyModel):
+        def __init__(self):
+            self.seen = []
+
+        async def generate(self, request):
+            current = request.data['current_values']
+            self.seen.append({k: v for k, v in current.items() if k.startswith('calendar.')})
+            source = request.data['inputs'][0]
+            candidates = [
+                dict(field_path='calendar.' + key, input_id=source['id'], quote=source['text'], value=value)
+                for key, value in [('work_weekdays', '[1,3]'), ('day_start_hour', '10'), ('hours_per_day', '4')]
+            ]
+            return ModelReply(dict(candidates=candidates, ambiguities=[], unsupported_requests=[]), {})
+
+    model = CalendarModel()
+    text = 'Только по вторникам и четвергам с 10 часов по 4 часа'
+    with TestClient(create_app(tmp_path/'db', model)) as c:
+        free = create(c, text=text)
+        assert model.seen == [{}]
+        assert free['status'] == 'ready_to_confirm'
+        assert not free['draft']['questions']
+        cal = command(c, free, 'confirm').json()['artifact']['payload']['calendar']
+        assert cal['work_weekdays'] == [1, 3]
+        assert (cal['day_start_hour'], cal['hours_per_day']) == (10, 4)
+        # An explicit form value must still conflict, even if it equals the default.
+        fixed = create(c, {**FIELDS, 'calendar.hours_per_day': 8}, text)
+        assert model.seen[-1] == {'calendar.hours_per_day': 8}
+        assert fixed['status'] == 'waiting_input'
+        assert fixed['draft']['conflicts'] == {'calendar.hours_per_day': {'previous': 8, 'candidate': 4}}

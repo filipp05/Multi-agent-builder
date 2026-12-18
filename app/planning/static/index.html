@@ -30,17 +30,23 @@
     <p class="muted">Используется настроенный в приложении Codex через ChatGPT. Без модели выполняются программные проверки; окончательный успех не подтверждается.</p>
     <details><summary>Документы плана и проверка ошибок</summary>
       <label>Комплект в JSON<textarea id="bundle" rows="12" spellcheck="false"></textarea></label>
-      <label>Пример для проверки<select id="fault"><option value="none">Без изменений</option><option value="missing-line">Пропустить строку сметы</option><option value="duplicate-line">Повторить строку сметы</option><option value="late-delivery">Поставка позже начала работ</option><option value="broken-wait">Нарушить технологическую паузу</option></select></label>
+      <label>Пример для проверки<select id="fault"><option value="none">Без изменений</option><option value="floor">Занизить потребность в ламинате</option><option value="missing-line">Пропустить строку сметы</option><option value="duplicate-line">Повторить строку сметы</option><option value="late-delivery">Поставка позже начала работ</option><option value="broken-wait">Нарушить технологическую паузу</option></select></label>
       <button id="inject" class="secondary" type="button">Внести ошибку в документы</button>
       <p class="muted">Чтобы проверить испорченный график, нажмите «Проверить существующий план»: эта команда сохраняет присланные даты.</p>
     </details>
     <div class="actions"><button id="run" type="button">Построить график и проверить</button><button id="audit" class="secondary" type="button">Проверить существующий план</button></div>
+    <button id="repair" type="button">Исправить копию и проверить</button>
+    <p class="muted">До трёх попыток. Бриф, концепция, выбранные товары и исходный JSON сохраняются. Можно скачать исправленный комплект.</p>
     <p id="status" role="status" aria-live="polite">Загружаем учебный пример…</p>
   </section>
   <section id="result" hidden aria-labelledby="result-title">
     <div class="section-top"><h2 id="result-title">Результат проверки</h2><span id="mode" class="badge"></span></div>
     <div class="metrics"><div class="card"><span>Окончание с учётом пауз</span><strong id="finish"></strong></div><div class="card"><span>Желаемый срок</span><strong id="deadline-view"></strong></div><div class="card"><span>Итог</span><strong id="outcome"></strong></div></div>
     <p id="deadline-status" class="notice"></p>
+    <section id="feedback" class="card" hidden>
+      <h2>История исправлений</h2><p id="feedback-note"></p><ol id="iterations"></ol>
+      <button id="save-repair" type="button" hidden>Скачать исправленный комплект</button>
+    </section>
     <section class="card"><h2>График работ</h2><p>Одна бригада · московское время · паузы идут и в нерабочие часы</p>
       <div class="table-wrap"><table><thead><tr><th>Работа</th><th>Зависит от</th><th>Начало</th><th>Окончание работы</th><th>Трудозатраты</th><th>Пауза после</th></tr></thead><tbody id="schedule-rows"></tbody></table></div>
       <p id="planner-summary"></p><ul id="calendar-notes"></ul><ul id="task-explanations"></ul>

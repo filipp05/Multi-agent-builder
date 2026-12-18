@@ -7,7 +7,7 @@ from uuid import uuid4
 from jsonschema import Draft202012Validator, FormatChecker
 from contracts.handoff import IDENTITY, call_stage
 from app.brief.model import ModelRequest, ModelError
-from app.design.scope import unsupported_exclusions, SCOPE_MESSAGE
+from app.design.scope import area_limit_message, room_areas, unsupported_exclusions, SCOPE_MESSAGE
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = {'id':'misha-tech-v1', 'kind':'synthetic',
@@ -71,16 +71,18 @@ def work_plan_handler():
                 return failed(context, SCOPE_MESSAGE, 'UNSUPPORTED_REQUEST')
             selected = doc(context,'design_selection')['payload']['concept_id']
             concept = next(x for x in doc(context,'design_options')['payload']['concepts'] if x['id']==selected)
-            profile = PROFILES[selected]
+            # The original contract example predates the calm/accent names.
+            legacy = selected == 'concept-1' and concept['source_ids'] == ['demo-rules']
+            profile = PROFILES['calm' if legacy else selected]
             room = brief['room']
             length,width,height,openings = (Decimal(room[k]) for k in ('length_m','width_m','height_m','openings_m2'))
             if not all(x.is_finite() for x in (length,width,height,openings)) or min(length,width,height)<=0 or openings<0:
                 raise ValueError('Некорректная геометрия')
-            walls = 2*(length+width)*height-openings
-            floor = length*width
+            floor, walls = room_areas(length, width, height, openings)
             if walls<=0: raise ValueError('Проёмы занимают всю площадь стен')
-            if walls>60 or floor>25:
-                return failed(context, 'Учебные тарифы поддерживают до 60 м² стен и 25 м² пола.', 'UNSUPPORTED_REQUEST')
+            limit = area_limit_message(floor, walls)
+            if limit:
+                return failed(context, limit, 'UNSUPPORTED_REQUEST')
             assumptions = ['Учебные нормы и фиксированные тарифы; не рыночная смета.',
                            'Краска: два слоя суммарно 0.2 л/м²; запас 10%.',
                            f"Выбрана {profile['layout']}; запас ламината {profile['floor_waste']}%."]

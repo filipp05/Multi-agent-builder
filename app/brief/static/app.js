@@ -38,7 +38,7 @@ function renderRevision(changes) {
         $('revision-list').append(row);
     }
 }
-function render(s){generation++;current=s;editing=false;remember(s.project_id);$('editor').hidden=true;$('save-edit').hidden=true;$('project').hidden=false;$('status').textContent=s.status_label;$('project-description').textContent=s.inputs[s.active_input_start||0]?.text||s.inputs[0]?.text||'Ваша комната';$('problem').textContent=[s.error?.message,...(s.warnings||[])].filter(Boolean).join(' ');$('completion').textContent=s.next_action;$('scope').textContent=s.scope_notice;$('next-step').hidden=s.status!=='confirmed';$('open-plan').href='/plan?project='+encodeURIComponent(s.project_id);
+function render(s){generation++;current=s;editing=false;remember(s.project_id);$('editor').hidden=true;$('save-edit').hidden=true;$('project').hidden=false;$('status').textContent=s.status_label;$('project-description').textContent=s.inputs[s.active_input_start||0]?.text||s.inputs[0]?.text||'Ваша комната';$('problem').textContent=[s.error?.message,...(s.warnings||[])].filter(Boolean).join(' ');$('completion').textContent=s.next_action;$('scope').textContent=s.scope_notice;$('next-step').hidden=s.status!=='confirmed'||!!s.plan_limit;$('open-plan').href='/plan?project='+encodeURIComponent(s.project_id);
 $('open-plan-label').textContent = s.plan_resolution ? 'К пересчёту выбранного варианта' : 'К концепциям и плану';
 renderRevision(s.revision_changes || []);
 $('review').replaceChildren();for(const row of s.review){const el=document.createElement('div');el.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=row.label;b.textContent=row.display_value;if(row.proposed)b.className='proposal';el.append(a,b);$('review').append(el)}

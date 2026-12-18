@@ -1,0 +1,160 @@
+{"case": "plan/1/calm/calendar", "expected": [], "sha256": "c574cfd4cb5f8cf25d7b40e5ee338b53d6b5fc54145d0bd555422b139c808076"}
+{"case": "plan/1/calm/unknown_supplier", "expected": [], "sha256": "91d04ad6629dac5507fb41aba598d09220215d05f0a73c284786135c3018cd3d"}
+{"case": "plan/1/calm/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "6d5f249629032c3eb7872caab9b3547739d8bc01bcf215a6664d57c574dfa669"}
+{"case": "plan/1/calm/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "e234e65e57bf8af052f14217e9cd18ff521bd53afb95a954e5e79d642bda477a"}
+{"case": "plan/1/calm/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "8f9bbc3d0ec3a9b3118a841b2c530e53387683647624926f1b8b401077df504f"}
+{"case": "plan/1/calm/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "5141379d8e594adfd024d7fbb15b3041aa641462b18aee01a938f58660ba3aec"}
+{"case": "plan/1/calm/price", "expected": ["PURCHASE_PRICE"], "sha256": "8ff7f2d7c545108f1d63d3b529808537aa52ce7ae4c0633c82a93d60713b34f1"}
+{"case": "plan/1/calm/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "e5ba1a4971428f2ed2aa40921c2f04bef82ac400bd7c6952b56ed240f912f0e2"}
+{"case": "plan/1/accent/calendar", "expected": [], "sha256": "b39b3f54995f8555da622b619b78c9e61f78413a92cc96d35ff6a55b05345201"}
+{"case": "plan/1/accent/unknown_supplier", "expected": [], "sha256": "e352276de291968201eb8cbbcd257befb47541be118345110e6f5b8a29e5f319"}
+{"case": "plan/1/accent/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "950d2102dffc1b1029b6171275fe0cfd793e70c0d88c228547725fb09dfa4e8e"}
+{"case": "plan/1/accent/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "eee4de00e11b77aceecfcae017a650f8435461f7a67cacaaebc374ee2441f7bb"}
+{"case": "plan/1/accent/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "1d5a0e82ecb8fd582663234b7c8dcdf16873f38dab99350e6d1fbd83a24a4b6a"}
+{"case": "plan/1/accent/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "05f6e57c9b6f558f21decf6bf03781e4081813a93247cff5035a54a591c29635"}
+{"case": "plan/1/accent/price", "expected": ["PURCHASE_PRICE"], "sha256": "23493aea98a4ef6cd940ab5c910ee8a706f5dd62e9a9b8e6c379e103857073d4"}
+{"case": "plan/1/accent/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "9dffcb76070368711b04424e5931b3ea4ed1f18b12a79c3a2416b147e8792e8c"}
+{"case": "plan/2/calm/calendar", "expected": [], "sha256": "ed28ed097a65498ad32a226e760cf180cba186ffd9c4de7c6903c4319197790a"}
+{"case": "plan/2/calm/unknown_supplier", "expected": [], "sha256": "5b7e5049b1f1d1d02a40a655b1bedb79102c864e8207c4702bfa432e856f6bb5"}
+{"case": "plan/2/calm/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "76ce41db5346d6c60c9d474c3f25087604a422ff08f0d8c7ea47f876a7e9ccaa"}
+{"case": "plan/2/calm/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "3bb26d2683284746561493d609c393fc9d62e04412d7890cc47a7886da82a221"}
+{"case": "plan/2/calm/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "45b96980f5344de45802176407b5aadfbeb04eb1ca72615628cf1920da6842b3"}
+{"case": "plan/2/calm/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "6ab482a6cab9ec8102be17c5e3fad9cbf0060958758fd834e53311fcc647ce19"}
+{"case": "plan/2/calm/price", "expected": ["PURCHASE_PRICE"], "sha256": "8dbbe38638497e12ea6696fafc14f72c9ac2c9cd9da7f13004d4bff8316ed1ca"}
+{"case": "plan/2/calm/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "5afd119174eb7000a1a8d0ba14cb4d04f882a67d3c0ebef1194464b1c4483a68"}
+{"case": "plan/2/accent/calendar", "expected": [], "sha256": "0f730449e5cbf74bf7d52cd7e67d620a3ec9c4125334d87a04719ed94247f5db"}
+{"case": "plan/2/accent/unknown_supplier", "expected": [], "sha256": "8103bc137fb61df94a96245a64c6e1bcdbdd03046bf6cace66ac7e0b85e392af"}
+{"case": "plan/2/accent/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "16bd91901d06f78929250d72757e9ec5dd27c40a5f440e6071c9114b72618a90"}
+{"case": "plan/2/accent/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "acfdf4a33139ac0215914e62bafbc7b56d0177e1f9eef9dfd43f03c011a4984b"}
+{"case": "plan/2/accent/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "4640276f68093ef055b393b59893912511d62fdbaf006e64786d0a7ae99a15a1"}
+{"case": "plan/2/accent/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "183a3c6232ab9cd0276f29b66fe0cfe53d956a711ea312e511806380f1577e72"}
+{"case": "plan/2/accent/price", "expected": ["PURCHASE_PRICE"], "sha256": "d98ebc07dd2616bff7af2a1d14c246989e43e85e69bd35cb517a0e8143a21d50"}
+{"case": "plan/2/accent/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "af3117f8e33a5580de267bd722e052e4fc55cc17da7e6df9bc0bf4693c538272"}
+{"case": "plan/3/calm/calendar", "expected": [], "sha256": "8cb7c4bccbfe530c5064a68d886fdeb6b927464b52a1cd7c1d7c375f5d0e8358"}
+{"case": "plan/3/calm/unknown_supplier", "expected": [], "sha256": "6b37fb2751d5a4c6859ba4ee6caf23f1a28b253b4012e4afec95acacd895f190"}
+{"case": "plan/3/calm/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "dadcdcf21069494554f0793b299caa1bf24ee65cc732cd0bd76f17bc6eda50f9"}
+{"case": "plan/3/calm/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "14c790f8d9156d8486bac16860ad4f0b3657404f3af702779e589baffda7149e"}
+{"case": "plan/3/calm/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "55199d2a37fae1eb41a7ef312c8928d815871525ed8563cba9d1801363c37d96"}
+{"case": "plan/3/calm/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "1732ef966134feada8411641f72f74ce0bff1ba4c2a18653a8b525d6e6029279"}
+{"case": "plan/3/calm/price", "expected": ["PURCHASE_PRICE"], "sha256": "51db04e94909e04b28161251ddeea6dd4c1873b5ff80785e799a66195a6b2202"}
+{"case": "plan/3/calm/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "8a56eda6a508b538ef04e65ce1e9feaa9ed074c85d54eae182d1fb453a85da54"}
+{"case": "plan/3/accent/calendar", "expected": [], "sha256": "5d4734e7be6e4b986917ea84147b6aac1e2e5a38b3e59ba4d26d9852465af467"}
+{"case": "plan/3/accent/unknown_supplier", "expected": [], "sha256": "77b2c7f933cb9c222728b267844c018c58eab6a0680b58fd80759fca10e0ec24"}
+{"case": "plan/3/accent/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "d25fdb9343698cc97e98a7b2c082f79adc9675b8ae0b2fa3b1f7b9a8324aebf2"}
+{"case": "plan/3/accent/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "7a8635aca597184cff2c36509f13aab2414759163cf16dd3c57c92e12b4c8a5f"}
+{"case": "plan/3/accent/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "621d9ec579aedc7df89576fe543c7ba75ebf35158adf2920e475e21779f6d5e5"}
+{"case": "plan/3/accent/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "0fd426f1fda721139ade02eaca91b011817d34b79ee8cb91288f93a468ec55b3"}
+{"case": "plan/3/accent/price", "expected": ["PURCHASE_PRICE"], "sha256": "1aca67cf28d3d9745e2ee83d3be0674266435816a1c9b6a7d6bed1fe16d4a59a"}
+{"case": "plan/3/accent/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "700288fa15b4697b57f459a6b94e11374d6cfbb80460e32f924f6c3adf746bc3"}
+{"case": "plan/4/calm/calendar", "expected": [], "sha256": "f4036b7534f59b85e095a8ed1810e8f279a4863282669dbf4fc852f7a97a81dc"}
+{"case": "plan/4/calm/unknown_supplier", "expected": [], "sha256": "19cc0e73645e8074f16c191b5741ebc912a5ca0ad45dcb7b0c7981943df793b4"}
+{"case": "plan/4/calm/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "ab39303f7844b6407d4062ca3ba6b1c8a8a688ad4327d30675e49dc520f2d48d"}
+{"case": "plan/4/calm/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "1e2acc48c81d21dece7903a95aae1b7ededb3c5e09afb680a2ad9cff75b2bd72"}
+{"case": "plan/4/calm/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "4660c0205ba2cddf7c37b154cb78129ad0d2fb7182d57a640ec99b8aacdb5655"}
+{"case": "plan/4/calm/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "1777b6bf29ff9df92940684057f6abd3b1f754c40c1f2b56b11dce5d66b3b5da"}
+{"case": "plan/4/calm/price", "expected": ["PURCHASE_PRICE"], "sha256": "b274c770fb42184750e70c6a3d7e6f4ff7569a7505b4a40699224b8a519f6ef1"}
+{"case": "plan/4/calm/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "f820f77a40d7a9929cd5f745efb7d98da7efb2b7450a9d7653bb98cc6840ffdc"}
+{"case": "plan/4/accent/calendar", "expected": [], "sha256": "00740f7b543f43ab01a9b35d8ce4cb8f5c0d1b3a066eae4d59355b58c4c2876d"}
+{"case": "plan/4/accent/unknown_supplier", "expected": [], "sha256": "ec555113658ac97698b6d2dd3dbc0685882457f042845fa464cb87a7da412ee2"}
+{"case": "plan/4/accent/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "947bc3977524ee0f3e171a8370fe65e27473f000c5470c770de1a074a10b8ea8"}
+{"case": "plan/4/accent/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "130d164961873db9d3a254007f0abaa3991ee93c509e6c4dd3c42c7bd7bf460c"}
+{"case": "plan/4/accent/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "8868a36c6d1f733d1d34980dc8ef51f9ec0cbe8367f444e620a84adc456776ad"}
+{"case": "plan/4/accent/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "e68e36822f881ac7747cbb940511f7d01c3eaaffa0561bfa7f039a55897726d2"}
+{"case": "plan/4/accent/price", "expected": ["PURCHASE_PRICE"], "sha256": "51d015412cc9e213c9dfd5187a2cb053cc15b0a77fc2ef3b02c77aa5a5e741a8"}
+{"case": "plan/4/accent/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "aa9de5ef47f8f48f44aa15b725a688ef29005f093b1aeecca2874073753770ae"}
+{"case": "plan/5/calm/calendar", "expected": [], "sha256": "65b0f74944f1b4caaed671fd1d249c70e39966f45f8d71bfcba16b34aed0b5be"}
+{"case": "plan/5/calm/unknown_supplier", "expected": [], "sha256": "8ecb5fc0fa3c2fb2ec041410e976a5a970e99f3282e23da4e0b1074081923f10"}
+{"case": "plan/5/calm/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "3eaf02fa5518197c60c9bdcbfb3cf518ab30cd1eb88dab472bb6ee8609f0add1"}
+{"case": "plan/5/calm/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "1846064af927233f7de898bbb4cf87c2085e1241b9b8d66af3937b946798f8cd"}
+{"case": "plan/5/calm/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "0bcc265c8ce4bba288b79afdc8092ea1b4a723b62e131af6c1360a2e8c4a7a09"}
+{"case": "plan/5/calm/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "74e09d3b4abb811ae9f335499e3076c435d60cd69c5a77652d998af126433e39"}
+{"case": "plan/5/calm/price", "expected": ["PURCHASE_PRICE"], "sha256": "71730bce8d1b0f5ff08322496a77b9753b6f96b24e49509288cf26681452068c"}
+{"case": "plan/5/calm/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "54aad9f90a245c23c1ecb618cf5ac5645651be617dcfcbb0fde1250af24f892f"}
+{"case": "plan/5/accent/calendar", "expected": [], "sha256": "f65c8a14d50eec6bae966b06f046d18ed3b1354130ba6b74a2e1e50736492833"}
+{"case": "plan/5/accent/unknown_supplier", "expected": [], "sha256": "a5db5e34befc7f3915bb7ce0935d06c0be388114487a1b1aa0fc02d718ad8578"}
+{"case": "plan/5/accent/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "4876a6812b33d36a4978c3d83b242b15804eb451be4f5db67322448d5d9193ae"}
+{"case": "plan/5/accent/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "a288686021ce115182c904b7de73270a043219bd53b3b95d3ce6746066c255ad"}
+{"case": "plan/5/accent/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "ace05940e809295f18c4f30822b1427a1cda10c31c6ecf2b2cf2ebb6ebe6096c"}
+{"case": "plan/5/accent/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "03682c6f8c5cf68d3184704132a6d2d2e4e22399156443de69237476fba591a1"}
+{"case": "plan/5/accent/price", "expected": ["PURCHASE_PRICE"], "sha256": "717a711d5eaa3e731c3c45c303a2e47531bf9d7af5f7f44a95818922ebf00d71"}
+{"case": "plan/5/accent/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "f3de0e22a06fe234789d7802e8b8152222cf5b8fd65954f41710a82730102c5a"}
+{"case": "plan/6/calm/calendar", "expected": [], "sha256": "9b32d018f67ff358c93d57cf37d9716094714e931fed81b3aa60216879ff7f64"}
+{"case": "plan/6/calm/unknown_supplier", "expected": [], "sha256": "30d68f2f884c47e40b06669c84610978a1b46ad29e4db8cb39e528ce643b8ed3"}
+{"case": "plan/6/calm/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "c510afee566cd59ccf9953c9dbecd4ebb0d84a3044f72539feb7a1b255e2cb8f"}
+{"case": "plan/6/calm/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "dc63073d90349ad4912af3330579ae115aaee3db7d03b2a63b721ccf972bd90b"}
+{"case": "plan/6/calm/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "091311e1a30d1ed108a07b71708a6a01eda6b918fd9c767b2fa7f5b7ac547e4b"}
+{"case": "plan/6/calm/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "bbdeb6d496ada37904a9a93dd0d9be4bc69e53b61273e32d92b87203fa76a5a9"}
+{"case": "plan/6/calm/price", "expected": ["PURCHASE_PRICE"], "sha256": "2d437254836bf1c0bedd96ffeea2a90a5f7056084a7a01587a946d9f5077bbf6"}
+{"case": "plan/6/calm/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "a4b2429e1a2a70c59c87765295bace6950324d5a545626df712989e07db9b48f"}
+{"case": "plan/6/accent/calendar", "expected": [], "sha256": "d18090c5e11e5b814985b24546df86d2f3255416afc87ea0e58ac9d209c25e8e"}
+{"case": "plan/6/accent/unknown_supplier", "expected": [], "sha256": "7b76431eba2c90b317956ac7db1c5cc46750e292f6508628746b916a1c72039c"}
+{"case": "plan/6/accent/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "7ebaf57eb7eda70cb3ac34b39b4041f465bf5a8c0b064fdaca804613f954f06d"}
+{"case": "plan/6/accent/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "870e4fc8013958850667188e100e1d1e5b4c1a4396a30f7516dc12c697c210f1"}
+{"case": "plan/6/accent/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "f32f98c330de15bed275569594538f72224faa6b1b19aa3334200079211cff19"}
+{"case": "plan/6/accent/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "4024177154df88b4e995879af96b595557a0960d82e63589e41d018e80c27961"}
+{"case": "plan/6/accent/price", "expected": ["PURCHASE_PRICE"], "sha256": "3b02e7b0bd84a32ac1f19ed347d4ee7a950e7c5aca27c96dfc944f6501b80520"}
+{"case": "plan/6/accent/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "eba07b8d3106416daaaf8ded8ce0454a798c38906399dcbef22be3cb42848811"}
+{"case": "plan/7/calm/calendar", "expected": [], "sha256": "49f86c3700a710441e77534319d8c53f4cf3ec2fbe96cccccc9540d242fe452c"}
+{"case": "plan/7/calm/unknown_supplier", "expected": [], "sha256": "a9415d2e98e2864ab0871240d310c7e172cf0a6413f3f46cfdbe430998cf9dff"}
+{"case": "plan/7/calm/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "883861e8107d7baf82865649023a49106ce03021f225c55429c0ff8c63f2ef7e"}
+{"case": "plan/7/calm/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "8ed6aaa2f63c03b46d3a030267aaff90eccbbe4cbaa8574eea3367bc4ecdcff6"}
+{"case": "plan/7/calm/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "f6a104c8d9e8e4d4456bc69868f1a9a23e048096f9f2432879e8934e49b453d2"}
+{"case": "plan/7/calm/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "ed2f327d28ef6eb23d1e81179f689074d1ee29f246b8a1f34c54da83ae055fc9"}
+{"case": "plan/7/calm/price", "expected": ["PURCHASE_PRICE"], "sha256": "1eb6dcf547e9ec6836efb768db5fa7d7f0b53667821e1671c251a7f6a8691727"}
+{"case": "plan/7/calm/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "8bc2c947a762d3ceee8b3cdffd721fd75830783a5df7c0594ca0c4ecdb731bf9"}
+{"case": "plan/7/accent/calendar", "expected": [], "sha256": "7d7d87aa391963daf0d5f0a5a464c01e7338ffeded45ad50362890c2967cdbc1"}
+{"case": "plan/7/accent/unknown_supplier", "expected": [], "sha256": "4574d56cea24296550e6605c958b565b507cfba2f81d28dbe7ac98e2ef18d82c"}
+{"case": "plan/7/accent/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "1f0e8dbbd4a50abf4e92b66aebbb19b1e331efb8d0804ce37d6ffcdba019427b"}
+{"case": "plan/7/accent/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "5216695ac94a984ea9e6728964e8135c58f878429ee4a9071d8451437f0b3e7a"}
+{"case": "plan/7/accent/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "e99772c040ff904a4a1cb5fc07d6e3644a70f5a76b21ba3b0b2d5bbe4ab85f89"}
+{"case": "plan/7/accent/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "a8eaa0339e7aa5aad70510517331e9a8a04370fa54af1e8a74daffcac2499832"}
+{"case": "plan/7/accent/price", "expected": ["PURCHASE_PRICE"], "sha256": "d486b03fcd76fe0b3a4ac51e5dc89e7a89bb345bcad9f14f55ce3763b54e340c"}
+{"case": "plan/7/accent/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "68e55b63422c4c9581d5c3af15807874630bb98137fbbf5773fabd28e007c83d"}
+{"case": "plan/8/calm/calendar", "expected": [], "sha256": "c95f9aab2886d733c85bdd2d041addba4c7a6657087a38535ff68f529f726bba"}
+{"case": "plan/8/calm/unknown_supplier", "expected": [], "sha256": "fb882fc0aa79c4eea9c69273b0826724dcb7922aac68fe5b1c5558c9238d9cd3"}
+{"case": "plan/8/calm/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "6b0a03c08b3a7186db86cf828fae523194d1367dcd1099d6563e77cd3589ea15"}
+{"case": "plan/8/calm/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "4cef7592a179e2b3944c5336433ddd9e467c0c0be078490378f0dc080eaf5dc8"}
+{"case": "plan/8/calm/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "b3113c1b7d17b88ca32ce899f2fdc7ce70ef4272192b6e3d7c0793f40eed854a"}
+{"case": "plan/8/calm/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "7ff932b3a19620dceb2de5a6a696df3aaaf2cd7429e05d1fbbb166fcfab24c17"}
+{"case": "plan/8/calm/price", "expected": ["PURCHASE_PRICE"], "sha256": "7ad8c97a628a8ac30c760856a83ee8a422dee855bb719b0af3b05c44d72b8808"}
+{"case": "plan/8/calm/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "c73bf170b516cd2fbba1e8be3a3b0c573118440ad6b1ec0ec4343973f0b7c108"}
+{"case": "plan/8/accent/calendar", "expected": [], "sha256": "1b3385f35721b9fc7837ccb3d3c101986bef9c123425a809a12759611c8b0ba5"}
+{"case": "plan/8/accent/unknown_supplier", "expected": [], "sha256": "b44822901d7b6e4b6c0674e6fcb70d8ae1b98d740b7647ef327892b8610d9a3c"}
+{"case": "plan/8/accent/technology", "expected": ["LABOR_RULE", "WASTE_RULE"], "sha256": "b1bfcce122f415360813fa6bb25298e15ef800fe87dde4344a2c7f290758fcbb"}
+{"case": "plan/8/accent/packs_and_reserve", "expected": ["PACK_QUANTITY", "RESERVE_RULE"], "sha256": "75fdc3464057252cd59ca4dcc59d76778d2e9afdc81cfe2a07297726ddd9c2f1"}
+{"case": "plan/8/accent/missing_and_status", "expected": ["MISSING_LINE", "DEADLINE_STATUS"], "sha256": "7cba71c3ee4b466ac9389405eef8a46000cecc00701e72352da071d455bf7c57"}
+{"case": "plan/8/accent/delayed", "expected": ["BEFORE_DELIVERY"], "sha256": "a085456143e221ed5a0cee451db6debf4dbd973bcc47992743810ebb176c3efb"}
+{"case": "plan/8/accent/price", "expected": ["PURCHASE_PRICE"], "sha256": "107481d649960a97b7c797aca3353ea0c035c0a3a8b5b271c4cf54ec951b1e2a"}
+{"case": "plan/8/accent/lost_wish", "expected": ["LOST_PREFERENCE"], "sha256": "c02d8e73a0b85f5e4fc8bcb8d245ac6a1b1124fed9bef667f09f7608fb9070f8"}
+{"case": "studio/1/combined", "expected": [], "sha256": "bd67881a2daf8e8c391f2e806fd815b8d22379a3c707a15919c18219797e2ea8"}
+{"case": "studio/1/draft", "expected": [], "sha256": "828f43c703bd1452087bb90ff311aab5ae5c2568a3fe783981bf2be8bc3021dd"}
+{"case": "studio/1/delayed_floor", "expected": [], "sha256": "8a8a945d5bbac32bb370ba3c79207d9da1b570b5f3d43aaff6beb563193fc45c"}
+{"case": "studio/1/collision", "expected": ["CREW_OVERLAP"], "sha256": "722b413fe343d154f8d63f3dc4347c64119b33bd09c3eecd678eb66790f60419"}
+{"case": "studio/1/cut_wait", "expected": ["DRYING_RULE", "QUOTE_TIME"], "sha256": "b03d0aadb4efe982dc4d02d74e90a1eea618badce806a981734c1c194fa143fa"}
+{"case": "studio/1/lost_job", "expected": ["SCHEDULE_COVERAGE"], "sha256": "848b9c4bd82c1b6aa507725b02489aa1b27b23a2887c1bc11493a6bfdb2bf0c1"}
+{"case": "studio/1/cost", "expected": ["QUOTE_TOTAL", "APARTMENT_TOTAL"], "sha256": "9940fcb742d64d4b16d3f4b1c2aedcb117a2df5c8950b0aa53c694959c01ad9d"}
+{"case": "studio/1/invented_finish", "expected": ["SCHEDULE_TOTAL"], "sha256": "7c6be958f8bf3dfde33fcbcc2bdf8711d67409c69e15b08db29c6db1e8bf7606"}
+{"case": "studio/2/combined", "expected": [], "sha256": "94d47c356248d98f37d0292b330fd08bf41a1558defabcea02fb3f07159bb504"}
+{"case": "studio/2/draft", "expected": [], "sha256": "5898435e40b9929a62c021d435771bf1209afa41b49d442ff8b5aa26a5a771ca"}
+{"case": "studio/2/delayed_floor", "expected": [], "sha256": "288e25ebdbd5901fb7e9d6bfea2a9138c13b8fef88ed5ae9544d0fcdc074c568"}
+{"case": "studio/2/collision", "expected": ["CREW_OVERLAP"], "sha256": "fd3ad88725d86405554e8b3f944c4fe7ba2d14f303783b2ae195e9e1d92088dd"}
+{"case": "studio/2/cut_wait", "expected": ["DRYING_RULE", "QUOTE_TIME"], "sha256": "f162d6e0eef1bb2b79e8495c772b9ae3eb6f79dc04ad7a54dde6763bf24f7c6f"}
+{"case": "studio/2/lost_job", "expected": ["SCHEDULE_COVERAGE"], "sha256": "4da753f6048be3dcb4675cacb7578347106b271fb1d9dab21fb51c64666b6419"}
+{"case": "studio/2/cost", "expected": ["QUOTE_TOTAL", "APARTMENT_TOTAL"], "sha256": "35249a8e986f966c57913e96c06973194f1b5c0f39a5e1614b04225794d4afbd"}
+{"case": "studio/2/invented_finish", "expected": ["SCHEDULE_TOTAL"], "sha256": "d397748d56eddc8fa51ef2223fb1a457e8d32713ed9d86bdc906d293051b113e"}
+{"case": "studio/3/combined", "expected": [], "sha256": "4d2ed6aa952c308d67ba4dcd6e2115432e50b8d7b9d5b11007ddd37e98099bdb"}
+{"case": "studio/3/draft", "expected": [], "sha256": "f896578c6c417c3c1ae8be1b542d4464d6d96ef5ffc28ed45917faabcae7038c"}
+{"case": "studio/3/delayed_floor", "expected": [], "sha256": "c2536bc5a37ec8623d4e06fd7b1d8cb68cde40558c0bc121f3f3a865274f9d36"}
+{"case": "studio/3/collision", "expected": ["CREW_OVERLAP"], "sha256": "e288fe18bed56f2fce060520b8eff7d9f848a3b8e15287984409aca8311a94b2"}
+{"case": "studio/3/cut_wait", "expected": ["DRYING_RULE", "QUOTE_TIME"], "sha256": "0d931450765b8decb294a143c28c660a37936d28b0a4761256ed830cfbdbc437"}
+{"case": "studio/3/lost_job", "expected": ["SCHEDULE_COVERAGE"], "sha256": "9da5b2de2adf0af87a46633ffa48cea829558749890b56c58caa248009f427d3"}
+{"case": "studio/3/cost", "expected": ["QUOTE_TOTAL", "APARTMENT_TOTAL"], "sha256": "44b6b10325f7741d1249b5d7951e46283c3cb95fc4ac057ce21acf76331da9bc"}
+{"case": "studio/3/invented_finish", "expected": ["SCHEDULE_TOTAL"], "sha256": "33cc5efff0cf660a3b16cd0023105981df3850088a8a36c6cd7dd5d0b233ee02"}
+{"case": "studio/4/combined", "expected": [], "sha256": "9dcc30140a05e7e2c96ddbffd5b2bb4f711ae98c4271e67116dc6189978de0c3"}
+{"case": "studio/4/draft", "expected": [], "sha256": "5a4bfe4b754c8f87774935ecf099385e14c764f87445ed67206c241b3515efbb"}
+{"case": "studio/4/delayed_floor", "expected": [], "sha256": "03eee4972525994803e5425b08c076528eebd6066517db34c521480be6eee343"}
+{"case": "studio/4/collision", "expected": ["CREW_OVERLAP"], "sha256": "5f626b7760beae79aae78760e710f5827ca7832e4d9eb92293b259db79101906"}
+{"case": "studio/4/cut_wait", "expected": ["DRYING_RULE", "QUOTE_TIME"], "sha256": "53ebdc25a8ef78896de083c804c5e2308bc9b51f29452c2ea49ae62b70d7b26e"}
+{"case": "studio/4/lost_job", "expected": ["SCHEDULE_COVERAGE"], "sha256": "c9ade1726788fb015a3e4b4986ce9f247f81d940f52df48b1350918d927e3a35"}
+{"case": "studio/4/cost", "expected": ["QUOTE_TOTAL", "APARTMENT_TOTAL"], "sha256": "bb20aeb57b3e7736662ff8cde0e0856a28d11da4592e98e027d3abe8bbb53e6a"}
+{"case": "studio/4/invented_finish", "expected": ["SCHEDULE_TOTAL"], "sha256": "5e10eecee1125773382c4b4c119962f8169fc5f0b0cd7555ac9b1fe15c4e32a6"}

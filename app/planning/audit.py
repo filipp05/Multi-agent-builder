@@ -24,6 +24,58 @@ def budget_warning(excess_minor):
     return f'Бюджет превышен на {excess_minor} коп. Согласуйте компромисс или новый бюджет.'
 
 
+def _inspect_technology(report, tasks, requirements, concept, floor_area, rules):
+    """Reconstruct the teaching profile independently of the submitted work plan."""
+    spec = rules['technology']
+    profile = spec['profiles'].get(concept)
+    if not profile:
+        report.add('UNVERIFIED_PROFILE', 'Неизвестны нормы укладки для выбранной концепции.',
+                   'work_plan', owner='misha', incomplete=True)
+    hours = {'preparation': spec['prepare_hours'], 'paint': spec['paint_hours']}
+    waste = {'preparation': 0, 'paint': spec['paint_waste']}
+    if profile:
+        hours['laminate'] = profile['floor_hours']
+        waste['laminate'] = profile['floor_waste']
+    by_category = {}
+    for req in requirements:
+        category = req['category']
+        by_category.setdefault(category, set()).update(req['task_ids'])
+        if category in waste and Decimal(req['waste_percent']) != waste[category]:
+            report.add('WASTE_RULE', f'По учебной норме запас составляет {waste[category]}%. Исправьте потребность.',
+                       'work_plan', [req['id']], 'misha')
+    floors = [r for r in requirements if r['category'] == 'laminate']
+    if floors and (any(r['base_quantity']['unit'] != 'm2' for r in floors) or
+                   sum(Decimal(r['base_quantity']['value']) for r in floors) != floor_area):
+        report.add('LAMINATE_QUANTITY', f'До запаса нужно {floor_area:f} м² ламината по площади пола.',
+                   'work_plan', [r['id'] for r in floors], 'misha')
+
+    previous = None
+    for category in ('preparation', 'paint', 'laminate'):
+        ids = by_category.get(category, set())
+        if category not in by_category:
+            previous = None  # MISSING_WORK_CATEGORY already identifies the gap.
+            continue
+        if len(ids) != 1 or not ids <= tasks.keys():
+            report.add('TECH_TASK', f'Для категории {category} нужна одна связанная работа по учебной технологии.',
+                       'work_plan', sorted(ids & tasks.keys()), 'misha')
+            previous = None
+            continue
+        tid, = ids
+        task = tasks[tid]
+        if previous == tid:
+            report.add('TECH_TASK', 'Для разных этапов нужны отдельные работы.', 'work_plan', [tid], 'misha')
+        elif previous and previous not in task['predecessor_ids']:
+            report.add('TECH_DEPENDENCY', f'Работа «{task["title"]}» должна зависеть от «{tasks[previous]["title"]}».',
+                       'work_plan', [previous, tid], 'misha')
+        if category in hours and Decimal(task['labor_hours']) != hours[category]:
+            report.add('LABOR_RULE', f'Для работы «{task["title"]}» предусмотрено {hours[category]} ч. Проверьте трудозатраты.',
+                       'work_plan', [tid], 'misha')
+        if category == 'paint' and Decimal(task['wait_after_hours']) < spec['paint_wait_hours']:
+            report.add('DRYING_RULE', f'После окраски нужно выждать не менее {spec["paint_wait_hours"]} ч.',
+                       'work_plan', [tid], 'misha')
+        previous = tid
+
+
 class Report:
     def __init__(self, docs):
         self.docs = docs
@@ -158,6 +210,8 @@ def inspect(context, rules=None):
             break
         pending -= ready
     if set(rules['recognized_quantity_sources']) & set(docs['work_plan']['source_ids']):
+        _inspect_technology(report, tasks, list(reqs.values()), docs['design_selection']['payload']['concept_id'],
+                            length * width, rules)
         for category, expected, unit in (('paint', 2*(length+width)*height-openings, 'm2'), ('laminate', length*width, 'm2')):
             tids = {t for r in reqs.values() if r['category'] == category for t in r['task_ids'] if t in tasks}
             if tids and (any(tasks[t]['quantity']['unit'] != unit for t in tids) or sum(Decimal(tasks[t]['quantity']['value']) for t in tids) != expected):
@@ -258,11 +312,30 @@ def inspect(context, rules=None):
     return report.result()
 
 
+def working_seconds(start, end, calendar):
+    """Count actual shift time. Reject endpoints outside shifts and unbounded spans."""
+    if not start < end or (end - start).days > 366:
+        return None
+    zone = ZoneInfo(calendar['timezone'])
+    day_hours = timedelta(hours=calendar['hours_per_day'])
+    seconds = Decimal(0)
+    day = start.date()
+    start_valid = end_valid = False
+    while day <= end.date():
+        lower = datetime.combine(day, time(calendar['day_start_hour']), zone)
+        upper = lower+day_hours
+        if day.weekday() in calendar['work_weekdays']:
+            start_valid |= lower <= start < upper
+            end_valid |= lower < end <= upper
+            seconds += Decimal(str(max(0, (min(end, upper)-max(start, lower)).total_seconds())))
+        day += timedelta(days=1)
+    return seconds if start_valid and end_valid else None
+
+
 def _inspect_schedule(report, brief, tasks, reqs, buys, deliveries, offers, slots, schedule):
     """Integrate working intervals independently; deliberately does not rebuild the schedule."""
     calendar = brief['calendar']
     zone = ZoneInfo(calendar['timezone'])
-    day_hours = timedelta(hours=calendar['hours_per_day'])
     if calendar['day_start_hour']+calendar['hours_per_day'] > 24:
         report.add('WORK_CALENDAR', 'Рабочий день выходит за полночь. Исправьте календарь.', 'brief', owner='filipp')
         return
@@ -276,18 +349,7 @@ def _inspect_schedule(report, brief, tasks, reqs, buys, deliveries, offers, slot
         if not start < end or start.date().isoformat() < brief['start_date'] or (end-start).days > 366:
             report.add('SCHEDULE_INTERVAL', 'Некорректный интервал работы. Исправьте даты.', 'schedule', [tid])
             continue
-        seconds = Decimal(0)
-        day = start.date()
-        start_valid = end_valid = False
-        while day <= end.date():
-            lower = datetime.combine(day, time(calendar['day_start_hour']), zone)
-            upper = lower+day_hours
-            if day.weekday() in calendar['work_weekdays']:
-                start_valid |= lower <= start < upper
-                end_valid |= lower < end <= upper
-                seconds += Decimal(str(max(0, (min(end, upper)-max(start, lower)).total_seconds())))
-            day += timedelta(days=1)
-        if not start_valid or not end_valid or seconds != Decimal(tasks[tid]['labor_hours'])*3600:
+        if working_seconds(start, end, calendar) != Decimal(tasks[tid]['labor_hours'])*3600:
             report.add('WORKING_HOURS', 'Интервал не соответствует рабочему календарю или трудозатратам. Перестройте график.', 'schedule', [tid])
         times[tid] = start, end
     ordered = sorted((a, b, tid) for tid, (a, b) in times.items())

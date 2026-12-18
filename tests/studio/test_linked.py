@@ -87,16 +87,23 @@ def test_retail_replaces_once_and_missing_sku_keeps_unknown(tmp_path):
     with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
         s = create(c, "Гостиная")
         assert s["quote"]["grand_total_minor"] == 7183000
+        assert s["studio_conclusion"]["status"] == "advisory"
         oak = act(c, s, "product", "oak-natural")
         paper = act(c, oak, "product", "paper-leaves")
         assert paper["quote"]["grand_total_minor"] == 12164433
         assert paper["comparison"]["delta_minor"] == 936073
         assert paper["schedule_view"]["finish_at"].startswith("2027-02-05T12:35")
         assert paper["plan"]["estimate"]["total_minor"] == 7183000
+        assert paper["studio_audit"]["status"] == "incomplete"
+        assert paper["studio_conclusion"]["status"] == "revise"
+        assert paper["studio_conclusion"]["data"] == "missing"
+        assert {f["code"] for f in paper["studio_audit"]["findings"]} == {"BASE_INCOMPLETE", "PROVISIONAL"}
         other = create(c, "Спальня")
         summary = c.get(API).json()
         assert summary["total_minor"] == 12164433 + 7183000
         selected = summary["portfolio"]["selected"]
+        assert selected["audit"]["status"] == "incomplete"
+        assert summary["portfolio"]["base"]["audit"]["status"] == "incomplete"
         assert selected["grand_total_minor"] == summary["total_minor"]
         tasks = selected["schedule"]["items"]
         assert len(tasks) == 7 and all(
@@ -104,6 +111,7 @@ def test_retail_replaces_once_and_missing_sku_keeps_unknown(tmp_path):
         )
         partial = act(c, paper, "product", "paper-leaves")
         assert partial["quote"]["partial"]
+        assert "PARTIAL" in {f["code"] for f in partial["studio_audit"]["findings"]}
         assert c.get(API).json()["total_minor"] is None
         assert c.get(API).json()["missing"] == ["Гостиная"]
         paint = act(c, partial, "paint")
@@ -121,6 +129,7 @@ def test_delay_survives_concept_restore_retry_and_restart(tmp_path):
         act(c, delayed, "delay", "floor-req", "2027-02-18", expect=(400, 422))
         assert delayed["alternatives"] and delayed["comparison"]["delta_minor"] == 0
         assert delayed["schedule_view"]["rooms"][0]["delay_days"] == 4
+        assert delayed["studio_conclusion"]["title"] == "Нужно пересмотреть срок"
         accent = act(c, delayed, "choose", "accent")
         assert accent["scene"]["wall"] != s["scene"]["wall"]
         assert accent["schedule_view"]["finish_at"].startswith("2027-02-22")

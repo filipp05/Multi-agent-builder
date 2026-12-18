@@ -32,17 +32,17 @@ def page():
 def test_browser_builds_schedule_and_distinguishes_program_checks_from_full_audit(page):
     page.get_by_role('button', name='Построить график и проверить').click()
     expect(page.locator('#finish')).to_have_text('28.10.2026, 17:00')
-    expect(page.locator('#outcome')).to_have_text('Есть нерешённые вопросы')
-    expect(page.locator('#audit-status')).to_contain_text('не запускался смысловой контролёр')
+    expect(page.locator('#outcome')).to_contain_text('Расчётные проверки пройдены')
+    expect(page.locator('#audit-status')).to_contain_text('Смысловая проверка моделью не запускалась')
     page.get_by_label('Подключить настоящую модель для объяснения и смысловой проверки').check()
     page.get_by_role('button', name='Построить график и проверить').click()
-    expect(page.locator('#outcome')).to_have_text('Есть нерешённые вопросы')
+    expect(page.locator('#outcome')).to_contain_text('Расчётные проверки пройдены')
     expect(page.locator('#findings')).to_contain_text('UNVERIFIED_FINISH')
     expect(page.locator('#schedule-rows tr')).to_have_count(3)
     page.get_by_label('Желаемое окончание', exact=True).fill('2026-10-26')
     page.get_by_role('button', name='Построить график и проверить').click()
     expect(page.locator('#deadline-status')).to_contain_text('позже желаемого срока')
-    expect(page.locator('#outcome')).to_have_text('Есть нерешённые вопросы')
+    expect(page.locator('#outcome')).to_have_text('Нужно пересмотреть срок')
 
 
 @pytest.mark.parametrize('fault, code', [('missing-line', 'MISSING_LINE'), ('duplicate-line', 'DUPLICATE_LINE'),
@@ -52,9 +52,8 @@ def test_browser_exposes_intentional_errors_without_repairing_the_schedule(page,
     page.get_by_label('Пример для проверки').select_option(fault)
     page.get_by_role('button', name='Внести ошибку в документы').click()
     page.get_by_role('button', name='Проверить существующий план').click()
-    expect(page.locator('#audit-status')).to_contain_text('Найдены ошибки')
     expect(page.locator('#findings')).to_contain_text(code)
-    expect(page.locator('#outcome')).to_have_text('Есть нерешённые вопросы')
+    expect(page.locator('#outcome')).to_have_text('Найдены блокирующие ошибки')
 
 
 def test_browser_shows_untrusted_titles_as_text_and_saves_preview(page, tmp_path):
@@ -73,3 +72,35 @@ def test_browser_shows_untrusted_titles_as_text_and_saves_preview(page, tmp_path
     output = tmp_path/'preview'
     output.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=str(output/'browser-preview.png'), full_page=True)
+
+
+def test_repair_download_keeps_original_for_comparison(page):
+    import json
+    from contracts.validate import validate_bundle
+
+    page.get_by_text('Документы плана и проверка ошибок', exact=True).click()
+    page.get_by_label('Пример для проверки').select_option('missing-line')
+    page.locator('#inject').click()
+    before = page.locator('#bundle').input_value()
+    page.get_by_role('button', name='Исправить копию и проверить').click()
+    expect(page.locator('#iterations')).to_contain_text('Сметчик')
+    expect(page.locator('#iterations')).to_contain_text('MISSING_LINE')
+    expect(page.locator('#outcome')).to_contain_text('Расчётные проверки пройдены')
+    expect(page.locator('#bundle')).to_have_value(before)
+    with page.expect_download() as downloaded:
+        page.get_by_role('button', name='Скачать исправленный комплект').click()
+    validate_bundle(json.loads(downloaded.value.path().read_text()))
+    page.locator('#audit').click()
+    expect(page.locator('#feedback')).to_be_hidden()
+    expect(page.locator('#findings')).to_contain_text('MISSING_LINE')
+
+
+def test_legacy_demo_routes_floor_to_technologist(page):
+    page.get_by_text('Документы плана и проверка ошибок', exact=True).click()
+    page.locator('#fault').select_option('floor')
+    page.locator('#inject').click()
+    page.locator('#repair').click()
+    expect(page.locator('#iterations')).to_contain_text('Технолог')
+    expect(page.locator('#iterations')).to_contain_text('LAMINATE_QUANTITY')
+    expect(page.locator('#save-repair')).to_be_visible()
+    expect(page.locator('#findings')).not_to_contain_text('LAMINATE_QUANTITY')

@@ -9,11 +9,12 @@ from uuid import uuid4
 
 from app.brief.repository import Conflict, NotFound
 from app.brief.model import ModelError
-from app.design.scope import unsupported_exclusions, SCOPE_MESSAGE
+from app.design.scope import room_limit, unsupported_exclusions, SCOPE_MESSAGE
 from app.design.stages import SOURCE, generate_design, work_plan_handler, output
 from app.procurement import service as procurement
 from app.procurement.stages import load
 from app.planning import service as planning
+from app.planning.feedback import MAX_ATTEMPTS
 from contracts.handoff import IDENTITY, make_context, call_stage
 from contracts.validate import validate_bundle
 from app.basket_revision import alternative, documents, limits
@@ -98,6 +99,9 @@ class Pipeline:
                 raise Conflict('Подтвердите актуальный бриф перед расчётом')
             if unsupported_exclusions(brief['artifact']['payload']):
                 raise Conflict(SCOPE_MESSAGE)
+            limit = room_limit(brief['artifact']['payload']['room'])
+            if limit:
+                raise Conflict(limit)
             # One complete pipeline at a time. No unbounded queue of expensive runs.
             if self.tasks: raise Conflict('Другой расчёт ещё выполняется. Дождитесь завершения.')
             previous=self.store.get(pid)
@@ -186,6 +190,8 @@ class Pipeline:
         locked = resolution['choices'] if resolution else state.get('preview_choices')
         choices, tried = locked, []
         state['basket_attempts'] = []
+        state['feedback'] = []
+        repairs_left = MAX_ATTEMPTS
         reason = 'Корзина выбранного расчёта.' if locked else 'Исходный выбор снабженца.'
         for attempt in range(1 if locked else 3):
             self.fresh(state)
@@ -202,18 +208,36 @@ class Pipeline:
             state['estimate_explanation'] = purchases['explanations']
             state['model_log'] += purchases['model_log']
             self.record(state, 'audit')
-            reviewed = await planning.run(state['bundle'], model=self.model)
+            reviewed = await planning.run(state['bundle'], model=self.model, feedback_limit=repairs_left)
             self.fresh(state)
             state['bundle'] = reviewed['bundle']
             state['model_log'] += reviewed['model_log']
             state['planner'], state['controller'] = reviewed['planner'], reviewed['controller']
+            feedback = reviewed['feedback']
+            repairs_left -= len(feedback['attempts'])
+            if feedback['status'] != 'unchanged':
+                state['feedback'].append({'basket': attempt + 1, **feedback})
+            if 'before_repair' in reviewed:
+                # The next basket and every displayed amount must use the repaired documents.
+                data = state['bundle']
+                docs = {a['kind']: a for a in data['artifacts']}
+                upstream = [a for a in data['artifacts'] if a['kind'] in procurement.UPSTREAM]
+                rates = load('rates.json')
+                _, _, _, ctx = procurement.contexts_from(data, rates)
+                state['purchases'] = procurement.present(ctx, docs['procurement'], docs['estimate'], rates)
+                state['estimate_explanation'] = None
             tried.append(purchases['choices'])
             state['basket_attempts'].append({
                 'number': attempt + 1, 'reason': reason, 'choices': purchases['choices'],
-                'total_minor': purchases['estimate']['payload']['total_minor'],
+                'total_minor': documents(state['bundle'])['estimate']['total_minor'],
                 'finish_at': reviewed['schedule']['payload']['finish_at'],
                 'status': reviewed['bundle']['status'], 'bundle': deepcopy(reviewed['bundle'])})
+            if 'before_repair' in reviewed:
+                state['basket_attempts'][-1]['before_repair'] = reviewed['before_repair']
             self.store.save(state)
+            if reviewed['audit']['payload']['status'] == 'failed':
+                state['revision_note'] = 'Остались блокирующие замечания. Проверьте аудит перед пересмотром корзины.'
+                break
             if limits(state['bundle']) in (None, (0, 0)):
                 state['revision_note'] = ('Бюджет и срок соблюдены. Остальные замечания показаны в аудите.'
                                           if limits(state['bundle']) == (0, 0) else
@@ -231,7 +255,7 @@ class Pipeline:
                 break
         if state['bundle']['status'] == 'completed':
             validate_bundle(state['bundle'])
-        elif not resolution:
+        elif not resolution and documents(state['bundle'])['audit']['status'] != 'failed':
             state['tradeoffs'] = await search(state['bundle'])
         self.record(state, state['bundle']['status'])
     async def _run(self,state):

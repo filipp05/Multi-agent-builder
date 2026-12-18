@@ -146,8 +146,13 @@ class Service:
                 inputs=snapshot['inputs']
                 schema=json.loads((BASE/'schemas/extraction.schema.json').read_text())
                 schema['$defs']['FactCandidate']['properties']['input_id']['enum']=[item['id'] for item in inputs]
+                draft = snapshot['draft']
+                # The review screen proposes a calendar. Only user-supplied values
+                # can contradict a new request during extraction.
+                current = {key: value for key, value in draft['values'].items()
+                           if not (key.startswith('calendar.') and draft['origins'].get(key) == 'proposal')}
                 reply=await self.model.generate(ModelRequest((BASE/'prompts/brief.txt').read_text(),
-                    {'inputs':inputs,'current_values':snapshot['draft']['values'],'unresolved_conflicts':snapshot['draft']['conflicts'],'unsupported_requests':snapshot['draft']['unsupported_requests']},
+                    {'inputs':inputs,'current_values':current,'unresolved_conflicts':draft['conflicts'],'unsupported_requests':draft['unsupported_requests']},
                     schema))
                 metadata=reply.metadata
                 stage='extraction_validation'

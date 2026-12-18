@@ -6,7 +6,9 @@ from decimal import Decimal
 from fractions import Fraction
 from math import ceil
 
+from app.planning.conclusion import studio_conclusion
 from app.planning.schedule import WorkCalendar, duration
+from app.planning.studio_audit import audit_variant
 from app.procurement.calc import with_waste
 
 
@@ -209,6 +211,70 @@ def _jobs(room, selected, delay_days):
         )
 
 
+def _place_jobs(jobs, order=None):
+    """Use earliest starts for the initial order or replay an interleaving."""
+    remaining = dict(jobs)
+    available = min((job.calendar.first for job in jobs.values()), default=None)
+    ends, slots, finishes = {}, [], {}
+    while remaining:
+        candidates = remaining if order is None else (order[len(slots)],)
+        ready = []
+        for key in candidates:
+            job = jobs[key]
+            if all(p in ends for p in job.predecessors):
+                earliest = max(available, job.ready, *(ends[p] for p in job.predecessors))
+                start = job.calendar.next_work(earliest.astimezone(job.calendar.zone))
+                ready.append((start, job.deadline, key))
+        if not ready:
+            raise ValueError("Некорректные зависимости работ")
+        start, _, key = min(ready, key=lambda row: row[:2])
+        job = remaining.pop(key)
+        available = job.calendar.finish(start, job.work)
+        ends[key] = available + job.wait
+        if ends[key] > job.calendar.limit:
+            raise ValueError("План длиннее года")
+        finishes[key[0]] = max(finishes.get(key[0], ends[key]), ends[key])
+        slots.append((key, start, available, ends[key]))
+    return slots, finishes
+
+
+def _crew_schedule(jobs):
+    slots, finishes = _place_jobs(jobs)
+    if len(finishes) < 2:
+        return slots, finishes
+
+    deadlines = {rid: job.deadline for (rid, _), job in jobs.items()}
+
+    def delays(times):
+        return {rid: max(0, (end.date() - deadlines[rid]).days) for rid, end in times.items()}
+
+    # A slightly later start can free a scarce shift in another room.
+    # Limit the search cost on the dashboard, which computes two schedules.
+    for _ in range(3):
+        order = [slot[0] for slot in slots]
+        limits = delays(finishes)
+        best = (max(finishes.values()), sum(limits.values()))
+        improved = False
+        for i in range(len(order) - 1):
+            if order[i][0] == order[i + 1][0]:
+                continue
+            candidate = order.copy()
+            candidate[i], candidate[i + 1] = candidate[i + 1], candidate[i]
+            try:
+                trial, times = _place_jobs(jobs, candidate)
+            except (ValueError, OverflowError):
+                # An alternative can exceed the one-year horizon.
+                continue
+            late = delays(times)
+            score = (max(times.values()), sum(late.values()))
+            if score < best and all(late[rid] <= limit for rid, limit in limits.items()):
+                slots, finishes, best = trial, times, score
+                improved = True
+        if not improved:
+            break
+    return slots, finishes
+
+
 def _schedule(rooms, selected, incomplete, delay_days):
     jobs = dict(entry for r in rooms for entry in _jobs(r, selected, delay_days))
     unconfirmed = (
@@ -227,27 +293,11 @@ def _schedule(rooms, selected, incomplete, delay_days):
             for room in rooms
         )
     )
-    available = min((job.calendar.first for job in jobs.values()), default=None)
-    ends, items, finishes = {}, [], {}
-    while jobs:
-        ready = []
-        for key, job in jobs.items():
-            if all(p in ends for p in job.predecessors):
-                earliest = max(
-                    available, job.ready, *(ends[p] for p in job.predecessors)
-                )
-                start = job.calendar.next_work(earliest.astimezone(job.calendar.zone))
-                ready.append((start, job.deadline, key))
-        if not ready:
-            raise ValueError("Некорректные зависимости работ")
-        start, deadline, key = min(ready, key=lambda row: row[:2])
-        job = jobs.pop(key)
-        available = job.calendar.finish(start, job.work)
-        ends[key] = available + job.wait
-        if ends[key] > job.calendar.limit:
-            raise ValueError("План длиннее года")
+    slots, finishes = _crew_schedule(jobs)
+    items = []
+    for key, start, finish, ready in slots:
         rid, tid = key
-        finishes[rid] = max(finishes.get(rid, ends[key]), ends[key])
+        job = jobs[key]
         items.append(
             {
                 "room_id": rid,
@@ -256,8 +306,8 @@ def _schedule(rooms, selected, incomplete, delay_days):
                 "task_id": tid,
                 "title": job.title,
                 "start_at": start.isoformat(),
-                "finish_at": available.isoformat(),
-                "ready_at": ends[key].isoformat(),
+                "finish_at": finish.isoformat(),
+                "ready_at": ready.isoformat(),
                 "labor_minutes": job.work.total_seconds() / 60,
                 "wait_minutes": job.wait.total_seconds() / 60,
             }
@@ -366,6 +416,9 @@ def portfolio(rooms: list[dict], *, delay_days: int = 0) -> dict:
     ]
     base = _variant(rooms, False, budget, warnings, delay_days)
     selected = _variant(rooms, True, budget, warnings, delay_days)
+    for variant, use_quote in ((base, False), (selected, True)):
+        variant["audit"] = audit_variant(rooms, variant, selected=use_quote, delay_days=delay_days)
+        variant["audit_conclusion"] = studio_conclusion(variant, rooms)
     if base["missing"] or selected["missing"]:
         warnings.append(
             "Сводка неполная. Итог по квартире появится после расчёта всех комнат."

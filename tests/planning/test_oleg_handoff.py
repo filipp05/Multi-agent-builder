@@ -123,6 +123,9 @@ async def test_alternative_fresh_baskets_and_unknown_delivery(choices, total, st
     assert generated['estimate']['payload']['total_minor'] == total
     assert generated['estimate']['payload']['budget_status'] == status
     assert result['view']['deadline_status'] == deadline_status
+    conclusion = result['view']['audit_conclusion']
+    assert conclusion['status'] == {'satisfied': 'advisory', 'violated': 'revise',
+                                     'unknown': 'missing'}[deadline_status]
     if status == 'unknown':
         assert result['audit']['payload']['status'] == 'incomplete'
         assert result['bundle']['status'] == 'constraints_unresolved'

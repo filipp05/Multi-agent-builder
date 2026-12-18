@@ -192,6 +192,7 @@ def test_csv_print_escape_and_include_schedule(page):
                 }
             ],
         },
+        "studio_audit": {"findings": [{"message": "Нарушена пауза после оклейки."}]},
         "chat": "hidden-text",
     }
     page.evaluate(
@@ -219,5 +220,6 @@ def test_csv_print_escape_and_include_schedule(page):
     assert preview.evaluate("typeof window.bad === 'undefined'")
     preview.close()
     for report in [html, csv_text]:
+        assert "Нарушена пауза после оклейки." in report
         assert "Окраска" in report and "2026-10-28" in report and "Поставщик" in report
         assert "Уточняется" in report and "hidden-text" not in report

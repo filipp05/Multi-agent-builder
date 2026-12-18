@@ -96,7 +96,7 @@ def test_download_stale_and_mobile(ui):
     expect(page.locator('#concepts article')).to_have_count(2)
     expect(page.locator('.color-chips svg')).to_have_count(4)
     page.get_by_role('button',name='Выбрать и рассчитать').first.click()
-    expect(page.locator('#status')).to_have_text('План рассчитан: есть ограничения',timeout=15000)
+    expect(page.locator('#status')).to_have_text('Расчётные проверки пройдены. Есть уточнения перед закупкой',timeout=15000)
     expect(page.locator('#result')).to_contain_text('Резерв 10%')
     expect(page.locator('#result')).to_contain_text('Краска ·')
     page.get_by_text('Скачать данные проекта',exact=True).click()
@@ -156,3 +156,27 @@ def test_main_layout_on_small_screens(ui):
         page.locator('#cancel-edit').click()
     page.set_viewport_size({'width':390,'height':844})
     page.screenshot(path=str(target/'redesign-mobile.png'),full_page=True)
+
+
+def test_area_warning_shown_before_concepts_and_cleared_after_edit(ui):
+    client, page = ui
+    state = confirmed(client)
+    pid = state['project_id']
+    page.goto('http://localhost/?project=' + pid)
+    page.locator('#edit').click()
+    page.locator('[name="room.length_m"]').fill('7')
+    page.locator('#save-edit').click()
+    expect(page.locator('#completion')).to_contain_text('28 м²')
+    page.locator('#confirm').click()
+    expect(page.locator('#status')).to_have_text('Требования подтверждены')
+    expect(page.locator('#next-step')).to_be_hidden()
+    page.goto('http://localhost/plan?project=' + pid)
+    expect(page.locator('#guidance')).to_contain_text('25 м² пола')
+    expect(page.locator('#design')).to_be_disabled()
+    page.locator('#back').click()
+    page.locator('#edit').click()
+    page.locator('[name="room.length_m"]').fill('5')
+    page.locator('#save-edit').click()
+    page.locator('#confirm').click()
+    page.locator('#open-plan').click()
+    expect(page.locator('#design')).to_be_enabled()

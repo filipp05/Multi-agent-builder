@@ -143,3 +143,36 @@ def test_revision_can_be_cancelled_or_invalidated_without_losing_previous_attemp
         assert len(original['bundle']['artifacts']) == 8
         if action == 'edit':
             assert state['stale']
+
+
+@pytest.mark.parametrize('length,width,height,openings,excess', [
+    ('6', '5', '2.8', '4', '30 м²'),
+    ('5', '4', '3.5', '2', '61 м²'),
+    ('5', '5', '3.2', '4', None),
+])
+def test_area_limits_checked_before_design(tmp_path, length, width, height, openings, excess):
+    model = Model()
+    with TestClient(create_app(data_dir=tmp_path, model=model)) as client:
+        fields = {'room.length_m': length, 'room.width_m': width, 'room.height_m': height,
+                  'room.openings_m2': openings, 'room.surface_condition': 'prepared',
+                  'budget_minor': 20000000, 'region': 'Москва', 'start_date': '2027-02-01',
+                  'deadline': '2027-02-15'}
+        initial = client.post('/api/projects', json={'action_id': uuid4().hex,
+                              'input': {'text': 'Покраска и ламинат', 'fields': fields}}).json()
+        url = '/api/projects/' + initial['project_id']
+        draft = settled(client, url, {'running', 'queued'})
+        confirmed_state = client.post(url + '/confirm', json={'action_id': uuid4().hex,
+                                      'expected_version': draft['state_version']}).json()
+        response = client.post(url + '/plan', json={'action_id': uuid4().hex,
+                               'expected_version': confirmed_state['state_version']})
+        if excess:
+            assert response.status_code == 409
+            message = response.json()['detail']
+            assert message == draft['plan_limit'] == confirmed_state['next_action']
+            assert all(value in message for value in (excess, '25 м² пола', '60 м² стен'))
+            assert len(model.calls) == 1
+            assert client.get(url + '/plan').json() is None
+        else:
+            assert draft['plan_limit'] is None
+            assert response.status_code == 202
+            assert settled(client, url + '/plan', {'designing'})['status'] == 'choosing'
