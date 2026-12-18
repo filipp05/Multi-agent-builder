@@ -109,6 +109,15 @@ def compare_baskets(room, bundle):
             variants.append(variant)
 
     variants.sort(key=lambda item: (item["total_minor"], item["finish_at"]))
+    schedule = room.get("schedule_view") or {}
+    if any(row["delay_days"] for row in schedule.get("rooms", [])):
+        budget = room.get("budget_minor")
+        # A recorded miss makes recovery of the deadline the first comparison.
+        variants.sort(key=lambda item: (
+            item["delay_days"],
+            item["provisional"],
+            budget is not None and item["repair_minor"] > budget,
+        ))
     ranked = variants[:3]
     timely = next((v for v in variants if not v["delay_days"] and not v["provisional"]), None)
     if timely and timely not in ranked:

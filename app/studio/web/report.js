@@ -360,22 +360,40 @@
       return note(root, "Среди проверенных замен нет варианта с более ранним окончанием.");
     if (!replacements && !data.baskets.length)
       return note(root, "Других вариантов с полной суммой и прогнозом пока нет.");
-    if (!replacements && data.baskets[0].total_minor >= v.quote.grand_total_minor)
+    if (!replacements && ![...data.baskets, ...data.alternatives]
+      .some(option => option.total_minor < v.quote.grand_total_minor))
       note(root, "Среди проверенных вариантов нет более дешёвого.");
     if (saveBasket && data.save_blocked) note(root, data.save_blocked, true);
     note(root, "В карточках показаны только заменяемые товары. Сумма за весь ремонт включает материалы, работы, доставку и резерв" +
       (v.quote.furniture_minor ? ", а также выбранную мебель" : "") + ". Цены учебные.");
     const controls = el(root, "div", "", "inputs");
-    const cards = el(root, "div", "", "basket-grid");
+    const cards = el(root, "div");
     const preview = el(root, "div", "", "basket-preview");
     preview.setAttribute("aria-live", "polite");
-    function show(key) {
+    const ranked = new Set(data.baskets.map(option => JSON.stringify(option)));
+    const otherOptions = data.alternatives.filter(option => !ranked.has(JSON.stringify(option)));
+    function show(single) {
       cards.replaceChildren();
       preview.replaceChildren();
       for (const b of controls.children)
-        b.setAttribute("aria-pressed", String(b.value === key));
-      for (const [index, option] of (replacements || data[key]).entries()) {
-        const card = el(cards, "article", "", "basket");
+        b.setAttribute("aria-pressed", String(single));
+      const top = replacements || (single
+        ? [...data.baskets.filter(option => option.changes.length === 1), ...otherOptions]
+        : data.baskets);
+      const other = [];
+      const shown = [];
+      const comparisons = new Set();
+      for (const option of top) {
+        const comparison = JSON.stringify([option.total_minor, option.repair_minor,
+          option.finish_at, option.provisional, option.delay_days]);
+        if (comparisons.has(comparison)) other.push(option);
+        else shown.push(option);
+        comparisons.add(comparison);
+      }
+      if (!replacements && !single) other.push(...otherOptions);
+      let index = 0;
+      function showCard(grid, option) {
+        const card = el(grid, "article", "", "basket");
         const delta = option.total_minor - v.quote.grand_total_minor;
         el(card, "b", rub(option.total_minor), "basket-price");
         el(card, "span", delta < 0 ? "Экономия " + rub(-delta) : change(delta),
@@ -385,10 +403,16 @@
           note(label, offerLabel(item));
         }
         const timing = option.delay_days
-          ? "Позже срока на " + option.delay_days + " дн."
-          : option.provisional ? "Прогноз" : "В срок";
-        note(card, timing + " · " + date(option.finish_at), option.delay_days > 0);
-        const pick = el(card, "button", "Посмотреть вариант " + (index + 1));
+          ? (option.provisional ? "По прогнозу позже срока на " : "Позже срока на ") + option.delay_days + " дн."
+          : option.provisional ? "По прогнозу в срок" : "В срок";
+        const over = Number.isFinite(v.budget_minor) ? option.repair_minor - v.budget_minor : null;
+        const budget = over == null ? "бюджет уточняется"
+          : over > 0 ? "на " + rub(over) + " выше бюджета" : "в бюджете";
+        note(card, timing + " · " + budget, option.delay_days > 0 || over > 0);
+        const finish = date(option.finish_at);
+        const currentFinish = date(v.schedule_view?.finish_at);
+        note(card, "Окончание · " + finish + (finish !== currentFinish ? " вместо " + currentFinish : ""));
+        const pick = el(card, "button", "Посмотреть вариант " + (++index));
         pick.type = "button";
         pick.dataset.title = pick.textContent;
         pick.setAttribute("aria-pressed", "false");
@@ -432,18 +456,20 @@
           }
         };
       }
+      const grid = el(cards, "div", "", "basket-grid");
+      for (const option of shown) showCard(grid, option);
+      if (other.length) {
+        const more = fold(cards, "Другие предложения · " + other.length);
+        const rest = el(more, "div", "", "basket-grid");
+        for (const option of other) showCard(rest, option);
+      }
     }
-    for (const [key, title] of replacements ? [] : [
-      ["baskets", "Варианты корзины · " + data.baskets.length],
-      ["alternatives", "Замена одного товара"],
-    ]) {
-      if (!data[key].length) continue;
-      const b = el(controls, "button", title);
+    if (!replacements && data.alternatives.length) {
+      const b = el(controls, "button", "Меняется один товар");
       b.type = "button";
-      b.value = key;
-      b.onclick = () => show(key);
+      b.onclick = () => show(b.getAttribute("aria-pressed") !== "true");
     }
-    show("baskets");
+    show(false);
     const coverage = fold(root, "Какие варианты проверены");
     note(coverage, "Проверено " + data.checked + " из " + data.combinations + " сочетаний." +
       (data.incomplete ? " Пропущено из-за неполных данных — " + data.incomplete + "." : ""));

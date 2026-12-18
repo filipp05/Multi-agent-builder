@@ -279,7 +279,12 @@ def test_basket_preview_only_keeps_delays_for_the_original_offer(tmp_path):
     with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
         room = create(c, "Гостиная")
         room = act(c, room, "delay", "floor-req", "2027-02-19")
-        options = basket_options(c, room)["alternatives"]
+        report = basket_options(c, room)
+        assert report["baskets"][0]["delay_days"] == 0
+        assert [v["delay_days"] for v in report["baskets"]] == sorted(
+            v["delay_days"] for v in report["baskets"]
+        )
+        options = report["alternatives"]
         assert {o["delay_days"] for o in options} == {0, 4}
         for item in options:
             floor = item["changes"][0]["name"] == "Ламинат"
