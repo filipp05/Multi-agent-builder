@@ -97,6 +97,20 @@ class OpenAIModel(PaidClient):
             model=os.getenv("OPENAI_MODEL_ID", "gpt-6.1-terra"),
         )
 
+    def token_counts(self, usage: dict) -> dict:
+        counts = {key: usage[key] for key in RATES[self.model]}
+        details = usage.get("input_tokens_details")
+        if isinstance(details, dict):
+            cache = {}
+            for key in ("cached_tokens", "cache_write_tokens"):
+                value = details.get(key)
+                if type(value) is int and 0 <= value <= counts["input_tokens"]:
+                    cache[key] = value
+            # OpenAI reports disjoint subsets of the total input.
+            if sum(cache.values()) <= counts["input_tokens"]:
+                counts.update(cache)
+        return counts
+
     async def generate(self, request: ModelRequest) -> ModelReply:
         if not self.configured:
             raise ModelError("auth")
@@ -134,7 +148,7 @@ class OpenAIModel(PaidClient):
         }
         attempts = []
         rates = RATES[self.model]
-        usage = {k: 0 for k in rates}
+        usage = {}
         for attempt in (1, 2):
             byte_bound = len(json.dumps(body, ensure_ascii=False).encode()) + 4096
             if byte_bound > 250_000:
@@ -142,14 +156,17 @@ class OpenAIModel(PaidClient):
             reserve = token_cost(
                 {"input_tokens": byte_bound, "output_tokens": self.max_tokens}, rates
             )
-            result, amount = await self.request(
+            result, amount, counts = await self.request(
                 {"Authorization": "Bearer " + self._token}, body, reserve, rates
             )
             if amount is None:
                 raise ModelError("invalid_response", {"reason": "missing_usage"})
-            counts = {k: result["usage"][k] for k in rates}
-            for k, count in counts.items():
-                usage[k] += count
+            # A total can only be reported if every physical attempt reported that field.
+            usage = (
+                counts
+                if attempt == 1
+                else {key: total + counts[key] for key, total in usage.items() if key in counts}
+            )
             attempts.append({"attempt": attempt, "usage": counts, "estimated_micros": amount})
             try:
                 payload = parse_result(result, schema)

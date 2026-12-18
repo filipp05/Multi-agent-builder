@@ -363,3 +363,96 @@ def test_provider_ledgers_include_inflight_models_and_restarts(tmp_path, monkeyp
     monkeypatch.setenv("GEMINI_BUDGET_USD", "0")
     with pytest.raises(ModelError):
         Budget.from_env(tmp_path).reserve("gemini-example", 1)
+
+
+def readings(budget):
+    with sqlite3.connect(budget.path) as db:
+        return db.execute(
+            "SELECT input_tokens,output_tokens,cached_tokens,cache_write_tokens,duration_ms "
+            "FROM studio_token_usage JOIN studio_spend ON spend_id=id ORDER BY id"
+        ).fetchall()
+
+
+@pytest.mark.asyncio
+async def test_existing_spend_is_preserved_and_not_backfilled(tmp_path):
+    path = tmp_path / "ledger.sqlite3"
+    with sqlite3.connect(path) as db:
+        db.execute("""CREATE TABLE studio_spend (
+            id INTEGER PRIMARY KEY, model TEXT NOT NULL, micros INTEGER NOT NULL,
+            status TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )""")
+        db.execute("INSERT INTO studio_spend(model,micros,status) VALUES('old',12,'estimated')")
+    budget = Budget(path, "2")
+    client = provider(budget, lambda _: httpx.Response(200, json=response(NO_DELAY)))
+    await client.generate(ModelRequest("", {}, DELAY_SCHEMA))
+    reopened = Budget(path, "2")
+    assert charges(reopened) == [("estimated", 12), ("estimated", 200)]
+    [(n, out, read, write, ms)] = readings(reopened)
+    assert (n, out, read, write) == (100, 20, None, None)
+    assert ms >= 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("model,expected", [("gpt-6.1-terra", 4100), ("gpt-6-luna", 410)])
+async def test_meter_actual_cache_reads_and_writes(budget, model, expected):
+    result = response(NO_DELAY)
+    result["usage"].update(
+        input_tokens=4000,
+        input_tokens_details={
+            "cached_tokens": 2000,
+            "cache_write_tokens": 1160,
+        },
+    )
+    client = provider(budget, lambda _: httpx.Response(200, json=result), model=model)
+    reply = await client.generate(ModelRequest("", {}, DELAY_SCHEMA))
+    assert reply.metadata["usage"] == {
+        "input_tokens": 4000,
+        "output_tokens": 20,
+        "cached_tokens": 2000,
+        "cache_write_tokens": 1160,
+    }
+    assert readings(budget)[0][0:4] == (4000, 20, 2000, 1160)
+    assert charges(budget) == [("estimated", expected)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("read", [True, -1, 101, "0", None])
+async def test_bad_cache_count_does_not_create_hits(budget, read):
+    result = response(NO_DELAY)
+    result["usage"]["input_tokens_details"] = {"cached_tokens": read}
+    client = provider(budget, lambda _: httpx.Response(200, json=result))
+    reply = await client.generate(ModelRequest("", {}, DELAY_SCHEMA))
+    assert "cached_tokens" not in reply.metadata["usage"]
+    assert readings(budget)[0][2] is None
+    assert charges(budget)[0][1] == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("second", [None, 0, 80])
+async def test_cache_retry_totals_require_complete_evidence(budget, second):
+    results = [response({}), response(NO_DELAY)]
+    results[0]["usage"]["input_tokens_details"] = {
+        "cached_tokens": 0,
+        "cache_write_tokens": 80,
+    }
+    if second is not None:
+        results[1]["usage"]["input_tokens_details"] = {"cached_tokens": second}
+    client = provider(budget, lambda _: httpx.Response(200, json=results.pop(0)))
+    reply = await client.generate(ModelRequest("", {}, DELAY_SCHEMA))
+    assert reply.metadata["attempts"][0]["usage"]["cached_tokens"] == 0
+    assert reply.metadata["usage"].get("cached_tokens") == second
+    assert "cache_write_tokens" not in reply.metadata["usage"]
+    assert charges(budget)[0] == ("estimated", 200)
+    assert [row[2:4] for row in readings(budget)] == [(0, 80), (second, None)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("counter,expected", [(0, 0), (10, 10), (None, None), (21, None)])
+async def test_gemini_interactions_cache_counter(budget, counter, expected):
+    result = image_response()
+    if counter is not None:
+        result["usage"]["total_cached_tokens"] = counter
+    client = provider(budget, lambda _: httpx.Response(200, json=result), GeminiImageModel)
+    assert await client.generate("Комната") == PNG
+    assert readings(budget)[0][:4] == (20, 1120, expected, None)
+    assert charges(budget) == [("estimated", 34380)]

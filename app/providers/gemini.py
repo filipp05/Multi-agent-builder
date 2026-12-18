@@ -66,6 +66,17 @@ class GeminiImageModel(PaidClient):
             model=os.getenv("GEMINI_IMAGE_MODEL_ID", MODEL),
         )
 
+    def token_counts(self, usage: dict) -> dict:
+        counts = {
+            "input_tokens": usage["total_input_tokens"],
+            "output_tokens": usage["total_output_tokens"],
+        }
+        cached = usage.get("total_cached_tokens")
+        if type(cached) is int and 0 <= cached <= counts["input_tokens"]:
+            counts["cached_tokens"] = cached
+        # The image adapter makes no assumptions about a cached-input discount.
+        return counts
+
     async def generate(self, prompt: str, *, references=(), timeout_s: float = 180) -> bytes:
         if not self.configured:
             raise ModelError("auth")
@@ -94,7 +105,7 @@ class GeminiImageModel(PaidClient):
                         "image_size": "1K",
                     },
                 }
-                result, _ = await self.request(
+                result, _, _ = await self.request(
                     {"x-goog-api-key": self._token, "Api-Revision": "2026-05-20"},
                     body,
                     250_000,
