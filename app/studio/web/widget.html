@@ -92,7 +92,8 @@
         outline-offset: 2px;
       }
       nav button {
-        flex: 1;
+        flex: 1 0 auto;
+        white-space: nowrap;
         background: none;
         color: #535f55;
         font-size: 13px;
@@ -107,7 +108,26 @@
         color: #15281d;
         background: #ffffffa8;
       }
-      #space,
+      #compare {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        margin: 0 0 8px;
+      }
+      #compare button {
+        border: 1px solid var(--line);
+        background: white;
+        color: var(--green);
+        padding: 6px 14px;
+        font-size: 13px;
+        border-radius: 20px;
+      }
+      #compare button[aria-pressed="true"] {
+        border-color: var(--green);
+        background: var(--green);
+        color: white;
+      }
       #room,
       #image {
         width: 100%;
@@ -230,13 +250,14 @@
         font-size: 12px;
         margin: 8px 0 0;
       }
-      @media (max-width: 385px) {
+      @media (max-width: 420px) {
         main {
           padding: 8px;
         }
         nav button {
           font-size: 12px;
           min-height: 33px;
+          padding-inline: 3px;
         }
         #summary strong {
           font-size: 15px;
@@ -247,6 +268,11 @@
         #swatches i {
           width: 17px;
           height: 17px;
+        }
+      }
+      @media (max-width: 360px) {
+        nav button {
+          flex-basis: 30%;
         }
       }
       @media (prefers-reduced-motion: no-preference) {
@@ -274,7 +300,13 @@
           <button data-panel="goods">Покупки</button>
           <button data-panel="path">Проверка</button>
         </nav>
-        <div id="space"><div id="room"></div></div>
+        <div id="space">
+          <div id="compare" role="group" aria-label="Сравнить оформление" hidden>
+            <button id="alternate"></button>
+            <button id="selected">Текущий вид</button>
+          </div>
+          <div id="room"></div>
+        </div>
         <div id="illustration" hidden>
           <img
             id="image"
@@ -286,9 +318,11 @@
         <div id="estimate" hidden></div>
         <div id="goods" hidden></div>
         <div id="path" hidden></div>
-        <div id="caption"></div>
-        <div id="summary"></div>
-        <p id="scope" hidden></p>
+        <div id="caption" aria-live="polite"></div>
+        <div id="currentTotals">
+          <div id="summary"></div>
+          <p id="scope" hidden></p>
+        </div>
         <details id="history">
           <summary>История оформления</summary>
           <div id="revisions"></div>
@@ -551,8 +585,28 @@
           };
           image.src = "data:image/png;base64," + img.blob;
         }
-        function panel(name) {
-          const scene = current.scene;
+        function swatches(s) {
+          $("swatches").replaceChildren();
+          for (const [label, c] of [
+            ["Стена", s?.wall],
+            ["Пол", s?.floor],
+            ["Мебель", s?.furniture && s.sofa],
+          ]) {
+            if (!/^#[a-f0-9]{6}$/i.test(c)) continue;
+            const el = node("i");
+            el.style.backgroundColor = c;
+            el.title = label + " · " + c;
+            $("swatches").append(el);
+          }
+        }
+        function panel(name, alternate = false) {
+          const other = current.comparison_scene;
+          const preview = name === "space" && alternate && !$("compare").hidden;
+          const scene = preview ? other.scene : current.scene;
+          $("alternate").setAttribute("aria-pressed", String(preview));
+          $("selected").setAttribute("aria-pressed", String(!preview));
+          $("currentTotals").hidden = preview;
+          swatches(scene);
           const descriptions = {
             space: scene
               ? [
@@ -560,7 +614,9 @@
                   scene.layout === "diagonal"
                     ? "Укладка по диагонали"
                     : "Прямая укладка",
-                  "Поверните схему мышью или пальцем. Предметы и оттенки условны.",
+                  preview
+                    ? "Сравнение на текущих размерах. План и смета не изменились."
+                    : "Поверните схему мышью или пальцем. Предметы и оттенки условны.",
                 ].join(" · ")
               : "",
             illustration:
@@ -576,8 +632,10 @@
             btn.setAttribute("aria-pressed", String(active));
           }
           put("caption", descriptions[name]);
-          if (name === "space" && scene && !viewer)
-            viewer = window.mountRoom($("room"), scene);
+          if (name === "space" && scene) {
+            viewer ??= window.mountRoom($("room"), current.scene, other?.scene);
+            viewer.compare(preview);
+          }
           if (name === "illustration" && current.render?.state === "ready")
             loadImage();
         }
@@ -608,18 +666,9 @@
               .filter(Boolean)
               .join(" · "),
           );
-          $("swatches").replaceChildren();
-          for (const [label, c] of [
-            ["Стена", s?.wall],
-            ["Пол", s?.floor],
-            ["Мебель", s?.furniture && s.sofa],
-          ]) {
-            if (!/^#[a-f0-9]{6}$/i.test(c)) continue;
-            const el = node("i");
-            el.style.backgroundColor = c;
-            el.title = label + " · " + c;
-            $("swatches").append(el);
-          }
+          const other = v.comparison_scene;
+          $("compare").hidden = !(s && other?.scene && known(other.revision));
+          put("alternate", other ? "Вариант №" + other.revision : "");
           $("summary").replaceChildren();
           const total = v.quote ? v.quote.grand_total_minor : v.total_minor;
           money(v.quote ? "Предварительно" : "Учебная смета", rub(total));
@@ -685,6 +734,8 @@
                   : "space",
           );
         }
+        $("alternate").onclick = () => current && panel("space", true);
+        $("selected").onclick = () => current && panel("space");
         for (const btn of document.querySelectorAll("[data-panel]"))
           btn.onclick = () => {
             if (current) panel(btn.dataset.panel);

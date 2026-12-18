@@ -121,6 +121,11 @@ def test_chat_compares_the_saved_room_without_network_or_write_tools(host, tmp_p
     panel.get_by_role("button", name="Примерить вариант 1").click()
     expect(panel.locator(".rr-basket-preview")).to_contain_text("Предварительная смета")
     expect(panel.get_by_role("button", name="Сохранить новую смету")).to_have_count(0)
+    frame.get_by_text("Комната", exact=True).click()
+    frame.get_by_role("button", name="Вариант №1").click()
+    expect(frame.locator("#caption")).to_contain_text("Сравнение")
+    frame.get_by_role("button", name="Текущий вид").click()
+    expect(frame.locator("#summary")).to_be_visible()
     page.evaluate("show", VIEW)
     expect(frame.locator(".rr-picker")).to_have_count(0)
 
@@ -269,3 +274,71 @@ def test_apartment_report_does_not_show_previous_room(host):
     page.evaluate("show", VIEW)
     expect(frame.locator("#apartment")).to_be_hidden()
     expect(frame.locator("#project")).to_be_visible()
+
+
+def test_compare_room_keeps_one_viewer_and_camera_without_changing_the_plan(host):
+    page, frame = host
+    page.set_viewport_size({"width": 390, "height": 900})
+    previous = {**VIEW["scene"], "wall": "#446677", "wallpaper": True, "layout": "straight"}
+    page.evaluate("show", {**VIEW, "comparison_scene": {"revision": 1, "scene": previous}})
+    current = frame.get_by_role("button", name="Текущий вид")
+    alt = frame.get_by_role("button", name="Вариант №1")
+    expect(current).to_have_attribute("aria-pressed", "true")
+    room = frame.locator("canvas")
+    expect(room).to_be_visible()
+    initial = room.screenshot()
+    frame.get_by_title("Повернуть вправо").click()
+    frame.get_by_title("Приблизить", exact=True).click()
+    moved = room.screenshot()
+    assert moved != initial
+    alt.click()
+    expect(alt).to_have_attribute("aria-pressed", "true")
+    expect(frame.locator("#caption")).to_contain_text("Обои")
+    expect(frame.get_by_title("Стена · #446677")).to_be_visible()
+    expect(frame.locator("#summary")).to_be_hidden()
+    assert moved != room.screenshot()
+    current.click()
+    assert moved == room.screenshot()
+    expect(frame.locator("#summary")).to_contain_text("590 ₽")
+    expect(frame.locator("#caption")).to_contain_text("Окраска")
+    expect(room).to_have_count(1)
+    alt.click()
+    frame.get_by_text("Покупки", exact=True).click()
+    expect(frame.get_by_title("Стена · #7f8054")).to_be_visible()
+    expect(frame.locator("#summary")).to_contain_text("590 ₽")
+    expect(frame.locator("#goods")).to_contain_text("Паркет")
+    page.evaluate("show", {**VIEW, "id": "d" * 32})
+    expect(alt).to_be_hidden()
+    expect(frame.locator("#caption")).to_contain_text("Окраска")
+    assert not page.evaluate("messages.some(m=>m.method==='resources/read')")
+
+
+def test_mobile_tabs_fit_without_breaking_words(host):
+    page, frame = host
+    page.evaluate("show", VIEW)
+    buttons = frame.locator("nav button")
+    expect(buttons).to_have_count(5)
+    for width in (390, 320):
+        page.set_viewport_size({"width": width, "height": 900})
+        rows = buttons.evaluate_all("""buttons => buttons.map(button => {
+            const range = document.createRange();
+            range.selectNodeContents(button);
+            const rect = button.getBoundingClientRect();
+            return [rect.top, rect.right, range.getClientRects().length];
+        })""")
+        assert all(right <= width and lines == 1 for _, right, lines in rows)
+        assert len({top for top, _, _ in rows}) <= (1 if width == 390 else 2)
+
+
+def test_compare_room_in_svg_fallback(host):
+    page, frame = host
+    other = {**VIEW["scene"], "wall": "#446677", "wallpaper": True}
+    page.evaluate("show", {**VIEW, "comparison_scene": {"revision": 3, "scene": other}})
+    frame.locator("canvas").dispatch_event("webglcontextlost")
+    room = frame.locator("#room svg")
+    expect(room).to_be_visible()
+    before = room.inner_html()
+    frame.get_by_role("button", name="Вариант №3").click()
+    assert "#446677" in room.inner_html()
+    frame.get_by_role("button", name="Текущий вид").click()
+    assert room.inner_html() == before

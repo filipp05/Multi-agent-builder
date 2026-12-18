@@ -9,11 +9,11 @@
   const colour = (s, fallback) => (typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s) ? s : fallback);
   const initial = () => ({ yaw: 0.65, pitch: 0.51, zoom: 1 });
 
-  function readScene(data) {
+  function readScene(data, alignLongWall) {
     const length = size(data.length, 5);
     const width = size(data.width, 4);
     // Keep wallpaper on the longest wall used by the shop quote.
-    const flip = data.wallpaper === true && width > length;
+    const flip = alignLongWall && width > length;
     return {
       x: flip ? width : length,
       z: flip ? length : width,
@@ -299,7 +299,8 @@
       wall.translateZ(-(side % 2 === 0 ? s.z : s.x) / 2);
       scene.add(wall);
       walls.push(wall);
-      const finish = side === 0 ? s.wall : '#f5ecde';
+      // The other three walls remain painted when the feature wall has paper.
+      const finish = side === 0 || s.paper ? s.wall : '#f5ecde';
       box(wall, 0, s.h / 2, -0.051, long + 0.14, s.h, 0.1, finish).castShadow = false;
       box(wall, 0, 0.068, 0.015, long, 0.135, 0.034, '#fdf7eb').castShadow = false;
       box(wall, 0, s.h + 0.014, -0.051, long + 0.14, 0.032, 0.11, '#fdf7eb').castShadow = false;
@@ -350,19 +351,26 @@
     };
   }
 
-  function webgl(canvas, gl, s) {
+  function webgl(canvas, gl) {
     const T = RoomThree;
     const renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
-    const world = createWorld(T, s);
+    // A card owns at most two scenes. Build the alternate only on the first comparison.
+    const worlds = new Map();
+    let world;
     const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
     let W = 0,
       H = 0;
     return {
-      draw(width, height, state) {
+      draw(width, height, state, s) {
+        if (!worlds.has(s)) worlds.set(s, createWorld(T, s));
+        if (world !== worlds.get(s)) {
+          world = worlds.get(s);
+          renderer.shadowMap.needsUpdate = true;
+        }
         if (width !== W || height !== H) {
           W = width;
           H = height;
@@ -386,7 +394,8 @@
         renderer.render(world.scene, camera);
       },
       dispose() {
-        world.dispose();
+        for (const entry of worlds.values()) entry.dispose();
+        worlds.clear();
         renderer.dispose();
         if (!gl.isContextLost()) renderer.forceContextLoss();
       },
@@ -395,7 +404,7 @@
 
   // SVG is also used after a lost WebGL context. Only known numeric and colour
   // attributes are emitted. Coordinates use the same camera as the WebGL room.
-  function svgView(svg, s) {
+  function svgView(svg) {
     function path(d, fill, stroke = '#47352840') {
       const el = document.createElementNS(svg.namespaceURI, 'polygon');
       el.setAttribute('points', d.join(' '));
@@ -405,7 +414,7 @@
       svg.appendChild(el);
     }
     return {
-      draw(w, h, state) {
+      draw(w, h, state, s) {
         svg.replaceChildren();
         const { sx, cz, up, level, px } = frame(s, state, w, h);
         function point(x, y, z) {
@@ -450,8 +459,8 @@
         block(0, -0.14, 0, s.x, 0.14, s.z, s.floor);
         const X = (-Math.sign(sx) * s.x) / 2,
           Z = (-Math.sign(cz) * s.z) / 2;
-        block(X, 0, 0, 0.055, s.h, s.z, '#eee4d6');
-        block(0, 0, Z, s.x, s.h, 0.055, cz < 0 ? '#f8f2e7' : s.paper ? '#e4d7b6' : s.wall);
+        block(X, 0, 0, 0.055, s.h, s.z, s.paper ? s.wall : '#eee4d6');
+        block(0, 0, Z, s.x, s.h, 0.055, s.paper ? (cz < 0 ? s.wall : '#e4d7b6') : (cz < 0 ? '#f8f2e7' : s.wall));
         const run = s.diagonal ? s.x : 0;
         const count = clamp(Math.round((s.z + run) / (s.diagonal ? 0.28 : 0.2)), 5, 75);
         for (let i = 1; i < count; i++) {
@@ -522,9 +531,15 @@
     };
   }
 
-  window.mountRoom = (container, data = {}) => {
+  window.mountRoom = (container, data = {}, alternate = null) => {
     mounted.get(container)?.dispose();
-    const scene = readScene(data || {});
+    // Align both finishes to the same long wall, even if only one has wallpaper.
+    const align = data?.wallpaper === true || alternate?.wallpaper === true;
+    const selected = readScene(data || {}, align);
+    const comparison = data && alternate && readScene({
+      ...alternate, length: data.length, width: data.width, height: data.height, kind: data.kind,
+    }, align);
+    let scene = selected;
     let state = initial(),
       dead = false,
       pending = 0,
@@ -556,7 +571,7 @@
       const width = area.clientWidth,
         height = area.clientHeight - 39;
       mode.hidden = width < 306;
-      if (width > 0 && height > 0) view.draw(width, height, state);
+      if (width > 0 && height > 0) view.draw(width, height, state, scene);
     }
     function schedule() {
       if (!pending && !dead)
@@ -590,7 +605,7 @@
       surface?.remove();
       view?.dispose();
       mountSurface(document.createElementNS('http://www.w3.org/2000/svg', 'svg'), true);
-      view = svgView(surface, scene);
+      view = svgView(surface);
       draw();
     }
     const canvas = document.createElement('canvas');
@@ -598,7 +613,7 @@
       const gl = window.RoomThree && canvas.getContext('webgl2', { alpha: true, antialias: true });
       if (!gl) fallback();
       else {
-        view = webgl(canvas, gl, scene);
+        view = webgl(canvas, gl);
         mountSurface(canvas, false);
         listen(canvas, 'webglcontextlost', fallback);
         draw();
@@ -691,6 +706,16 @@
       { passive: false },
     );
     const api = {
+      compare(preview) {
+        const next = preview && comparison ? comparison : selected;
+        if (dead || scene === next) return;
+        scene = next;
+        try {
+          draw();
+        } catch {
+          fallback();
+        }
+      },
       snapshot() {
         if (dead || surface !== canvas || !area.clientWidth || area.clientHeight <= 39) return null;
         draw(); // Drawing buffer is only guaranteed during this turn.

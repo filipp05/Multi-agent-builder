@@ -49,6 +49,20 @@ def tool(name, description, props, required, view=False, readonly=False):
 
 TOOLS = [
     tool(
+        "list_rooms",
+        "Найти комнаты этого пользователя по названию или уточнить выбор. Без карточки и без расчёта.",
+        {},
+        [],
+        readonly=True,
+    ),
+    tool(
+        "room_status",
+        "Тихо проверить готовность, id и version без карточки. Используй для ожидания и перед правками, если версия неизвестна.",
+        {"room_id": ID},
+        ["room_id"],
+        readonly=True,
+    ),
+    tool(
         "apartment",
         "Все комнаты, общая закупка и календарь одной бригады. Показать по запросу всей квартиры. Цены не складывать с базовой сметой. "
         "Сообщи итог проверки из portfolio.selected.audit_conclusion, если он доступен.",
@@ -66,7 +80,7 @@ TOOLS = [
     ),
     tool(
         "new_room",
-        "Создаёт одну комнату. Передай описание пользователя дословно. Запомни id комнаты для этого чата.",
+        "Создаёт одну комнату. Передай описание пользователя дословно. Сохрани id и version. Для ожидания используй room_status.",
         {
             "name": TEXT,
             "kind": {"type": "string", "enum": ["living", "bedroom"]},
@@ -74,11 +88,10 @@ TOOLS = [
             "action_id": AID,
         },
         ["name", "kind", "text", "action_id"],
-        True,
     ),
     tool(
         "show_room",
-        "Показать 3D, требования, ход расчёта, версии и смету. При ожидании запроси статус повторно. "
+        "Открывает карточку. Вызови один раз в конце после всех правок для показа 3D, фото или плана. Для ожидания используй room_status. "
         "Для текущего варианта используй studio_conclusion. Для исходного плана используй plan.audit_conclusion. "
         "Сообщай бюджет, срок и замечания по отдельности.",
         {"room_id": ID},
@@ -88,7 +101,7 @@ TOOLS = [
     ),
     tool(
         "change_room",
-        "Используй id и version из последнего show_room. edit меняет бриф, answer принимает target=id вопроса и text. "
+        "Бери id и version из последнего результата комнаты. edit меняет бриф, answer принимает target=id вопроса и text. "
         "confirm только после явного согласия с показанной сводкой. design рассчитывает концепции. "
         "choose принимает target=calm или accent. style меняет интерьер по text без изменения договора. "
         "product добавляет или убирает артикул target. restore возвращает оформление по номеру target. "
@@ -108,7 +121,6 @@ TOOLS = [
             "target": {"type": "string", "maxLength": 100},
         },
         ["room_id", "version", "action_id", "action"],
-        True,
     ),
 ]
 
@@ -134,7 +146,7 @@ def pack(data):
 
 
 async def wait_room(studio, owner, data):
-    # Bound one turn. A completion after timeout is read by show_room, not a second paid job.
+    # Bound one turn. A completion after timeout is read by room_status, not a second paid job.
     for _ in range(48):
         active = (
             data["status"] in {"running", "queued"} or (data["plan"] or {}).get("status") in ACTIVE
@@ -155,6 +167,9 @@ async def call(studio, owner, name, args):
         args = {k: v for k, v in args.items() if v is not None or k not in ("target", "text")}
     if not spec or not Draft202012Validator(spec["inputSchema"]).is_valid(args):
         raise ValueError("Проверьте название инструмента и параметры.")
+    if name == "list_rooms":
+        rooms = studio.store.rooms(owner)
+        return pack({"rooms": [{k: r[k] for k in ("id", "name", "kind", "version")} for r in rooms]})
     if name == "apartment":
         return pack({**studio.apartment(owner), "view": "apartment"})
     if name == "products":
@@ -169,7 +184,11 @@ async def call(studio, owner, name, args):
         data = studio.view(owner, args["room_id"])
     result = await wait_room(studio, owner, data)
     plan = result.get("plan")
-    if result.get("quote") and not result["quote"]["partial"]:
+    if name != "show_room":
+        # Keep follow-up actions grounded, but build heavy previews only for the final card.
+        for key in ("comparison_scene", "timeline", "previous_image"):
+            result.pop(key, None)
+    elif result.get("quote") and not result["quote"]["partial"]:
         # A standalone chat card may only read its own snapshot, never call a write tool.
         options = await asyncio.to_thread(studio.basket_options, owner, result)
         for variant in options.get("baskets", []) + options.get("alternatives", []):
@@ -179,7 +198,8 @@ async def call(studio, owner, name, args):
         result["plan"] = {
             k: v for k, v in plan.items() if k not in ("work_plan", "schedule", "brief")
         }
-        result["timeline"] = result["timeline"][:3]
+        if "timeline" in result:
+            result["timeline"] = result["timeline"][:3]
     return pack(result)
 
 

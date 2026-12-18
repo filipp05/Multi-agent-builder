@@ -29,7 +29,7 @@ async def trial(studio, row):
                 return s
             if time.monotonic() > end:
                 raise TimeoutError
-            tool, args = "show_room", {"room_id": s["id"]}
+            tool, args = "room_status", {"room_id": s["id"]}
 
     async def act(current, action, target="", text=""):
         return await invoke(
@@ -60,6 +60,7 @@ async def trial(studio, row):
     s = await act(s, "choose", "calm")
     if not s.get("quote"):
         return
+    s = await invoke("show_room", room_id=s["id"])
     row.update(
         amount=s["quote"]["grand_total_minor"],
         partial=s["quote"]["partial"],

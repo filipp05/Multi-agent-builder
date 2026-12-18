@@ -99,6 +99,34 @@ def look_summaries(looks):
     return versions
 
 
+def comparison_scene(scene, versions):
+    """Compare finishes on today's geometry without restoring a historical quote."""
+    if not scene or len(versions) < 2:
+        return None
+
+    def appearance(finish):
+        return (
+            finish["wall"].lower(),
+            finish["floor"].lower(),
+            finish["sofa"].lower() if finish["furniture"] else None,
+            finish["wallpaper"],
+            finish["layout"],
+            finish["furniture"],
+        )
+
+    current = appearance(scene)
+    # Prefer the original. After a restore, show the latest distinct alternative.
+    for look in (versions[-1], *versions[:-1]):
+        finish = look["finish"]
+        if appearance(finish) != current:
+            geometry = ("length", "width", "height", "openings", "kind")
+            visual = ("wall", "floor", "sofa", "wallpaper", "layout", "furniture")
+            preview = {k: scene[k] for k in geometry}
+            preview.update({k: finish[k] for k in visual})
+            return {"revision": look["revision"], "scene": preview}
+    return None
+
+
 def reference(value):
     """No file paths, remote URLs, SVG, photo metadata parsing or arbitrary downloads."""
     if not value:
@@ -251,6 +279,7 @@ class Studio:
             warnings=brief.get("warnings", []),
             error=brief.get("error"),
             scene=raw,
+            comparison_scene=comparison_scene(raw, versions),
             scope=scene.scope() if scene else None,
             limits=message,
             plan=plan,
