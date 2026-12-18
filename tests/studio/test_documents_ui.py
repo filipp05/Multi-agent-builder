@@ -75,6 +75,7 @@ def test_measure_conflict_and_existing_value_need_consent(page):
     length = page.locator('[name="room.length_m"]')
     height = page.locator('[name="room.height_m"]')
     width = page.locator('[name="room.width_m"]')
+    page.locator("#dimensions summary").click()
     width.fill("3")
     page.locator("#measures").fill(
         "Длина 425 см <img src=bad>\nШирина 4 м\nВысота 2,7 м\nВысота 2,9 м"
@@ -101,6 +102,28 @@ def test_measure_conflict_and_existing_value_need_consent(page):
     )
     page.locator("#measures").fill("Длина 4 м")
     expect(results).to_be_empty()
+
+
+def test_example_keeps_import_until_confirmed(page):
+    page.locator("#measures").fill("Длина 425 см\nШирина 3 м")
+    page.locator("#extract").click()
+    page.get_by_text("Перенести выбранные размеры").click()
+    length = page.locator('[name="room.length_m"]')
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.locator("#example").click()
+    expect(length).to_have_value("4.25")
+    expect(page.locator("#extracted")).not_to_be_empty()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#example").click()
+    expect(length).to_have_value("5")
+    expect(page.locator("#extracted")).to_be_empty()
+    expect(page.locator("#measures")).to_have_value("")
+
+
+def test_one_pdf_explains_how_to_compare_quotes(page):
+    page.locator("#files").set_input_files(pdf("Quote.pdf", "Painting 1234 RUB", "Total 1234 RUB"))
+    page.locator("#extract").click()
+    expect(page.locator("#extracted")).to_contain_text("Чтобы сравнить сметы")
 
 
 def test_pdf_comparison_and_ambiguous_prices_remain_separate(page):
@@ -147,6 +170,7 @@ def test_invalid_document_and_mixed_inputs_are_rejected(page):
     page.locator("#files").set_input_files(pdf("Measures.pdf", "Length 450 cm"))
     page.locator("#extract").click()
     expect(page.get_by_label("Перенести · Длина")).to_have_value("4.5")
+    page.locator("#dimensions summary").click()
     page.locator('[name="room.length_m"]').fill("3")
     page.get_by_text("Перенести выбранные размеры").click()
     expect(page.locator("#extracted")).to_contain_text("Форма изменилась")

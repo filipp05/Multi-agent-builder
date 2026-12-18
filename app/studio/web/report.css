@@ -99,6 +99,32 @@
 .rr-row:last-child {
   border: 0;
 }
+.rr-group-label {
+  margin: 14px 0 0;
+  color: var(--rr-muted, #53665c);
+  font-size: 13px;
+}
+.rr-report details.rr-item {
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--rr-line, #dfe5dc);
+}
+.rr-report .rr-item summary {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 7px;
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 400;
+  list-style: none;
+}
+.rr-item summary::-webkit-details-marker { display: none; }
+.rr-item summary::before { content: "›"; }
+.rr-item[open] summary::before { transform: rotate(90deg); }
+.rr-report details.rr-item[open] { padding-bottom: 8px; }
+.rr-item b { font-variant-numeric: tabular-nums; }
 .rr-task {
   position: relative;
   margin: 0 6px;

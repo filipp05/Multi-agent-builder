@@ -347,6 +347,35 @@ def _schedule(rooms, selected, incomplete, delay_days):
     }
 
 
+def _delayed_by_delivery(rooms, selected, schedule, delay_days):
+    """For a single room check which delivery dates push the work past the deadline."""
+    if len(rooms) != 1 or not schedule["rooms"] or not schedule["rooms"][0]["delay_days"]:
+        return set()
+    room = rooms[0]
+    delays = room.get("delays") or {}
+    deadline = schedule["rooms"][0]["deadline"]
+    baseline = None
+    affected = set()
+    for requirement in room["plan"]["work_plan"]["requirements"]:
+        key = requirement["id"]
+        if key not in delays or delays[key] > deadline:
+            continue
+        # Keep all other dates, original lead times, task dependencies and shifts.
+        earlier = {**room, "delays": {k: v for k, v in delays.items() if k != key}}
+        trial = _schedule([earlier], selected, False, delay_days)
+        if trial["finish_at"] < schedule["finish_at"]:
+            affected.add(key)
+        elif len(delays) > 1:
+            # Two deliveries can each independently force the same late finish.
+            if baseline is None:
+                baseline = _schedule([{**room, "delays": {}}], selected, False, delay_days)
+            if baseline["finish_at"] < schedule["finish_at"]:
+                only = {**room, "delays": {key: delays[key]}}
+                if _schedule([only], selected, False, delay_days)["finish_at"] == schedule["finish_at"]:
+                    affected.add(key)
+    return affected
+
+
 def _eligible(room, selected):
     plan = room.get("plan") or {}
     if plan.get("status") not in {"completed", "constraints_unresolved", None}:
@@ -395,8 +424,10 @@ def _variant(rooms, selected, budget, warnings, delay_days):
         totals.append(total)
         grand.append(cost.get("grand_total_minor", total))
     items = _materials(valid, selected)
+    shortages = []
     if selected:
-        affected = _check_sale_stock(items, warnings)
+        affected = _check_sale_stock(items, shortages)
+        warnings.extend(shortages)
         if affected:
             missing_ids.update(affected)
             totals = [r["quote"]["total_minor"] for r in valid if r["id"] not in missing_ids]
@@ -417,6 +448,7 @@ def _variant(rooms, selected, budget, warnings, delay_days):
         schedule = _schedule([], selected, True, 0)
     return {
         "missing": missing,
+        "shortages": shortages,
         "missing_room_ids": [room["id"] for room in rooms if room["id"] in missing_ids],
         "items": items,
         "savings_minor": savings,
@@ -450,12 +482,16 @@ def portfolio(rooms: list[dict], *, delay_days: int = 0) -> dict:
     selected = _variant(rooms, True, budget, warnings, delay_days)
     for variant, use_quote in ((base, False), (selected, True)):
         variant["audit"] = audit_variant(rooms, variant, selected=use_quote, delay_days=delay_days)
-        variant["audit_conclusion"] = studio_conclusion(variant, rooms, selected=use_quote)
-    if base["missing"] or selected["missing"]:
-        warnings.append(
-            "Сводка неполная. Итог по квартире появится после расчёта всех комнат."
+        affected = _delayed_by_delivery(rooms, use_quote, variant["schedule"], delay_days)
+        variant["audit_conclusion"] = studio_conclusion(
+            variant, rooms, selected=use_quote, affected_deliveries=affected
         )
-    if selected["schedule"]["provisional"] and selected["schedule"]["items"]:
+    if base["missing"] or selected["missing"]:
+        if not selected["shortages"]:
+            warnings.append(
+                "Сводка неполная. Итог по квартире появится после расчёта всех комнат."
+            )
+    if selected["schedule"]["provisional"] and selected["schedule"]["items"] and not selected["missing"]:
         warnings.append(
             "Срок предварительный. Уточните поставки и завершите расчёт всех комнат."
         )

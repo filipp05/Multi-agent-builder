@@ -189,6 +189,8 @@ def prepare_review(draft):
         draft['conflicts'].items(), key=lambda item: item[0] not in QUESTION_IMPACT
     ):
         label = LABELS.get(key, key).split(',')[0].split(' (')[0]
+        if key == 'room.surface_condition':
+            label = 'Состояние основания'
         previous = format_field_value(key, conflict['previous'])
         candidate = format_field_value(key, conflict['candidate'])
         message = f'{label}: указаны {previous} и {candidate}. Какое значение верно?'

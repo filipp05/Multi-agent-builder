@@ -199,7 +199,7 @@ class Pipeline:
         if not resolution:
             raise Conflict('Сначала подтвердите вариант пересмотра плана.')
         previous = self.store.get(brief['project_id'], resolution['source_run_id'])
-        option = self.tradeoff_option(previous, resolution['option_id'])
+        option = self.tradeoff_option(previous, resolution['option_id'], resolution.get('studio_budget'))
         expected = {**documents(previous['bundle'])['brief'], **option['patch']}
         if (previous['source_brief_id'] != resolution['source_brief_id'] or
                 brief['artifact']['payload'] != expected):
@@ -207,23 +207,31 @@ class Pipeline:
         return previous, option
 
     @staticmethod
-    def tradeoff_option(state, option_id):
+    def tradeoff_option(state, option_id, studio_budget=None):
         if state and state['status'] == 'constraints_unresolved':
             for option in state.get('tradeoffs', {}).get('options', []):
                 if option['id'] == option_id:
-                    return option
+                    if studio_budget is None:
+                        return option
+                    # Only Studio can supply a server-priced finish. Preserve the locked basket.
+                    base = option['patch'].get('budget_minor')
+                    if base is None or studio_budget < base:
+                        raise Conflict('Сумма не покрывает базовый расчёт.')
+                    return {**option, 'patch': {**option['patch'], 'budget_minor': studio_budget}}
         raise Conflict('Вариант пересмотра недоступен. Получите актуальный план.')
 
-    async def stage_tradeoff(self, service, pid, meta, run_id, option_id):
+    async def stage_tradeoff(self, service, pid, meta, run_id, option_id, *, studio_budget=None):
         async with self.gate:
             current = self.store.get(pid)
             if self._busy() or not current or current['run_id'] != run_id:
                 raise Conflict('Расчёт обновился. Получите актуальный план.')
-            option = self.tradeoff_option(current, option_id)
+            option = self.tradeoff_option(current, option_id, studio_budget)
             resolution = {
                 'source_run_id': run_id, 'source_brief_id': current['source_brief_id'],
                 'option_id': option_id, 'patch': option['patch'],
             }
+            if studio_budget is not None:
+                resolution['studio_budget'] = studio_budget
             return await service.stage_plan_resolution(pid, meta, resolution)
 
     def context(self,state,stage,selected=None):

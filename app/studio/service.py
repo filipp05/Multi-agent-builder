@@ -19,12 +19,12 @@ from app.execution import Event, forecast, record_event
 from app.pipeline import ACTIVE, ERRORS
 from app.planning.conclusion import plan_conclusion
 from app.studio.apartment import portfolio
-from app.studio.baskets import compare_baskets
+from app.studio.baskets import compare_baskets, matching_delays, price_concepts, price_tradeoffs
 from app.studio.catalog import product_list, shopping, sofa_fit
 from app.studio.finder import ProductFinder
 from app.studio.furniture import SOFAS, attach_sofa, sofa_id
 from app.studio.quote import quote
-from app.studio.reporting import compact_plan, compare, timeline_entry
+from app.studio.reporting import changed_fields, compact_plan, compare, timeline_entry
 from app.studio.schema import Change, Finish, NewRoom, scene_from
 from app.studio.store import Store, digest
 
@@ -350,18 +350,51 @@ class Studio:
             result["limits"] = " ".join(filter(None, (message, fit["message"])))
 
         result.update(quote=None, delays={}, alternatives=[], timeline=[], comparison=None)
+        if raw and plan and (plan["preview"] or plan["total_minor"] is not None):
+            dates, source_run, alternatives = self.store.deliveries(rid)
+            purchases = plan["purchases"]
+            if source_run == plan["run"]:
+                result["alternatives"] = alternatives
+            elif dates:
+                source = self.state.pipeline.store.get(pid, source_run) if source_run else None
+                orders = documents(source["bundle"]).get("procurement", {}) if source else {}
+                purchases = orders.get("purchases", [])
+            original = {p["requirement_id"]: p["offer_id"] for p in purchases}
+            if dates.keys() - original.keys():
+                result["limits"] = "Уточните даты поставок. Не удалось сверить прежний заказ."
+            if plan["preview"] and (dates or raw["products"] or raw["wallpaper"]):
+                plan["preview"] = list(price_concepts({**result, "delays": dates}, current["bundle"], original))
+                if dates.keys() - original.keys():
+                    for option in plan["preview"]:
+                        option.update(provisional=True, deadline_met=None, finish_at=None)
+            current_offers = {p["requirement_id"]: p["offer_id"] for p in plan["purchases"]}
+            result["delays"] = matching_delays(dates, current_offers, original)
         if plan and plan["total_minor"] is not None and raw:
-            result["delays"], result["alternatives"] = self.store.deliveries(rid, plan["run"])
             if (plan["concept"] == "accent") == (finish["layout"] == "diagonal"):
                 result["quote"] = quote(raw, plan)
             variant = portfolio([result])["selected"]
             result["schedule_view"] = variant["schedule"]
             result["studio_audit"] = variant["audit"]
             result["studio_conclusion"] = variant["audit_conclusion"]
+            if plan["tradeoffs"] and (raw["products"] or raw["wallpaper"] or result["delays"]):
+                try:
+                    plan["tradeoffs"] = price_tradeoffs(result, current["bundle"])
+                except (ValueError, KeyError, ArithmeticError):
+                    # An obsolete proposal must never replace a verified Studio price.
+                    plan["tradeoffs"] = []
         if plan:
             compact_plan(plan)
         result["timeline"] = self.store.comparisons(rid)
         result["comparison"] = compare(result)
+        if result["comparison"]:
+            history = result["timeline"]
+            for entry, older in zip(history, history[1:]):
+                entry["changed"] = changed_fields(older, entry)
+            result["product_names"] = {
+                sku: PRODUCTS[sku]["name"]
+                for entry in [result["comparison"]["current"], *history]
+                for sku in entry.get("products", []) if sku in PRODUCTS
+            }
         return result
 
     def product_preview(self, owner, rid, version, target):
@@ -469,7 +502,12 @@ class Studio:
             for v in states
         ]
         for card, room in zip(rooms, states):
-            card["total_minor"] = room["quote"]["grand_total_minor"] if room.get("quote") else None
+            cost = room.get("quote") or {}
+            card.update(
+                total_minor=cost.get("grand_total_minor"),
+                repair_minor=cost.get("total_minor"),
+                furniture_minor=cost.get("furniture_minor"),
+            )
         summary = portfolio(states[::-1]) if states else None
         selected = summary["selected"] if summary else {}
         return dict(
@@ -611,8 +649,12 @@ class Studio:
         elif a == "resolve":
             if not plan:
                 raise Conflict("План устарел")
+            option = next((t for t in plan["tradeoffs"] if t["id"] == cmd.target), None)
+            if not option:
+                raise Conflict("Уточните выбранные товары и сроки, затем обновите расчёт.")
             await self.state.pipeline.stage_tradeoff(
-                self.state.service, pid, meta, plan["run"], cmd.target
+                self.state.service, pid, meta, plan["run"], cmd.target,
+                studio_budget=option["patch"].get("budget_minor"),
             )
         elif a in {"design", "choose"}:
             if not raw or state["scope"]:

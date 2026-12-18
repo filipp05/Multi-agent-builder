@@ -32,12 +32,18 @@ def timeline_entry(room):
     }
 
 
+def changed_fields(previous, current):
+    return [k for k in ("products", "wallpaper", "layout", "wall", "delays", "budget_minor",
+                        "brief_version", "concept", "total_minor", "finish_at")
+            if current.get(k) != previous.get(k)]
+
+
 def compare(room):
     if not room["quote"]:
         return None
     current = timeline_entry(room)
     for old in room["timeline"]:
-        changed = [k for k in current if k not in ("version", "look") and current[k] != old.get(k)]
+        changed = changed_fields(old, current)
         if not changed:
             continue
         old_total, new_total = old["total_minor"], current["total_minor"]

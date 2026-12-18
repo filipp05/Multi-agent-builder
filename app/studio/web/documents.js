@@ -190,9 +190,6 @@
     extract.disabled = false;
     output.replaceChildren();
   }
-  picker.setAttribute("aria-label", "Обмер или сметы в PDF");
-  text.setAttribute("aria-label", "Текст обмера");
-  text.maxLength = 48000;
   output.style.overflowWrap = "anywhere";
   picker.addEventListener("change", clear);
   text.addEventListener("input", clear);
@@ -246,7 +243,11 @@
         );
       output.replaceChildren();
       if (multiple) compare(result);
-      else dimensions(result);
+      else {
+        if (files.length && !result.fields["room.length_m"] && !result.fields["room.width_m"])
+          add(output, "p", "Один PDF читается как обмер. Чтобы сравнить сметы, выберите два или три PDF одновременно.");
+        dimensions(result);
+      }
     } catch (error) {
       if (stamp === revision)
         output.textContent =

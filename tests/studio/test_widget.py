@@ -123,12 +123,40 @@ def test_chat_compares_the_saved_room_without_network_or_write_tools(host, tmp_p
     expect(panel.locator(".rr-basket-preview")).to_contain_text("Предварительная смета")
     expect(panel.get_by_role("button", name="Сохранить новую смету")).to_have_count(0)
     frame.get_by_role("button", name="Визуализация", exact=True).click()
-    frame.get_by_role("button", name="Вариант №1").click()
-    expect(frame.locator("#caption")).to_contain_text("Сравнение")
+    revision = result["structuredContent"]["comparison_scene"]["revision"]
+    frame.get_by_role("button", name=f"Вариант №{revision}").click()
+    expect(frame.locator("#caption")).to_contain_text(f"Сравнение с вариантом №{revision}")
+    expect(frame.locator("#history")).to_contain_text("для сравнения")
     frame.get_by_role("button", name="Текущий вид").click()
     expect(frame.locator("#planView")).to_be_hidden()
     page.evaluate("show", VIEW)
     expect(frame.locator(".rr-picker")).to_have_count(0)
+
+
+def test_chat_shows_both_wallpaper_options_alongside_finish_notice(host, tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from test_linked import Model, act, create
+
+    from app.main import create_app
+    from app.studio.connector import call
+
+    monkeypatch.delenv("RENOVATION_MCP_SECRET", raising=False)
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        room = act(c, create(c, "Зал", calculate=False), "product", "paper-leaves")
+        room = act(c, act(c, room, "confirm"), "design")
+        card = c.portal.call(call, c.app.state.studio, "local", "show_room",
+                             {"room_id": room["id"], "panel": "estimate"})["structuredContent"]
+    assert card["limits"] and len(card["plan"]["preview"]) == 2
+    page, frame = host
+    page.evaluate("show", card)
+    report = frame.locator("#estimate")
+    expect(report).to_contain_text(card["limits"])
+    expect(report.locator(".rr-compare")).to_have_count(2)
+    for option in card["plan"]["options"]:
+        row = report.locator(".rr-compare").filter(has_text=option["name"])
+        expect(row).to_be_visible()
+        expect(row).to_contain_text("₽")
+        expect(row).not_to_contain_text("Уточняется")
 
 
 def test_chat_shopping_lists_materials_from_the_current_estimate(host, tmp_path, monkeypatch):
@@ -154,27 +182,31 @@ def test_chat_shopping_lists_materials_from_the_current_estimate(host, tmp_path,
         incomplete = goods_card(act(client, wallpaper, "product", "paper-leaves"))
 
     page, frame = host
-    goods = frame.locator("#goods")
-    titles = goods.locator(".product-title span")
+    report = frame.locator("#estimate")
+    rows = report.locator('.rr-item[data-kind="material"]')
     page.evaluate("show", original)
-    expect(titles).to_have_text(["Комплект подготовки", "Краска", "Ламинат"])
-    expect(goods).to_contain_text("Учебная смета")
+    expect(frame.locator("#purchases")).to_be_hidden()
+    expect(frame.locator("#goods")).to_be_empty()
+    expect(report.locator("#materials")).to_be_visible()
+    for name in ("Комплект подготовки", "Краска", "Ламинат"):
+        expect(rows.filter(has_text=name)).to_have_count(1)
+    expect(report).to_contain_text("Учебная смета")
     laminate = next(line for line in original["quote"]["lines"]
                     if line["kind"] == "material" and line["category"] == "laminate")
-    expect(goods.locator(".product").filter(has_text="Ламинат")).to_contain_text(f"{laminate['quantity']} уп.")
-    expect(goods).not_to_contain_text("Выбранных товаров пока нет")
+    expect(rows.filter(has_text="Ламинат")).to_contain_text(f"{laminate['quantity']} уп.")
+    expect(report.locator(".rr-row").filter(has_text="Материалы и товары")).to_contain_text("27 800 ₽")
 
     page.evaluate("show", with_oak)
-    expect(titles).to_have_text(["Комплект подготовки", "Краска", "Ламинат Дуб Натур"])
-    expect(goods.locator(".product").filter(has_text="Дуб Натур")).to_contain_text("12 уп.")
-    expect(goods.locator("code")).to_have_count(1)
+    selected = rows.filter(has_text="Ламинат Дуб Натур")
+    expect(selected).to_contain_text("12 уп.")
+    expect(selected.locator("code")).to_have_count(1)
+    expect(selected).to_contain_text("Наличие не проверено")
+    expect(frame.locator("#goods")).to_be_empty()
 
     page.evaluate("show", incomplete)
-    expect(titles).to_have_text(
-        ["Комплект подготовки", "Краска", "Ламинат Дуб Натур", "Обои", "Kleo Extra 35, 240 г"]
-    )
-    expect(goods.locator(".product").filter(has_text="Обои")).to_contain_text("Уточняется")
-    expect(goods.get_by_role("heading")).to_have_text("Материалы и товары · Уточняется")
+    expect(rows.filter(has_text="Обои")).to_contain_text("Уточняется")
+    expect(rows.filter(has_text="Kleo Extra")).to_have_count(1)
+    expect(report.locator(".rr-row").filter(has_text="Материалы и товары")).to_contain_text("Уточняется")
 
 
 def test_chat_plan_links_audit_to_replacements_and_calendar(host, tmp_path, monkeypatch):
@@ -210,6 +242,7 @@ def test_chat_plan_links_audit_to_replacements_and_calendar(host, tmp_path, monk
     expect(frame.locator("#path")).to_be_hidden()
     frame.get_by_text("Технические подробности", exact=True).click()
     expect(frame.locator("#path .step")).to_have_count(8)
+    expect(check.locator(".rr-compare")).to_contain_text("Ламинат · доставка 16 февраля")
     expect(check.get_by_text("Ламинат · доставка", exact=True)).to_be_visible()
     expect(check.get_by_text("16 февраля 2027 г.", exact=True)).to_be_visible()
     expect(check.locator(".rr-picker")).to_have_count(1)
@@ -222,22 +255,42 @@ def test_chat_plan_links_audit_to_replacements_and_calendar(host, tmp_path, monk
     cards.first.get_by_role("button", name="Посмотреть вариант 1").click()
     expect(options.locator(".rr-basket-preview")).to_contain_text("Завершение работ")
     expect(options.get_by_role("button", name="Сохранить новую смету")).to_have_count(0)
+    expect(options).to_contain_text("Сравнение доступно без замены плана")
+    options.get_by_role("button", name="Исправить дату поставки").click()
+    expect(check.get_by_label("Новая дата поставки")).to_be_focused()
     assert not page.evaluate("messages.some(m=>m.method==='ui/message')")
 
     check.get_by_text("Изменить дату поставки", exact=True).click()
     field = check.get_by_label("Новая дата поставки")
     expect(field).to_have_value("2027-02-16")
     field.fill("2027-02-12")
-    check.get_by_role("button", name="Отправить в чат").click()
+    plan = frame.locator("#requestPlan")
+    submit = check.get_by_role("button", name="Отправить в чат")
+    plan.click()
+    expect(submit).to_be_disabled()
+    expect(frame.locator("#requestStatus")).to_contain_text("запрос актуального плана")
+    field.press("Enter")
+    expect(check.get_by_role("status")).to_be_empty()
     page.wait_for_function("messages.some(m=>m.method==='ui/message')")
-    request = page.evaluate("messages.find(m=>m.method==='ui/message')")
+    assert page.evaluate("messages.filter(m=>m.method==='ui/message').length") == 1
+    page.evaluate("send({id:messages.find(m=>m.method==='ui/message').id,result:{isError:true}})")
+    expect(submit).to_be_enabled()
+    expect(plan).to_be_enabled()
+    expect(field).to_have_value("2027-02-12")
+    submit.click()
+    expect(plan).to_be_disabled()
+    expect(field).to_be_disabled()
+    expect(frame.locator("#requestStatus")).to_contain_text("изменение даты поставки")
+    page.wait_for_function("messages.filter(m=>m.method==='ui/message').length===2")
+    request = page.evaluate("messages.filter(m=>m.method==='ui/message').at(-1)")
     assert request["params"]["role"] == "user"
     text = request["params"]["content"][0]["text"]
     assert room["id"] in text and "floor-req" in text and "2027-02-12" in text
     page.evaluate("id=>send({id,result:{isError:true}})", request["id"])
     expect(check.get_by_role("status")).to_contain_text("Отправка не подтверждена.")
     check.get_by_role("button", name="Отправить в чат").click()
-    assert page.evaluate("messages.filter(m=>m.method==='ui/message').length") == 1
+    assert page.evaluate("messages.filter(m=>m.method==='ui/message').length") == 2
+    expect(plan).to_be_enabled()
     page.evaluate("frame.srcdoc=frame.srcdoc")
     page.wait_for_function("messages.filter(m=>m.method==='ui/notifications/initialized').length===2")
     page.evaluate("show", card)
@@ -245,9 +298,32 @@ def test_chat_plan_links_audit_to_replacements_and_calendar(host, tmp_path, monk
     check.get_by_text("Изменить дату поставки", exact=True).click()
     field.fill("2027-02-12")
     check.get_by_role("button", name="Отправить в чат").click()
-    page.wait_for_function("messages.filter(m=>m.method==='ui/message').length===2")
+    page.wait_for_function("messages.filter(m=>m.method==='ui/message').length===3")
     page.evaluate("send({id:messages.filter(m=>m.method==='ui/message').at(-1).id,result:{}})")
     expect(check.get_by_role("status")).to_contain_text("Запрос отправлен.")
+
+
+def test_chat_snapshot_requests_the_latest_plan_only_on_click(host):
+    page, frame = host
+    page.set_viewport_size({"width": 320, "height": 900})
+    page.evaluate("show", VIEW)
+    expect(frame.locator("#snapshot")).to_contain_text("На момент сообщения")
+    expect(frame.locator("#source")).not_to_contain_text("Версия комнаты")
+    assert not page.evaluate("messages.some(m=>m.method==='ui/message')")
+    button = frame.get_by_role("button", name="Запросить план в чате")
+    button.click()
+    expect(button).to_be_disabled()
+    page.wait_for_function("messages.some(m=>m.method==='ui/message')")
+    req = page.evaluate("messages.find(m=>m.method==='ui/message')")
+    text = req["params"]["content"][0]["text"]
+    assert VIEW["id"] in text and "без изменений и пересчёта" in text
+    page.evaluate("id=>send({id,result:{}})", req["id"])
+    expect(frame.locator("#requestStatus")).to_contain_text("Запрос отправлен")
+    expect(frame.locator("#title")).to_have_text(VIEW["name"])
+    page.evaluate("show", {**VIEW, "id": "invalid"})
+    expect(button).to_be_hidden()
+    expect(frame.locator("#requestStatus")).to_contain_text("Попросите в чате")
+    assert page.evaluate("messages.filter(m=>m.method==='ui/message').length") == 1
 
 
 def test_room_in_chat_and_readonly_image(host):
@@ -363,6 +439,41 @@ def test_no_external_or_mismatched_images(host):
     assert not f.locator("#image").get_attribute("src")
 
 
+def test_priced_rooms_excluded_from_combined_purchase(host):
+    page, frame = host
+    rooms = [dict(id=str(i), name="Зал", version=3, total_minor=8119073) for i in range(2)]
+    warning = "На квартиру нужно 4 рул., на распродаже было 2."
+    selected = dict(total_minor=None, grand_total_minor=None, missing=["Зал", "Зал"],
+                    missing_room_ids=["0", "1"], shortages=[warning], known_minor=0,
+                    items=[], schedule={"items": []})
+    page.evaluate("show", dict(view="apartment", rooms=rooms,
+                               portfolio=dict(count=2, warnings=[warning], selected=selected)))
+    report = frame.locator("#apartment")
+    expect(report.locator(".rr-hero")).to_contain_text("Рассчитано комнат · 2 из 2")
+    expect(report.locator(".rr-hero")).to_contain_text(warning)
+    expect(report.locator(".rr-price")).to_have_count(0)
+    expect(report.locator(".rr-row").filter(has_text="Не входит в сумму")).to_have_count(2)
+    report.evaluate("""() => Object.defineProperty(navigator, "clipboard",
+        {value: {writeText: async text => { window.copied = text }}})""")
+
+    def copy():
+        report.get_by_role("button", name="Скопировать сводку").click()
+        return report.evaluate("() => window.copied").replace("\u00a0", " ")
+
+    text = copy()
+    assert text.count("Не входит в сумму") == 2 and text.count(warning) == 1
+    assert "Итого" not in text and "Экономия" not in text
+    rooms[0].update(repair_minor=7100000, furniture_minor=1019073)
+    selected.update(total_minor=15219073, grand_total_minor=16238146, missing=[],
+                    missing_room_ids=[], shortages=[], consolidated_minor=15059073, savings_minor=160000)
+    page.evaluate("show", dict(view="apartment", rooms=rooms,
+                               portfolio=dict(count=2, warnings=[], selected=selected)))
+    text = copy()
+    assert "Ремонт 71 000 ₽ · мебель 10 190,73 ₽" in text
+    assert "При общей закупке без мебели · 150 590,73 ₽" in text
+    assert "Экономия на упаковках · 1 600 ₽" in text
+
+
 def test_apartment_report_does_not_show_previous_room(host):
     page, frame = host
     page.set_viewport_size({"width": 320, "height": 920})
@@ -392,7 +503,9 @@ def test_apartment_report_does_not_show_previous_room(host):
     expect(frame.locator("#project")).to_be_hidden()
     expect(frame.locator("#apartment")).to_contain_text(title)
     expect(frame.locator("#apartment img")).to_have_count(0)
-    expect(frame.locator("#apartment")).to_contain_text("Уточняется")
+    expect(frame.locator("#apartment")).to_contain_text("Рассчитано комнат · 0 из 1")
+    expect(frame.locator("#apartment .rr-price")).to_have_count(0)
+    expect(frame.locator("#apartment")).not_to_contain_text("Уточняется")
     expect(frame.locator("canvas")).to_have_count(0)
     page.evaluate("show", VIEW)
     expect(frame.locator("#apartment")).to_be_hidden()

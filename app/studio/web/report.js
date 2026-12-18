@@ -2,7 +2,7 @@
   "use strict";
   const rub = (n) =>
     Number.isFinite(n)
-      ? (n / 100).toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " ₽"
+      ? (n / 100).toLocaleString("ru-RU", { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 }) + " ₽"
       : "Уточняется";
   const date = (value) =>
     value
@@ -45,6 +45,11 @@
     if (!append) root.replaceChildren();
     return el(root, "div", "", "report");
   }
+  function balance(budget, amount) {
+    if (!Number.isFinite(budget) || !Number.isFinite(amount)) return "";
+    const diff = budget - amount;
+    return (diff < 0 ? "Сверх бюджета на ремонт " : "Остаток на ремонт ") + rub(Math.abs(diff));
+  }
   function header(p, name, total, budget, amount, schedule, showBudget = false) {
     const hero = el(p, "div", "", "hero");
     el(hero, "div", name, "eyebrow");
@@ -52,13 +57,7 @@
     if (showBudget) el(hero, "div", "Бюджет ремонта · " + rub(budget), "end");
     if (Number.isFinite(amount) && Number.isFinite(budget)) {
       const diff = budget - amount;
-      el(
-        hero,
-        "div",
-        (diff < 0 ? "Сверх бюджета на ремонт " : "Остаток на ремонт ") +
-          rub(Math.abs(diff)),
-        "balance",
-      );
+      el(hero, "div", balance(budget, amount), "balance");
       const track = el(hero, "div", "", "track");
       const bar = el(track, "div", "", diff < 0 ? "over" : "under");
       bar.style.width =
@@ -92,18 +91,20 @@
     const inherited = sourceFindings.filter(f => ![
       "BUDGET_EXCEEDED", "DEADLINE_EXCEEDED",
       "LLM_BUDGET_EXCEEDED", "LLM_DEADLINE_CONSTRAINT",
-    ].includes(f.code));
+    ].includes(f.code)).map(f => ({ ...f, inherited: true }));
     const findings = inherited.length
       ? [...result.findings.filter(f => !["BASE_INCOMPLETE", "BASE_FAILED"].includes(f.code)), ...inherited]
       : result.findings;
     const remaining = findings.map(f => ({
       message: (f.room_name ? f.room_name + " · " : "") + f.message,
       blocking: f.severity === "blocking",
+      inherited: f.inherited,
     })).filter(f => !conclusion?.details.includes(f.message));
     if (!conclusion || remaining.length) {
       const section = fold(p, "Проверка сметы и графика", result.status === "failed");
       if (!conclusion) note(section, label);
-      for (const f of remaining) note(section, f.message, f.blocking);
+      for (const f of remaining)
+        note(section, (f.inherited ? "Из исходного плана · " : "") + f.message, f.blocking);
     }
   }
   function calendar(p, s, all = false) {
@@ -118,7 +119,9 @@
           room.room_name + " · позже срока на " + room.delay_days + " дн.",
           true,
         );
-    const d = fold(p, "Календарь бригады · " + s.items.length, true);
+    const partial = all && (!s.finish_at || s.provisional);
+    const d = fold(p, (partial ? "Предварительный календарь" : "Календарь бригады") +
+      " · " + s.items.length, !partial);
     if (s.provisional) note(d, "Предварительно. Уточните даты поставки.");
     if (!s.finish_at && s.known_finish_at)
       note(
@@ -141,73 +144,59 @@
       ? "Смета №" + revision + " · версия комнаты " + room.version
       : "Версия комнаты " + room.version;
   }
+  function deliveryDay(value) {
+    return new Date(value).toLocaleDateString("ru-RU", {
+      timeZone: "UTC", day: "numeric", month: "long", year: "numeric",
+    });
+  }
+  function changeLabel(previous, current, names) {
+    const difference = (a, b) => (a.products || [])
+      .filter(id => !b.products?.includes(id)).map(id => names?.[id] || "Товар");
+    const removed = difference(previous, current);
+    const added = difference(current, previous);
+    if (removed.length && added.length) return removed.join(", ") + " → " + added.join(", ");
+    if (removed.length) return "Убрано из покупок · " + removed.join(", ");
+    if (added.length) return "Добавлено · " + added.join(", ");
+    for (const [key, supply] of Object.entries(supplies)) {
+      const before = previous.delays?.[key], after = current.delays?.[key];
+      if (before && !after) return supply.name + " · восстановлена исходная дата поставки";
+      if (before !== after && after)
+        return supply.name + " · доставка " +
+          (before ? deliveryDay(before) + " → " : "") + deliveryDay(after);
+    }
+    if (previous.budget_minor !== current.budget_minor)
+      return "Бюджет · " + rub(current.budget_minor);
+    if (previous.layout !== current.layout)
+      return current.layout === "diagonal" ? "Диагональная укладка" : "Прямая укладка";
+    if (previous.wallpaper !== current.wallpaper)
+      return current.wallpaper ? "Обои на одной стене" : "Окраска стен";
+    if (previous.brief_version !== current.brief_version) return "Изменены требования";
+    if (previous.concept !== current.concept) return "Изменена концепция";
+    if (previous.wall !== current.wall) return "Изменён цвет стен";
+    return previous.finish_at !== current.finish_at ? "Новый график работ" : "Изменена смета";
+  }
   function compare(p, v) {
     const c = v.comparison;
     if (!c) return;
     const box = el(p, "div", "", "compare");
-    el(
-      box,
-      "b",
-      "Сравнение версий комнаты · v" + c.previous.version + " → v" + c.current.version,
-    );
-    line(
-      box,
-      rub(c.previous.total_minor) + " → " + rub(c.current.total_minor),
-      change(c.delta_minor),
-    );
+    line(box, changeLabel(c.previous, c.current, v.product_names), change(c.delta_minor));
     if (c.previous.finish_at !== c.current.finish_at)
-      note(
-        box,
-        "Срок · " +
-          date(c.previous.finish_at) +
-          " → " +
-          date(c.current.finish_at),
-      );
-    const names = {
-      wall: "стены",
-      layout: "укладка",
-      products: "товары",
-      wallpaper: "обои",
-      budget_minor: "лимит",
-      brief_version: "бриф",
-      concept: "концепция",
-      delays: "поставка",
-    };
-    note(
-      box,
-      c.changed
-        .map((k) => names[k])
-        .filter(Boolean)
-        .join(" · "),
-    );
-    const past = fold(box, "История расчётов");
-    for (const t of [c.current, ...v.timeline]) {
-      line(
-        past,
-        "v" +
-          t.version +
-          " · " +
-          (t.wallpaper ? "Обои" : "Окраска") +
-          " · " +
-          (t.layout === "diagonal" ? "Диагональ" : "Прямая"),
-        rub(t.total_minor),
-        [date(t.finish_at), ...(t.products || [])].join(" · "),
-      );
+      note(box, "Окончание · " + date(c.previous.finish_at) + " → " + date(c.current.finish_at));
+    const past = fold(box, "История изменений комнаты");
+    note(past, "Сравнение расчётов · " + versionLabel(v));
+    const timeline = v.timeline || [];
+    const start = timeline.findIndex(t => t.version === c.previous.version);
+    const entries = [c.current, ...(start < 0 ? [c.previous] : timeline.slice(start))];
+    for (let i = 0; i < entries.length; i++) {
+      const t = entries[i], previous = entries[i + 1];
+      if (previous && i && t.changed?.length === 0) continue;
+      line(past, previous ? changeLabel(previous, t, v.product_names) : "Самая ранняя показанная версия",
+        rub(t.total_minor), date(t.finish_at) + " · версия комнаты " + t.version +
+          (previous && t.total_minor != null && previous.total_minor === t.total_minor ? " · цена та же" : ""));
     }
   }
-  function exportText(root, heading) {
-    const clone = root.cloneNode(true);
-    clone.querySelectorAll("button,form,.rr-picker").forEach((e) => e.remove());
-    const text =
-      heading +
-      "\n" +
-      [
-        ...clone.querySelectorAll(
-          ".rr-price,.rr-balance,.rr-end,.rr-row,.rr-task,.rr-warn,summary",
-        ),
-      ]
-        .map((e) => [...e.childNodes].map((n) => n.textContent).join(" · "))
-        .join("\n");
+  function exportText(root, lines) {
+    const text = lines.filter(Boolean).join("\n");
     const b = el(root, "button", "Скопировать сводку");
     b.type = "button";
     b.onclick = async () => {
@@ -238,7 +227,7 @@
     const input = el(form, "input");
     input.type = "date";
     input.required = true;
-    input.setAttribute("aria-label", "Новая дата поставки");
+    input.setAttribute("aria-label", Object.keys(dates).length ? "Новая дата поставки" : "Дата задержанной поставки");
     const showDate = () => { input.value = dates[select.value] || ""; };
     select.onchange = showDate;
     showDate();
@@ -246,6 +235,7 @@
     button.type = "button";
     const status = note(p, "");
     status.setAttribute("role", "status");
+    form.oninput = () => { status.textContent = ""; };
     form.onsubmit = (e) => {
       e.preventDefault();
       button.click();
@@ -256,12 +246,12 @@
         status.textContent = "Укажите новую дату поставки.";
         return;
       }
-      button.disabled = true;
+      button.disabled = input.disabled = select.disabled = true;
       status.textContent = "";
       try {
         status.textContent = await submit({ target: select.value, text: input.value }) || "";
       } finally {
-        button.disabled = false;
+        button.disabled = input.disabled = select.disabled = false;
       }
     };
     return key => {
@@ -285,9 +275,7 @@
       const supply = supplies[key];
       const replaced = v.quote?.lines.some(item =>
         item.kind === "material" && item.product_id && item.category === supply.category);
-      const day = new Date(dates[key]).toLocaleDateString("ru-RU", {
-        timeZone: "UTC", day: "numeric", month: "long", year: "numeric",
-      });
+      const day = deliveryDay(dates[key]);
       const row = line(calendar, supply.name + " · доставка", day, replaced
         ? "Дата исходного товара. Поставка замены требует подтверждения." : "");
       if (canEdit) {
@@ -310,6 +298,59 @@
       note(calendar, "Если поставка задержится, укажите в чате материал и новую дату.");
     return canEdit ? openDate : undefined;
   }
+  const units = new Map([
+    ["упаковка", "уп."], ["банка", "бан."], ["рулон", "рул."], ["пачка", "пач."],
+  ]);
+  const unit = value => units.get(value) ?? value;
+  function itemQuantity(item) {
+    const n = item.quantity;
+    if (n == null || item.kind === "delivery") return "";
+    if (item.unit !== "мин" || !Number.isInteger(n) || n < 60)
+      return [n, unit(item.unit)].join(" ");
+    return Math.floor(n / 60) + " ч" + (n % 60 ? " " + n % 60 + " мин" : "");
+  }
+  function estimateLines(parent, q, allowLinks, seller) {
+    const teaching = "Учебная смета";
+    if (q.lines.some(x => x.source === teaching))
+      note(parent, "В смете есть учебные цены. Раскройте строку для подробностей.");
+    const groups = [
+      ["Материалы", "material"], ["Работы", "labor"],
+      ["Мебель сверх сметы", "furniture"], ["Прочее", "other"], ["Доставка и резерв", "delivery"],
+    ];
+    const byKind = new Map(groups.map(([, kind]) => [kind, []]));
+    for (const x of q.lines) (byKind.get(x.kind) || byKind.get("other")).push(x);
+    for (const [label, kind] of groups) {
+      const items = byKind.get(kind);
+      if (!items.length && kind !== "delivery") continue;
+      const heading = el(parent, "h3", label, "group-label");
+      if (seller && kind === "material") {
+        heading.id = "materials";
+        heading.tabIndex = -1;
+      }
+      for (const item of items) {
+        const d = el(parent, "details", "", "item");
+        d.dataset.kind = kind;
+        const summary = el(d, "summary");
+        el(summary, "span", [item.name, itemQuantity(item)].filter(Boolean).join(" · "));
+        el(summary, "b", rub(item.amount_minor));
+        d.open = item.amount_minor == null;
+        const checked = item.checked_on && "Цена на " + item.checked_on.split("-").reverse().join(".") +
+          " · Наличие не проверено";
+        const price = Number.isFinite(item.price_minor) ? rub(item.price_minor) + " за ед." : "";
+        const source = [item.source, item.sku, price, checked]
+          .filter(Boolean).join(" · ");
+        if (source) note(d, source);
+        if (item.note) note(d, item.note);
+        if (seller) seller(d, item.product_id, item.url);
+        if (allowLinks && /^https:\/\//.test(item.url)) {
+          const link = el(d, "a", "У продавца ↗");
+          link.href = item.url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+        }
+      }
+    }
+  }
   function preview(p, v) {
     if (!v.plan?.preview?.length) {
       note(
@@ -319,15 +360,17 @@
       );
       return;
     }
-    el(p, "h3", "Две концепции · базовые цены");
+    const selected = v.plan.preview.some(t => t.with_finish);
+    el(p, "h3", selected ? "Две концепции · с выбранными товарами" : "Две концепции · базовые цены");
     for (const o of v.plan.options) {
       const a = v.plan.preview.find((t) => t.concept_id === o.id);
       const x = el(p, "div", "", "compare");
       for (const color of o.colors || [])
         if (/^#[0-9a-f]{6}$/i.test(color))
           el(x, "span", "", "dot").style.backgroundColor = color;
-      line(x, o.name, rub(a?.total_minor), date(a?.finish_at));
+      line(x, o.name, rub(a?.total_minor), (a?.provisional ? "Прогноз · " : "") + date(a?.finish_at));
       note(x, o.description);
+      if (a?.status === "incomplete") note(x, "Не хватает данных для полной сметы.", true);
       if (a?.budget_gap_minor > 0)
         note(x, "Превышение на " + rub(a.budget_gap_minor), true);
     }
@@ -355,17 +398,21 @@
     }
     line(root, "Завершение работ", date(option.finish_at), "Было " + date(v.schedule_view?.finish_at));
   }
-  function basketCards(root, v, data, saveBasket, lateDeliveries) {
+  function basketCards(root, v, data, saveBasket, lateDeliveries, editDate) {
     root.replaceChildren();
     if (data.message) return note(root, data.message, true);
-    const replacements = lateDeliveries && data.alternatives.filter(option =>
-      Object.hasOwn(lateDeliveries, option.changed_requirements?.[0])
+    const replacements = lateDeliveries && [
+      ...data.alternatives,
+      ...data.baskets.filter(option => option.changes.length > 1),
+    ].filter(option =>
+      option.changed_requirements?.every(key => Object.hasOwn(lateDeliveries, key))
         && option.finish_at < v.schedule_view.finish_at);
     el(root, "b", "Текущая смета · " + rub(v.quote.grand_total_minor) +
       " · окончание " + date(v.schedule_view?.finish_at));
     if (data.pinned.length)
       note(root, "Сохраняем ваш выбор · " + data.pinned.join(", ") +
         ". Доставка из магазинов и даты требуют уточнения.");
+    if (data.save_blocked) note(root, data.save_blocked, true);
     if (replacements && !replacements.length)
       return note(root, "Среди проверенных замен нет варианта с более ранним окончанием.");
     if (!replacements && !data.baskets.length)
@@ -373,7 +420,6 @@
     if (!replacements && ![...data.baskets, ...data.alternatives]
       .some(option => option.total_minor < v.quote.grand_total_minor))
       note(root, "Среди проверенных вариантов нет более дешёвого.");
-    if (saveBasket && data.save_blocked) note(root, data.save_blocked, true);
     note(root, "В карточках показаны только заменяемые товары. Сумма за весь ремонт включает материалы, работы, доставку и резерв" +
       (v.quote.furniture_minor ? ", а также выбранную мебель" : "") + ". Цены учебные.");
     const controls = el(root, "div", "", "inputs");
@@ -387,20 +433,21 @@
       preview.replaceChildren();
       for (const b of controls.children)
         b.setAttribute("aria-pressed", String(single));
-      const top = replacements || (single
-        ? [...data.baskets.filter(option => option.changes.length === 1), ...otherOptions]
-        : data.baskets);
-      const other = [];
-      const shown = [];
+      const options = replacements || [...data.baskets, ...otherOptions]
+        .filter(option => !single || option.changes.length === 1);
+      const other = [], shown = [];
       const comparisons = new Set();
-      for (const option of top) {
-        const comparison = JSON.stringify([option.total_minor, option.repair_minor,
-          option.finish_at, option.provisional, option.delay_days]);
-        if (comparisons.has(comparison)) other.push(option);
+      // Preserve the server's deadline/price ranking and keep similar offers accessible.
+      for (const option of options) {
+        const comparison = JSON.stringify([
+          option.finish_at, option.provisional, option.delay_days,
+          option.changes.map(item => [item.name, item.quantity, item.supplier]),
+        ]);
+        if (comparisons.has(comparison) || (!single && !replacements && shown.length >= 3))
+          other.push(option);
         else shown.push(option);
         comparisons.add(comparison);
       }
-      if (!replacements && !single) other.push(...otherOptions);
       let index = 0;
       function showCard(grid, option) {
         const card = el(grid, "article", "", "basket");
@@ -442,6 +489,11 @@
                 "При сохранении пересчитаем график и повторим проверку с моделью. Предыдущая смета останется в истории.",
               );
             const actions = el(preview, "div", "", "inputs");
+            if (lateDeliveries && editDate) {
+              const edit = el(actions, "button", "Исправить дату поставки");
+              edit.type = "button";
+              edit.onclick = () => editDate(option.changed_requirements[0]);
+            }
             if (canSave) {
               const save = el(actions, "button", "Сохранить новую смету", "save-basket");
               save.type = "button";
@@ -484,7 +536,7 @@
     note(coverage, "Проверено " + data.checked + " из " + data.combinations + " сочетаний." +
       (data.incomplete ? " Пропущено из-за неполных данных — " + data.incomplete + "." : ""));
   }
-  function basketPicker(p, v, load, saveBasket) {
+  function basketPicker(p, v, load, saveBasket, editDate) {
     if (!v.quote || v.quote.partial || (!load && !v.basket_options)) return;
     const section = fold(p, "Сравнить корзины");
     section.className = "rr-picker";
@@ -497,7 +549,7 @@
       try {
         const data = v.basket_options || await load();
         if (section.isConnected) {
-          basketCards(content, v, data, lateDeliveries ? null : saveBasket, lateDeliveries);
+          basketCards(content, v, data, lateDeliveries ? null : saveBasket, lateDeliveries, editDate);
           if (lateDeliveries) {
             const all = el(content, "button", "Все варианты корзин");
             all.type = "button";
@@ -522,26 +574,26 @@
       section.querySelector("summary").focus();
     };
   }
-  function room(root, v, { act, loadBaskets, saveBasket, editDelivery, purchases } = {}) {
+  function room(root, v, { act, loadBaskets, saveBasket, editDelivery, seller, exportActions } = {}) {
     const p = start(root),
       q = v.quote;
     if (!q) {
       audit(p, v.studio_audit, v.studio_conclusion, v.plan?.findings);
       if (v.limits) note(p, v.limits, true);
-      else preview(p, v);
-      if (purchases) p.append(purchases);
+      if (!v.limits || v.plan?.preview?.length) preview(p, v);
       return;
     }
     const title = v.name + " · " + versionLabel(v);
     header(
       p,
-      title,
+      v.name,
       q.grand_total_minor,
       v.budget_minor,
       q.total_minor,
       v.schedule_view,
-      Boolean(purchases),
+      Boolean(seller),
     );
+    el(p.querySelector(".rr-hero"), "div", versionLabel(v), "end");
     if (q.partial) {
       note(
         p,
@@ -561,7 +613,17 @@
     audit(p, v.studio_audit, v.studio_conclusion, v.plan?.findings, box => {
       const late = v.studio_conclusion?.late_deliveries;
       const key = Object.keys(late || {}).find(id => Object.hasOwn(supplies, id));
-      if (!key) return;
+      if (!key) {
+        if (v.schedule_view?.rooms?.some(room => room.delay_days > 0) && v.schedule_view.items?.length) {
+          const show = el(box, "button", "Открыть календарь");
+          show.type = "button";
+          show.onclick = () => {
+            crew.open = true;
+            crew.querySelector("summary").focus();
+          };
+        }
+        return;
+      }
       const actions = el(box, "div", "", "inputs");
       if (!q.partial && (loadBaskets || v.basket_options)) {
         const replace = el(actions, "button", "Найти замену");
@@ -574,7 +636,6 @@
         changeDate.onclick = () => openDate(key);
       }
     });
-    if (purchases) p.append(purchases);
     if (!v.studio_audit && v.plan?.audit !== "passed")
       note(
         p,
@@ -591,32 +652,19 @@
           q.paint_m2 +
           " м².",
       );
-    for (const x of q.lines) {
-      const row = line(
-        d,
-        x.name,
-        rub(x.amount_minor),
-        [
-          x.quantity == null ? "" : [x.quantity, x.unit].join(" "),
-          x.sku,
-          x.checked_on,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      );
-      if (x.note) note(row.firstChild, x.note);
-      if (x.url && /^https:\/\//.test(x.url) && act) {
-        const link = el(row.firstChild, "a", "У продавца ↗");
-        link.href = x.url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-      } else if (x.source) note(row.firstChild, x.source);
+    estimateLines(d, q, act, seller);
+    if (seller) {
+      const goods = q.lines.filter(item => ["material", "furniture"].includes(item.kind));
+      const total = goods.every(item => Number.isFinite(item.amount_minor))
+        ? goods.reduce((sum, item) => sum + item.amount_minor, 0) : null;
+      line(d, "Материалы и товары", rub(total));
     }
     line(d, "Резерв " + q.reserve_percent + "%", rub(q.reserve_minor));
     line(d, "Ремонт с резервом", rub(q.total_minor));
     if (q.delta_minor) line(d, "К исходному плану", change(q.delta_minor));
     for (const w of q.warnings) note(d, w);
-    openBaskets = basketPicker(p, v, loadBaskets, saveBasket);
+    openBaskets = basketPicker(p, v, loadBaskets, saveBasket,
+      act || editDelivery ? key => openDate(key) : null);
     compare(p, v);
     for (const review of v.plan?.feedback || []) {
       const log = fold(p, "Исправления исходного плана · корзина " + review.basket);
@@ -630,57 +678,108 @@
     }
     const crew = calendar(p, v.schedule_view) || fold(p, "Поставки");
     openDate = deliveries(crew, v, { act, editDelivery });
-    exportText(p, title);
+    exportText(exportActions || p, [
+      title,
+      q.partial ? "Известная часть · " + rub(q.known_minor) + ". Есть позиции без цены."
+        : "Итого · " + rub(q.grand_total_minor),
+      "Бюджет ремонта · " + rub(v.budget_minor),
+      balance(v.budget_minor, q.total_minor),
+      q.furniture_minor && q.total_minor != null && "Ремонт с резервом · " + rub(q.total_minor),
+      q.furniture_minor && "Мебель · " + rub(q.furniture_minor),
+      "Окончание · " + date(v.schedule_view?.finish_at) +
+        (v.schedule_view?.provisional ? " · прогноз" : ""),
+      v.studio_conclusion?.title,
+      ...(v.studio_conclusion?.details || []),
+      ...q.warnings,
+    ]);
   }
-  function apartment(root, v, append = false) {
-    const p = start(root, append),
-      f = v.portfolio;
+  function apartment(root, v, openRoom) {
+    const p = start(root, Boolean(openRoom)), f = v.portfolio;
     if (!f) {
-      note(p, "Здесь появятся комнаты после первого расчёта.");
+      note(p, "Создайте первую комнату, чтобы увидеть расчёт квартиры.");
       return;
     }
     const q = f.selected;
-    if (!append)
-      header(
-        p,
-        "Вся квартира · комнат " + f.count,
-        q.grand_total_minor,
-        f.budget_minor,
-        q.total_minor,
-        q.schedule,
-      );
+    const partial = q.missing.length > 0;
+    const rooms = v.rooms.map(r => {
+      const priced = Number.isFinite(r.total_minor);
+      const missing = q.missing_room_ids?.includes(r.id) ?? q.missing.includes(r.name);
+      const amount = !priced ? "Нет полной сметы" : r.furniture_minor
+        ? "Ремонт " + rub(r.repair_minor) + " · мебель " + rub(r.furniture_minor)
+        : rub(r.total_minor);
+      return { ...r, missing, priced, amount: amount + (missing && priced ? " · Не входит в сумму" : "") };
+    });
+    const shortages = q.shortages || [];
+    const ready = rooms.filter(r => r.priced).length;
+    const progress = "Рассчитано комнат · " + ready + " из " + f.count;
+    const subtotal = partial && rooms.some(r => !r.missing && r.priced);
+    const reason = shortages.length
+      ? "Для общей закупки не хватает товара. Уточните остаток или выберите замену."
+      : partial ? "Для общего итога завершите расчёт остальных комнат." : "";
+    if (partial) {
+      const hero = el(p, "div", "", "hero");
+      el(hero, "b", progress);
+      note(hero, reason, true);
+      for (const warning of shortages) el(hero, "div", warning, "end");
+      if (subtotal) {
+        el(hero, "div", rub(q.known_minor), "price");
+        el(hero, "div", "Включено в сумму ремонта без мебели", "end");
+      }
+    } else {
+      header(p, "Вся квартира · комнат " + f.count, q.grand_total_minor,
+        f.budget_minor, q.total_minor, q.schedule);
+    }
+    for (const r of rooms) {
+      const row = el(p, "div", "", "row");
+      if (openRoom) {
+        row.classList.add("room-line");
+        const action = !r.missing ? "" : !r.priced ? "Рассчитать · " : "Проверить · ";
+        const link = el(row, "button", action + r.name);
+        link.type = "button";
+        link.onclick = () => openRoom(r.id);
+      } else {
+        el(row, "div", r.name);
+      }
+      el(row, "b", r.amount);
+    }
     audit(p, q.audit, q.audit_conclusion);
-    if (q.missing.length)
-      note(
-        p,
-        "Нет расчёта · " +
-          q.missing.join(", ") +
-          ". Известно по ремонту " +
-          rub(q.known_minor),
-        true,
-      );
-    for (const r of v.rooms)
-      line(p, r.name, rub(r.total_minor), "Версия " + r.version);
-    line(p, "Ремонт отдельно по комнатам", rub(q.total_minor));
-    line(
-      p,
-      "При общей закупке",
-      rub(q.consolidated_minor),
-      "Без мебели. Доставки и резерв сохранены.",
-    );
-    if (q.savings_minor) line(p, "Экономия на упаковках", rub(q.savings_minor));
-    const d = fold(p, "Общая закупка · " + q.items.length, true);
+    if (!partial) {
+      line(p, "Ремонт отдельно по комнатам", rub(q.total_minor));
+      line(p, "При общей закупке", rub(q.consolidated_minor),
+        "Без мебели. Доставки и резерв сохранены.");
+      if (q.savings_minor) line(p, "Экономия на упаковках", rub(q.savings_minor));
+    }
+    const d = q.items.length && fold(p,
+      (partial ? "Предварительная закупка" : "Общая закупка") + " · " + q.items.length, !partial);
     for (const x of q.items)
       line(
         d,
-        x.name + " × " + x.quantity + " " + x.unit,
+        x.name + " × " + x.quantity + " " + unit(x.unit),
         rub(x.amount_minor),
         x.rooms.join(" · ") +
           (x.savings_minor ? " · вместо " + x.separate_quantity + " уп." : ""),
       );
-    for (const w of f.warnings) note(p, w);
+    const details = f.warnings.filter(w => !shortages.includes(w));
+    if (details.length) {
+      const assumptions = fold(p, "Условия расчёта квартиры");
+      for (const w of details) note(assumptions, w);
+    }
     calendar(p, q.schedule, true);
-    exportText(p, "Вся квартира");
+    exportText(p, [
+      "Вся квартира",
+      partial ? progress : "Итого · " + rub(q.grand_total_minor),
+      reason,
+      ...shortages,
+      subtotal && "Включено в сумму ремонта без мебели · " + rub(q.known_minor),
+      ...rooms.map(r => r.name + " · " + r.amount),
+      !partial && q.grand_total_minor !== q.total_minor && "Ремонт отдельно по комнатам · " + rub(q.total_minor),
+      !partial && "При общей закупке без мебели · " + rub(q.consolidated_minor),
+      !partial && q.savings_minor && "Экономия на упаковках · " + rub(q.savings_minor),
+      q.schedule?.finish_at && "Окончание · " + date(q.schedule.finish_at) +
+        (q.schedule.provisional ? " · прогноз" : ""),
+      q.audit_conclusion?.title,
+      ...(q.audit_conclusion?.details || []),
+    ]);
   }
-  window.StudioReport = { room, apartment, versionLabel };
+  window.StudioReport = { room, apartment, versionLabel, rub, unit };
 })();
