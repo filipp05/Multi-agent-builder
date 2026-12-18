@@ -126,20 +126,7 @@ async function load() {
       const root = $("flat");
       root.replaceChildren();
       add(root, "h1", "Моя квартира");
-      add(root, "h2", money(f.portfolio?.selected?.grand_total_minor));
-      window.StudioReport.apartment(root, f, true);
-      if (f.missing.length)
-        note(
-          root,
-          "Ещё нет суммы для комнат — " + f.missing.join(", "),
-          "warn",
-        );
-      if (!f.rooms.length) note(root, "Создайте первую комнату");
-      for (const item of f.rooms) {
-        const x = add(root, "div", "", "card pad line room-line");
-        button(x, item.name, () => (location.hash = item.id));
-        add(x, "span", money(item.total_minor));
-      }
+      window.StudioReport.apartment(root, f, id => (location.hash = id));
       return;
     }
     if (!id || id === "new") {
@@ -278,8 +265,7 @@ function photoControls(panel, r) {
     }
   }
   if (pending) return note(panel, "Дизайнер готовит изображение…");
-  if (!r.images_available)
-    return note(panel, "Для генерации фото нужен ключ Gemini на сервере.");
+  if (!r.images_available) return;
   if (fit && !fit.fits) return;
   if (active(r)) return note(panel, "Примерка станет доступна после расчёта.");
   const extra = box(panel, "Примерить товар по фото", !!selectedFile || photoLoading);
@@ -336,27 +322,21 @@ function media(r) {
   const tabs = $("tabs");
   tabs.replaceChildren();
   const img = r.render?.state === "ready" ? r.render.id : r.previous_image;
-  for (const t of ["3D", "Фото", "Товары"]) {
-    button(
-      tabs,
-      t,
-      () => {
-        if (t === "Товары") $("shop").scrollIntoView();
-        else {
-          tab = t;
-          media(r);
-        }
-      },
-      tab === t ? "on" : "",
-    );
+  for (const mode of ["3D", "Фото"]) {
+    const view = button(tabs, mode === "3D" ? mode : "Иллюстрация", () => {
+      tab = mode;
+      media(r);
+    }, tab === mode ? "on" : "");
+    view.setAttribute("aria-pressed", String(tab === mode));
   }
-  const key = JSON.stringify([r.id, r.scene, tab, img, r.render?.state]);
+  const key = JSON.stringify([r.id, r.scene, tab, img, r.render?.state, r.images_available]);
   if (stageKey !== key) {
     stageKey = key;
     scene?.dispose();
     scene = null;
     const stage = $("stage");
     stage.replaceChildren();
+    stage.classList.toggle("compact", !r.scene || (tab === "Фото" && !img));
     if (!r.scene)
       note(
         stage,
@@ -372,7 +352,9 @@ function media(r) {
         stage,
         r.render?.state === "pending"
           ? "Готовим визуализацию. Можно переключиться на 3D."
-          : "Сначала выберите ракурс в 3D и запросите иллюстрацию.",
+          : r.images_available
+            ? "Иллюстрация по описанию комнаты. Для нужного ракурса запустите создание из 3D."
+            : "Создание иллюстраций сейчас недоступно. Комнату можно посмотреть в 3D.",
       );
   }
   const panel = $("visual");
@@ -400,15 +382,23 @@ function media(r) {
       (s.layout === "straight" ? "Прямая" : "Диагональная") +
       " укладка",
   );
+  if (r.shopping) {
+    const link = button(panel, "Товары", () => {
+      $("shop").focus({ preventScroll: true });
+      $("shop").scrollIntoView();
+    }, "catalog-link");
+    link.setAttribute("aria-label", "Товары");
+    link.setAttribute("aria-controls", "shop");
+  }
   note(panel, s.description);
   note(
     panel,
     tab === "Фото" && img && r.render?.state !== "ready"
-      ? "Фото предыдущей версии. Для новой отделки запустите генерацию."
+      ? "Иллюстрация предыдущей версии. Для новой отделки запустите генерацию."
       : "Мебель условная. Точное положение окон и дверей не задано.",
   );
   photoControls(panel, r);
-  add(h, "small", "Версии интерьера · " + r.versions.length);
+  add(h, "small", "История оформления");
   for (const v of r.versions) {
     const selected = v.revision === r.active_revision;
     const b = button(
@@ -419,27 +409,48 @@ function media(r) {
     );
     b.disabled = selected;
     if (selected) b.setAttribute("aria-current", "true");
-    add(b, "span", "v" + v.revision + " · " + v.note);
+    add(b, "span", v.note);
     if (v.detail) add(b, "small", v.detail);
-    b.title = [v.note, v.detail].filter(Boolean).join(" · ");
+    b.title = ["Версия оформления " + v.revision, v.note, v.detail].filter(Boolean).join(" · ");
   }
+}
+function confirmSummary(root, r) {
+  const values = Object.fromEntries(r.review.map(row => [row.field, row]));
+  const show = key => values[key]?.display_value;
+  if (!r.scope) line(root, "Работы", "Подготовка, окраска стен и ламинат");
+  const size = ["length", "width", "height"].map(k => show("room." + k + "_m"));
+  if (size.every(Boolean)) line(root, "Размеры", size.join(" × "));
+  line(root, "Бюджет", show("budget_minor"));
+  line(root, "Сроки", show("start_date") + " — " + show("deadline"));
+  const days = values["calendar.work_weekdays"];
+  const hours = values["calendar.hours_per_day"];
+  if (days && hours) {
+    const proposed = r.review.some(x => x.field.startsWith("calendar.") && x.proposed);
+    line(root, proposed ? "Предлагаемый график" : "График бригады",
+      days.display_value.split(" — ")[0] + " · " + hours.value + " ч/день");
+  }
+  for (const warning of r.warnings || []) note(root, warning, "warn");
+  for (const row of r.review)
+    if (row.conflicted || (["excluded_work", "hard_preferences"].includes(row.field) && row.value?.length))
+      note(root, row.label + " · " + row.display_value, "warn");
 }
 function controls(r, previous) {
   const root = $("flow");
   root.replaceChildren();
   const p = r.plan;
-  const title = add(root, "h2", "Прораб");
+  const choosing = p?.status === "choosing";
+  root.classList.toggle("choosing", choosing);
+  add(root, "h2", choosing ? "Варианты ремонта" : "Прораб");
   note(root, r.scope, "warn");
   note(root, r.error?.message || p?.error, "warn");
-  const details = box(
-    root,
-    "Требования · " + r.label,
-    r.status === "ready_to_confirm",
-  );
+  const confirming = r.status === "ready_to_confirm";
+  root.classList.toggle("confirming", confirming);
+  if (confirming) confirmSummary(root, r);
+  const details = box(root, confirming ? "Все требования и график" : "Требования");
   for (const row of r.review) line(details, row.label, row.display_value);
   for (const x of r.changes)
     note(
-      details,
+      confirming ? root : details,
       x.label + " · " + x.before_display + " → " + x.after_display,
       "good",
     );
@@ -451,8 +462,7 @@ function controls(r, previous) {
     note(root, q?.message);
     if (q?.field_path === "correction")
       note(root, "Внесите исправление через «Изменить требования».");
-  } else if (r.status === "ready_to_confirm") {
-    note(root, "Проверьте данные, в том числе календарь и объём работ.");
+  } else if (confirming) {
     button(root, "Подтвердить требования", () => act("confirm"), "primary");
   } else if (["failed", "cancelled", "interrupted"].includes(r.status))
     button(root, "Повторить бриф", () => act("retry"));
@@ -468,17 +478,23 @@ function controls(r, previous) {
       );
     } else {
       if (r.limits) note(root, r.limits, "warn");
+      const chosen = p.concept && r.quote;
+      const panel = chosen ? box(root, "Сменить вариант") : root;
+      const common = p.options[0]?.description;
+      const sameDescription = p.options.every(o => o.description === common);
+      if (sameDescription) note(panel, common);
       for (const option of p.options) {
+        if (chosen && p.concept === option.id) continue;
         const preview = p.preview.find((x) => x.concept_id === option.id);
-        const row = add(root, "div", "", "card pad room-line");
+        const row = add(panel, "div", "", "card pad room-line");
         add(
           row,
           "h3",
           option.name +
             " · " +
-            (option.id === "calm" ? "Прямая" : "Диагональная"),
+            (option.id === "calm" ? "Прямая укладка" : "Диагональная укладка"),
         );
-        note(row, option.description);
+        if (!sameDescription) note(row, option.description);
         if (preview?.total_minor) {
           line(row, money(preview.total_minor), date(preview.finish_at));
           if (preview.budget_gap_minor)
@@ -492,7 +508,7 @@ function controls(r, previous) {
         if (p.concept !== option.id || (p.total_minor && !r.quote))
           button(
             row,
-            preview?.choices ? "Выбрать эту корзину" : "Рассчитать вариант",
+            choosing ? "Выбрать вариант" : "Рассчитать вариант",
             () => act("choose", { target: option.id }),
           );
         else add(row, "small", "Текущая укладка");
@@ -526,7 +542,8 @@ function controls(r, previous) {
     r.questions[0]?.field_path !== "correction"
   )
     choice("answer", "Ответить на вопрос");
-  if (r.scene) choice("style", "Изменить интерьер");
+  if (r.scene && !confirming) choice("style", "Изменить интерьер");
+  $("send").classList.toggle("primary", !confirming);
   choice("edit", "Изменить требования");
   if (
     keepMode &&
@@ -542,15 +559,16 @@ function controls(r, previous) {
           : "Сделай стены светлее, оставь пол";
   };
   mode.onchange();
-  $("chat").hidden = active(r);
+  $("chat").hidden = active(r) || choosing;
 }
 function report(r) {
   const root = $("results");
   root.replaceChildren();
   const p = r.plan;
   if (!p) return;
-  add(root, "h2", "Ход расчёта");
-  const stages = add(root, "div", "", "row");
+  const progress = p.total_minor == null ? root : box(root, "Технические подробности");
+  add(progress, "h2", "Ход расчёта");
+  const stages = add(progress, "div", "", "row");
   [
     "Бриф",
     "Дизайнер",
@@ -568,11 +586,13 @@ function report(r) {
       p.steps[i] ? "pill" : "pill wait",
     ),
   );
-  if (!p.total_minor) return;
-  window.StudioDocs.actions(root, r);
+  if (p.total_minor == null) return;
+  const exportActions = r.quote ? add(box(root, "Экспорт"), "div", "", "row") : null;
+  if (exportActions) window.StudioDocs.actions(exportActions, r);
   const details = add(root, "div");
   window.StudioReport.room(details, r, {
     act,
+    exportActions,
     loadBaskets: () => request(
       "/rooms/" + r.id + "/baskets?" +
         new URLSearchParams({ version: r.version, run: p.run }),
@@ -583,8 +603,7 @@ function report(r) {
     },
   });
 
-  const base = add(root, "details");
-  add(base, "summary", "Исходный расчёт и контроль");
+  const base = box(root, "Сравнить с исходным");
   const grid = add(base, "div", "", "grid");
   const a = add(grid, "div", "", "card pad");
   add(a, "h3", "Расчёт под окраску · учебные цены");
@@ -630,7 +649,8 @@ function report(r) {
       }[p.audit],
   );
   for (const x of p.findings) note(c, x.message);
-  button(root, "Скачать сводку JSON", () => {
+  root.append(progress);
+  button(progress, "Скачать сводку JSON", () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
       new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }),
@@ -725,6 +745,7 @@ function catalog(r, removed) {
   const root = $("shop");
   root.replaceChildren();
   if (!r.shopping) return;
+  root.tabIndex = -1;
   add(root, "h2", "Товары из магазинов");
   note(
     root,
@@ -797,7 +818,7 @@ function basketStatus(data) {
   if (active(data)) {
     banner.textContent = "Пересчитываем смету и график. Затем проверим новый план.";
   } else if (data.quote?.grand_total_minor != null) {
-    add(banner, "strong", "Смета №" + plan.revision + " сохранена");
+    add(banner, "strong", "Новая смета сохранена");
     add(banner, "div", money(previous.total_minor) + " → " +
       money(data.quote.grand_total_minor) + " · Окончание работ " + date(data.schedule_view?.finish_at));
     if (plan.audit !== "passed")
@@ -825,7 +846,7 @@ function render(data, removed) {
       audit: "Проверяем календарь",
       completed: "Расчёт готов",
       constraints_unresolved: "Есть замечания",
-      choosing: "Выберите концепцию",
+      choosing: "Выберите вариант",
     }[data.plan?.status] || data.label;
   const amount = $("amount");
   amount.replaceChildren();
@@ -853,6 +874,7 @@ function render(data, removed) {
 $("new").onclick = () => {
   location.hash = "new";
   $("create").reset();
+  $("dimensions").open = $("import").open = false;
   $("extracted").replaceChildren();
 };
 $("example").onclick = () => {
@@ -873,7 +895,12 @@ $("example").onclick = () => {
     kind: "living",
   }))
     f.namedItem(k).value = v;
+  $("dimensions").open = true;
 };
+$("create").addEventListener("invalid", (event) => {
+  const section = event.target.closest("details");
+  if (section) section.open = true;
+}, true);
 $("create").onsubmit = async (e) => {
   e.preventDefault();
   if (busy) return;
@@ -886,7 +913,7 @@ $("create").onsubmit = async (e) => {
   btn.disabled = true;
   try {
     const r = await request("/rooms", {
-      name,
+      name: name.trim() || e.target.elements.kind.selectedOptions[0].textContent,
       kind,
       action_id: uid(),
       brief: { text: brief, fields },

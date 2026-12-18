@@ -21,78 +21,52 @@
     <main>
       <section id="welcome" hidden>
         <div class="intro">
-          <small>СТУДИЯ ИНТЕРЬЕРА</small>
           <h1>С чего начнём ремонт?</h1>
-          <p>
-            Опишите комнату своими словами. Мы уточним размеры, сравним два
-            варианта и покажем, сколько останется от бюджета.
-          </p>
-          <button id="example">Заполнить пример гостиной</button>
+          <p>Опишите комнату. Уточним детали и сравним два варианта ремонта.</p>
         </div>
         <form id="create">
-          <details class="wide" id="import">
-            <summary>Есть обмер или две сметы? Загрузить документы</summary>
-            <p>
-              Один обмер или 2–3 сметы в PDF с текстом до 10 страниц и 750 КБ
-              каждый. Данные разбираются на сервере без передачи PDF в модель.
-              Удалите персональные данные.
-            </p>
-            <input id="files" type="file" accept="application/pdf" multiple />
-            <textarea
-              id="measures"
-              placeholder="Или вставьте обмер. Например, длина 5 м, ширина 4 м, высота 2,7 м, проёмы 3 м²"
+          <label class="wide"
+            >Что хочется изменить?<textarea
+              name="brief"
+              rows="3"
+              required
+              maxlength="3000"
             ></textarea>
-            <button type="button" id="extract">Разобрать</button>
-            <div id="extracted" aria-live="polite"></div>
-          </details>
+          </label>
           <label
             >Название<input
               name="name"
-              required
               maxlength="80"
-              placeholder="Например, гостиная"
+              placeholder="Необязательно"
           /></label>
           <label
-            >Комната<select name="kind">
+            >Тип комнаты<select name="kind">
               <option value="living">Гостиная</option>
               <option value="bedroom">Спальня</option>
             </select></label
           >
-          <label class="wide"
-            >Что хочется изменить?<textarea
-              name="brief"
-              rows="4"
-              required
-              maxlength="3000"
-              placeholder="Хочу покрасить стены и положить светлый ламинат. Нравятся природные оттенки."
-            ></textarea>
-          </label>
-          <details open class="wide">
-            <summary>Уже знаете размеры и бюджет?</summary>
+          <details class="wide" id="dimensions">
+            <summary>Указать размеры, бюджет и сроки</summary>
             <div class="data">
               <label
                 >Длина, м<input
                   name="room.length_m"
                   inputmode="decimal"
-                  placeholder="5"
               /></label>
               <label
                 >Ширина, м<input
                   name="room.width_m"
                   inputmode="decimal"
-                  placeholder="4"
               /></label>
               <label
                 >Высота, м<input
                   name="room.height_m"
                   inputmode="decimal"
-                  placeholder="2,7"
               /></label>
               <label
                 >Проёмы, м²<input
                   name="room.openings_m2"
                   inputmode="decimal"
-                  placeholder="3"
               /></label>
               <label
                 >Бюджет, ₽<input
@@ -100,10 +74,9 @@
                   type="number"
                   min="1"
                   max="100000000"
-                  placeholder="73 000"
               /></label>
               <label
-                >Город<input name="region" maxlength="80" placeholder="Москва"
+                >Город<input name="region" maxlength="80"
               /></label>
               <label>Начало<input name="start_date" type="date" /></label
               ><label>Закончить до<input name="deadline" type="date" /></label>
@@ -116,12 +89,28 @@
               >
             </div>
           </details>
-          <button class="primary wide">Создать и уточнить требования</button>
-          <small class="wide"
-            >Учебные расценки для окраски и ламината. Вариант с обоями и
-            товарами магазина можно рассчитать после выбора концепции. Текст
-            будет передан выбранной модели. Не вводите личные данные.</small
-          >
+          <details class="wide" id="import">
+            <summary>Добавить обмер или смету</summary>
+            <p>
+              Один обмер или 2–3 сметы в PDF с текстом до 10 страниц и 750 КБ
+              каждый. Данные разбираются на сервере без передачи PDF в модель.
+              Удалите персональные данные.
+            </p>
+            <input id="files" type="file" accept="application/pdf" multiple aria-label="Документы PDF" />
+            <textarea
+              id="measures"
+              aria-label="Текст обмера"
+              placeholder="Или вставьте обмер текстом"
+            ></textarea>
+            <button type="button" id="extract">Разобрать</button>
+            <div id="extracted" aria-live="polite"></div>
+          </details>
+          <small class="wide" id="notice">Текст будет передан выбранной модели. Не вводите личные данные.
+            Расценки учебные, для окраски и ламината.</small>
+          <div class="wide start-actions">
+            <button class="primary" aria-describedby="notice">Начать расчёт</button>
+            <button type="button" id="example">Попробовать пример</button>
+          </div>
         </form>
       </section>
       <section id="workspace" hidden>

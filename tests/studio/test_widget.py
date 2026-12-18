@@ -123,7 +123,7 @@ def test_chat_compares_the_saved_room_without_network_or_write_tools(host, tmp_p
     expect(panel.locator(".rr-basket-preview")).to_contain_text("Предварительная смета")
     expect(panel.get_by_role("button", name="Сохранить новую смету")).to_have_count(0)
     frame.get_by_role("button", name="Визуализация", exact=True).click()
-    frame.get_by_role("button", name="Вариант №1").click()
+    frame.get_by_role("button", name="Другой вид").click()
     expect(frame.locator("#caption")).to_contain_text("Сравнение")
     frame.get_by_role("button", name="Текущий вид").click()
     expect(frame.locator("#planView")).to_be_hidden()
@@ -210,6 +210,7 @@ def test_chat_plan_links_audit_to_replacements_and_calendar(host, tmp_path, monk
     expect(frame.locator("#path")).to_be_hidden()
     frame.get_by_text("Технические подробности", exact=True).click()
     expect(frame.locator("#path .step")).to_have_count(8)
+    expect(check.locator(".rr-compare")).to_contain_text("Ламинат · доставка 16 февраля")
     expect(check.get_by_text("Ламинат · доставка", exact=True)).to_be_visible()
     expect(check.get_by_text("16 февраля 2027 г.", exact=True)).to_be_visible()
     expect(check.locator(".rr-picker")).to_have_count(1)
@@ -248,6 +249,29 @@ def test_chat_plan_links_audit_to_replacements_and_calendar(host, tmp_path, monk
     page.wait_for_function("messages.filter(m=>m.method==='ui/message').length===2")
     page.evaluate("send({id:messages.filter(m=>m.method==='ui/message').at(-1).id,result:{}})")
     expect(check.get_by_role("status")).to_contain_text("Запрос отправлен.")
+
+
+def test_chat_snapshot_requests_the_latest_plan_only_on_click(host):
+    page, frame = host
+    page.set_viewport_size({"width": 320, "height": 900})
+    page.evaluate("show", VIEW)
+    expect(frame.locator("#snapshot")).to_contain_text("На момент сообщения")
+    expect(frame.locator("#source")).not_to_contain_text("Версия комнаты")
+    assert not page.evaluate("messages.some(m=>m.method==='ui/message')")
+    button = frame.get_by_role("button", name="Запросить план в чате")
+    button.click()
+    expect(button).to_be_disabled()
+    page.wait_for_function("messages.some(m=>m.method==='ui/message')")
+    req = page.evaluate("messages.find(m=>m.method==='ui/message')")
+    text = req["params"]["content"][0]["text"]
+    assert VIEW["id"] in text and "без изменений и пересчёта" in text
+    page.evaluate("id=>send({id,result:{}})", req["id"])
+    expect(frame.locator("#requestStatus")).to_contain_text("Запрос отправлен")
+    expect(frame.locator("#title")).to_have_text(VIEW["name"])
+    page.evaluate("show", {**VIEW, "id": "invalid"})
+    expect(button).to_be_hidden()
+    expect(frame.locator("#requestStatus")).to_contain_text("Попросите в чате")
+    assert page.evaluate("messages.filter(m=>m.method==='ui/message').length") == 1
 
 
 def test_room_in_chat_and_readonly_image(host):
@@ -392,7 +416,9 @@ def test_apartment_report_does_not_show_previous_room(host):
     expect(frame.locator("#project")).to_be_hidden()
     expect(frame.locator("#apartment")).to_contain_text(title)
     expect(frame.locator("#apartment img")).to_have_count(0)
-    expect(frame.locator("#apartment")).to_contain_text("Уточняется")
+    expect(frame.locator("#apartment")).to_contain_text("Рассчитано комнат · 0 из 1")
+    expect(frame.locator("#apartment .rr-price")).to_have_count(0)
+    expect(frame.locator("#apartment")).not_to_contain_text("Уточняется")
     expect(frame.locator("canvas")).to_have_count(0)
     page.evaluate("show", VIEW)
     expect(frame.locator("#apartment")).to_be_hidden()
@@ -405,7 +431,7 @@ def test_compare_room_keeps_one_viewer_and_camera_without_changing_the_plan(host
     previous = {**VIEW["scene"], "wall": "#446677", "wallpaper": True, "layout": "straight"}
     page.evaluate("show", {**VIEW, "comparison_scene": {"revision": 1, "scene": previous}})
     current = frame.get_by_role("button", name="Текущий вид")
-    alt = frame.get_by_role("button", name="Вариант №1")
+    alt = frame.get_by_role("button", name="Другой вид")
     expect(current).to_have_attribute("aria-pressed", "true")
     room = frame.locator("canvas")
     expect(room).to_be_visible()
@@ -465,7 +491,7 @@ def test_compare_room_in_svg_fallback(host):
     room = frame.locator("#room svg")
     expect(room).to_be_visible()
     before = room.inner_html()
-    frame.get_by_role("button", name="Вариант №3").click()
+    frame.get_by_role("button", name="Другой вид").click()
     assert "#446677" in room.inner_html()
     frame.get_by_role("button", name="Текущий вид").click()
     assert room.inner_html() == before
@@ -563,7 +589,7 @@ def test_sofa_measurements_follow_preview_on_mobile_and_both_themes(host):
     expect(info).to_contain_text("177 × 86 × 85 см")
     expect(info).to_contain_text(fit["message"])
     expect(info).to_have_css("background-color", "rgb(237, 243, 235)")
-    frame.get_by_role("button", name="Вариант №1").click()
+    frame.get_by_role("button", name="Другой вид").click()
     expect(info).to_contain_text("Диван XL")
     expect(info).to_contain_text(blocked["message"])
     expect(info).not_to_contain_text("314 см")

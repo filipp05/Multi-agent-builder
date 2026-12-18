@@ -75,6 +75,7 @@ def test_measure_conflict_and_existing_value_need_consent(page):
     length = page.locator('[name="room.length_m"]')
     height = page.locator('[name="room.height_m"]')
     width = page.locator('[name="room.width_m"]')
+    page.locator("#dimensions summary").click()
     width.fill("3")
     page.locator("#measures").fill(
         "Длина 425 см <img src=bad>\nШирина 4 м\nВысота 2,7 м\nВысота 2,9 м"
@@ -147,6 +148,7 @@ def test_invalid_document_and_mixed_inputs_are_rejected(page):
     page.locator("#files").set_input_files(pdf("Measures.pdf", "Length 450 cm"))
     page.locator("#extract").click()
     expect(page.get_by_label("Перенести · Длина")).to_have_value("4.5")
+    page.locator("#dimensions summary").click()
     page.locator('[name="room.length_m"]').fill("3")
     page.get_by_text("Перенести выбранные размеры").click()
     expect(page.locator("#extracted")).to_contain_text("Форма изменилась")

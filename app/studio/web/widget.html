@@ -310,10 +310,20 @@
         padding: 5px 1px;
         font-size: 13px;
       }
-      #footer {
-        color: var(--muted);
+      #snapshot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px 8px;
+        margin-bottom: 8px;
+        font-size: 13px;
+      }
+      #snapshot button {
+        color: var(--green);
+        background: var(--panel);
+        padding: 5px 9px;
         font-size: 12px;
-        margin: 8px 0 0;
       }
       @media (max-width: 420px) {
         main {
@@ -366,6 +376,11 @@
   <body>
     <main>
       <p id="status" role="status" class="message">Открываем комнату…</p>
+      <div id="snapshot" hidden>
+        <b>На момент сообщения</b>
+        <button id="requestPlan" type="button">Запросить план в чате</button>
+        <span id="requestStatus" class="quiet" role="status"></span>
+      </div>
       <section id="apartment" hidden></section>
       <article id="project" hidden>
         <header>
@@ -414,10 +429,6 @@
             <div id="path"></div>
           </details>
         </section>
-        <p id="footer">
-          Здесь показана версия из сообщения. Чтобы изменить комнату, напишите
-          прорабу в чат.
-        </p>
       </article>
     </main>
     <script>
@@ -468,7 +479,7 @@
           viewer,
           request,
           resourceTimer,
-          deliveryRequest,
+          chatRequest,
           deliveryResponse,
           canRead = false,
           canMessage = false;
@@ -476,33 +487,54 @@
         function send(data) {
           window.parent.postMessage({ jsonrpc: "2.0", ...data }, origin);
         }
-        function sendDelivery(v, { target, text }) {
-          if (current !== v) return "Откройте актуальную карточку комнаты.";
-          if (deliveryResponse) return deliveryResponse;
-          if (deliveryRequest) return "Подтвердите отправку в чате.";
+        function requestInChat(text) {
+          if (chatRequest) return "Подтвердите отправку в чате.";
           return new Promise(resolve => {
             const id = nextId++;
-            const timer = setTimeout(() => deliveryRequest.finish(false), 120000);
-            deliveryRequest = {
+            const timer = setTimeout(() => chatRequest.finish(false), 120000);
+            chatRequest = {
               id,
               finish(accepted) {
                 clearTimeout(timer);
-                deliveryRequest = null;
-                deliveryResponse = accepted
+                chatRequest = null;
+                resolve(accepted
                   ? "Запрос отправлен. Дождитесь новой карточки в чате."
-                  : "Отправка не подтверждена. Переоткройте карточку или сообщите дату в чате.";
-                resolve(deliveryResponse);
+                  : "Отправка не подтверждена. Напишите прорабу в чате.");
               },
             };
-            const textToSend = "Измени зарегистрированную дату поставки для комнаты " +
-              v.id + " (версия " + v.version + "), позиция " + target + ", на " + text +
-              ". Используй delay с correct_delivery=true. Пересчитай график и покажи актуальную карточку комнаты. " +
-              "Если версия комнаты изменилась, сначала покажи её актуальную карточку.";
             send({
               id, method: "ui/message",
-              params: { role: "user", content: [{ type: "text", text: textToSend }] },
+              params: { role: "user", content: [{ type: "text", text }] },
             });
           });
+        }
+        async function sendDelivery(v, { target, text }) {
+          if (current !== v) return "Откройте актуальную карточку комнаты.";
+          if (deliveryResponse) return deliveryResponse;
+          if (chatRequest) return "Подтвердите отправку в чате.";
+          const response = await requestInChat(
+            "Измени зарегистрированную дату поставки для комнаты " +
+            v.id + " (версия " + v.version + "), позиция " + target + ", на " + text +
+            ". Используй delay с correct_delivery=true. Пересчитай график и покажи актуальную карточку комнаты. " +
+            "Если версия комнаты изменилась, сначала покажи её актуальную карточку.");
+          if (current === v) deliveryResponse = response;
+          return response;
+        }
+        function snapshot(v) {
+          const flat = v.view === "apartment";
+          const button = $("requestPlan");
+          $("snapshot").hidden = false;
+          button.hidden = !canMessage || (!flat && !/^[a-f0-9]{32}$/.test(v.id));
+          button.disabled = false;
+          put("requestStatus", button.hidden ? "Попросите в чате показать актуальный план." : "");
+          button.onclick = async () => {
+            if (chatRequest || button.disabled) return;
+            button.disabled = true;
+            put("requestStatus", "Подтвердите отправку в чате.");
+            const response = await requestInChat("Покажи актуальный план " +
+              (flat ? "квартиры" : "комнаты " + v.id) + " без изменений и пересчёта.");
+            if (current === v) put("requestStatus", response);
+          };
         }
         function notifySize() {
           if (!ready) return;
@@ -518,7 +550,8 @@
           current = null;
           visualView = "space";
           request = null;
-          deliveryRequest?.finish(false);
+          chatRequest?.finish(false);
+          $("snapshot").hidden = true;
           deliveryResponse = null;
           clearTimeout(resourceTimer);
           $("image").hidden = true;
@@ -820,6 +853,8 @@
           clear();
           if (v?.view === "apartment") {
             $("status").hidden = true;
+            current = v;
+            snapshot(v);
             $("apartment").hidden = false;
             window.StudioReport.apartment($("apartment"), v);
             return;
@@ -830,13 +865,13 @@
           }
           current = v;
           $("status").hidden = true;
+          snapshot(v);
           $("project").hidden = false;
           put("title", v.name || "Моя комната");
           const s = v.scene;
           put(
             "source",
             [
-              "Версия комнаты " + v.version,
               s ? number(s.length * s.width) + " м²" : null,
               s ? "Высота " + number(s.height) + " м" : null,
             ]
@@ -845,7 +880,7 @@
           );
           const other = v.comparison_scene;
           $("compare").hidden = !(s && other?.scene && known(other.revision));
-          put("alternate", other?.product ? "Примерка" : other ? "Вариант №" + other.revision : "");
+          put("alternate", other?.product ? "Примерка" : other ? "Другой вид" : "");
           $("summary").hidden = Boolean(v.quote);
           $("summary").replaceChildren();
           if (!v.quote) {
@@ -861,7 +896,7 @@
             $("revisions").append(
               node(
                 "section",
-                "№ " + rev.revision + " · " + rev.note +
+                rev.note +
                   (rev.detail ? " · " + rev.detail : "") +
                   (rev.revision === v.active_revision ? " · выбран" : ""),
               ),
@@ -975,8 +1010,8 @@
             } catch {
               message("Не удалось показать комнату. Проверьте данные в чате.");
             }
-          } else if (deliveryRequest && m.id === deliveryRequest.id && !m.method)
-            deliveryRequest.finish(Boolean(m.result && !m.result.isError));
+          } else if (chatRequest && m.id === chatRequest.id && !m.method)
+            chatRequest.finish(Boolean(m.result && !m.result.isError));
           else if (request && m.id === request.id && !m.method) showImage(m);
           else if (m.method === "ping" && m.id != null)
             send({ id: m.id, result: {} });

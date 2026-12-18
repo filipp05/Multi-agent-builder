@@ -112,6 +112,20 @@ def apply_product(card):
     button(card, "Применить к смете").click()
 
 
+def test_simple_start_uses_selected_room_name(studio):
+    page, _ = studio
+    expect(page.locator("#dimensions .data")).to_be_hidden()
+    expect(page.locator("#files")).to_be_hidden()
+    button(page, "Попробовать пример").click()
+    expect(page.locator("[name=rub]")).to_be_visible()
+    page.locator("[name=name]").fill("")
+    page.locator("[name=kind]").select_option("bedroom")
+    button(page, "Начать расчёт").click()
+    expect(page.locator("#name")).to_have_text("Спальня")
+    page.locator("#new").click()
+    expect(page.locator("#dimensions .data")).to_be_hidden()
+
+
 def example(page, name="Гостиная"):
     page.locator("#example").click()
     expect(page.locator("[name=rub]")).to_have_value("73000")
@@ -180,11 +194,11 @@ def test_save_material_in_studio_updates_price_and_keeps_the_look(studio):
         button(panel, "Сохранить новую смету").click()
     assert response.value.status == 202
     status = page.locator("#basket-status")
-    expect(status).to_contain_text("Смета №3 сохранена", timeout=20000)
+    expect(status).to_contain_text("Новая смета сохранена", timeout=20000)
     expect(page.locator("#amount strong")).to_have_text(re.compile(r"80\s*750,73\s*₽"))
     fits(page, 320)
     page.reload()
-    expect(status).to_contain_text("Смета №3 сохранена")
+    expect(status).to_contain_text("Новая смета сохранена")
     expect(page.locator("#history button")).to_have_count(history)
     expect(page.locator("#shop")).to_contain_text("Victoria Stenova Green")
 
@@ -192,18 +206,39 @@ def test_save_material_in_studio_updates_price_and_keeps_the_look(studio):
 def test_studio_room_to_purchase_restore_and_reload(studio):
     page, images = studio
     example(page)
+    expect(page.locator("#flow .line:visible")).to_have_count(5)
+    expect(page.locator("#flow")).to_contain_text("15.02.2027")
+    expect(page.locator("#flow details")).not_to_have_attribute("open", "")
+    expect(page.locator("#mode")).to_have_value("edit")
+    expect(page.locator("#mode option[value=style]")).to_have_count(0)
     expect(page.locator("#stage canvas")).to_be_visible()
     button(page, "Повернуть влево").click()
     button(page, "Исходный ракурс").click()
     button(page, "Подтвердить требования").click()
     button(page, "Рассчитать две концепции").click()
-    expect(page.locator("#state")).to_have_text("Выберите концепцию", timeout=15000)
+    expect(page.locator("#state")).to_have_text("Выберите вариант", timeout=15000)
     expect(page.locator("#flow .room-line")).to_have_count(2)
+    expect(button(page, "Выбрать вариант")).to_have_count(2)
+    expect(page.locator("#chat")).to_be_hidden()
     page.locator("#flow .room-line").filter(has_text="Прямая").locator("button").click()
     expect(page.locator("#results")).to_contain_text("С резервом", timeout=20000)
     expect(page.locator("#results .pill:not(.wait)")).to_have_count(8)
     expect(page.locator("#results")).to_contain_text("Остаток")
+    expect(page.locator("#chat")).to_be_visible()
+    expect(page.locator("#flow .room-line")).to_be_hidden()
+    page.get_by_text("Сменить вариант", exact=True).click()
+    expect(page.locator("#flow .room-line")).to_contain_text("Диагональная")
     expect(page.locator("#amount strong")).to_have_text(re.compile(r"71\s*830(?:,00)?\s*₽"))
+    lines = page.locator("#results .rr-item")
+    expect(lines).to_have_count(7)
+    expect(lines.first).not_to_have_attribute("open", "")
+    expect(lines.first).to_contain_text("Комплект подготовки · 1 уп.")
+    expect(page.locator("#results .rr-group-label")).to_have_text(
+        ["Материалы", "Работы", "Доставка и резерв"]
+    )
+    expect(page.locator("#results")).to_contain_text("Подготовка · 8 ч")
+    lines.first.locator("summary").click()
+    expect(lines.first.get_by_text("Исходная учебная закупка.")).to_be_visible()
     expect(page.locator("#results")).to_contain_text("Контроль")
     expect(page.locator("#results")).to_contain_text("График")
     check = page.locator("#results summary").filter(has_text="Проверка сметы и графика")
@@ -273,7 +308,7 @@ def test_studio_room_to_purchase_restore_and_reload(studio):
     expect(page.locator("#amount strong")).to_have_count(0)
     expect(page.locator("#results")).to_contain_text("Выберите рулон")
     expect(page.locator("#results")).to_contain_text("Сравнение")
-    button(page, "Фото").click()
+    button(page, "Иллюстрация").click()
     expect(page.locator("#visual")).to_contain_text("предыдущей версии")
     history = page.locator("#history button")
     labels = history.all_text_contents()
@@ -294,6 +329,8 @@ def test_studio_room_to_purchase_restore_and_reload(studio):
     green.click()
     expect(green).to_be_disabled()
     expect(history).to_have_text(labels)
+    expect(button(page, "Скачать сводку JSON")).to_be_hidden()
+    page.get_by_text("Технические подробности", exact=True).click()
     with page.expect_download() as downloaded:
         button(page, "Скачать сводку JSON").click()
     data = json.loads(downloaded.value.path().read_text())
@@ -307,8 +344,16 @@ def test_studio_room_to_purchase_restore_and_reload(studio):
     example(page, "Вторая комната")
     button(page, "Вся квартира").click()
     expect(page.locator("#flat")).to_contain_text("Вторая комната")
-    expect(page.locator("#flat h2")).to_have_text("Уточняется")
-    expect(page.locator("#flat .room-line")).to_have_count(2)
+    flat = page.locator("#flat")
+    expect(flat.locator(".rr-hero")).to_contain_text("Рассчитано комнат · 1 из 2")
+    expect(flat.locator(".rr-price")).to_have_text(re.compile(r"71\s*830(?:,00)?\s*₽"))
+    expect(flat.locator(".room-line")).to_have_count(2)
+    assert "Уточняется" not in flat.inner_text()
+    expect(flat.get_by_text("Предварительная закупка", exact=False)).to_be_visible()
+    expect(flat.locator(".rr-task").first).to_be_hidden()
+    button(flat, "Рассчитать · Вторая комната").click()
+    expect(button(page, "Подтвердить требования")).to_be_visible()
+    button(page, "Вся квартира").click()
     button(page.locator("#flat"), "Гостиная").click()
     expect(page.locator("#visual")).to_contain_text("Шалфейная стена")
     expect(page.locator("#alert")).to_be_hidden()
@@ -332,6 +377,10 @@ def test_exports_match_current_api_quote_and_incomplete_selection(studio):
     button(page, "Обои").click()
     card = page.locator("#shop article").filter(has_text="Stenova")
 
+    page.evaluate("""Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async text => { window.copied = text } }
+    })""")
+
     def download(label):
         with page.expect_download() as downloaded:
             button(page, label).click()
@@ -349,11 +398,25 @@ def test_exports_match_current_api_quote_and_incomplete_selection(studio):
         api = response.value.json()
         quote = api["quote"]
         assert (quote["total_minor"] is None) == partial
+        results = page.locator("#results")
+        expect(results.locator(".pill").first).to_be_hidden()
+        expect(results.get_by_text("Сравнить с исходным", exact=True)).to_be_visible()
+        results.get_by_text("Экспорт", exact=True).click()
+        button(results, "Скопировать сводку").click()
+        copied = page.evaluate("window.copied")
+        assert api["studio_conclusion"]["title"] in copied
+        assert ("Известная часть" in copied) == partial
+        assert "Сравнить корзины" not in copied and "История" not in copied
+        results.get_by_text("Технические подробности", exact=True).click()
         data = json.loads(download("Скачать сводку JSON"))
         assert data["version"] == api["version"] and data["quote"] == quote
         rows = list(csv.reader(io.StringIO(download("Скачать CSV")), delimiter=";"))
         label = f"Смета №{api['plan']['revision']} · версия комнаты {api['version']}"
-        expect(page.locator("#results .rr-eyebrow")).to_contain_text(label)
+        expect(page.locator("#results .rr-eyebrow")).to_have_text(api["name"])
+        history = page.locator("#results .rr-compare details")
+        expect(history.locator("summary")).to_have_text("История изменений комнаты")
+        expect(history).to_contain_text(label)
+        assert not history.evaluate("node => node.open")
         assert rows[1][1].startswith("'=1+2") and rows[1][5] == label
         assert all(len(row) == 10 for row in rows)
         printed = page.context.browser.new_page()
@@ -386,14 +449,21 @@ def test_studio_mobile_creation_and_safe_text(studio):
     button(page, "Приблизить").click()
     for width in (390, 320):
         fits(page, width)
-    button(page, "Фото").click()
+    expect(page.locator("#tabs button")).to_have_text(["3D", "Иллюстрация"])
+    button(page, "Иллюстрация").click()
     expect(page.locator("#stage")).to_contain_text("ракурс")
+    assert page.locator("#stage").bounding_box()["height"] < 160
+    button(page, "Товары").click()
+    expect(page.locator("#shop")).to_be_focused()
+    expect(button(page, "Иллюстрация")).to_have_attribute("aria-pressed", "true")
     assert not images.calls
 
 
 def test_missing_geometry_does_not_expose_other_rooms_history(studio):
     page, _ = studio
     example(page)
+    button(page, "Подтвердить требования").click()
+    expect(page.locator("#mode")).to_have_value("style")
     page.locator("#message").fill("Сделай стену зелёной, оставь пол")
     page.locator("#send").click()
     expect(page.locator("#visual")).to_contain_text("Шалфейная стена")
