@@ -2,6 +2,10 @@
 
 from math import prod
 
+from jsonschema import ValidationError
+
+from app.basket_revision import documents
+from app.concept_preview import with_concept
 from app.procurement import agents, comparison, service
 from app.procurement.calendar_preview import CalendarPreview
 from app.procurement.stages import MinimumOrderError, load
@@ -10,7 +14,7 @@ from app.studio.quote import quote
 from app.studio.store import digest
 
 
-def _preview(room, context, rates, calendar, choices, current):
+def _price(room, context, rates, calendar, choices, current):
     procurement, estimate = comparison.priced_documents(context, rates, choices)
     if estimate["total_minor"] is None:
         return None
@@ -40,6 +44,60 @@ def _preview(room, context, rates, calendar, choices, current):
     if not schedule["finish_at"]:
         return None
 
+    return cost, schedule
+
+
+def _concept_price(room, bundle, option, rates):
+    concept = option["concept_id"]
+    branch = with_concept(bundle, concept)
+    *_, context = service.contexts_from(branch, rates)
+    calendar = CalendarPreview(context, include_schedule=True)
+    layout = "diagonal" if concept == "accent" else "straight"
+    candidate = {
+        **room,
+        "scene": {**room["scene"], "layout": layout},
+        "plan": {
+            **room["plan"], "concept": concept, "status": "completed",
+            "work_plan": documents(branch)["work_plan"],
+        },
+    }
+    return _price(candidate, context, rates, calendar, option["choices"], {})
+
+
+def price_concepts(room, bundle):
+    """Apply the current finish to the audited baskets without changing the saved plan."""
+    rates = load("rates.json")
+    for option in room["plan"]["preview"]:
+        if not option.get("choices"):
+            yield option
+            continue
+        item = dict(concept_id=option["concept_id"], choices=option["choices"], with_finish=True)
+        try:
+            priced = _concept_price(room, bundle, option, rates)
+        except (ValueError, KeyError, ArithmeticError, ValidationError):
+            # A saved choice may refer to a catalogue entry which is no longer available.
+            priced = None
+        if not priced:
+            yield dict(item, status="incomplete", total_minor=None, finish_at=None)
+            continue
+        cost, schedule = priced
+        budget = room["budget_minor"]
+        gap = max(0, cost["total_minor"] - budget) if budget is not None else None
+        late = schedule["rooms"][0]["delay_days"]
+        yield dict(
+            item, status="requires_change" if gap or late else "feasible",
+            total_minor=cost["grand_total_minor"], furniture_minor=cost["furniture_minor"],
+            budget_gap_minor=gap,
+            finish_at=schedule["finish_at"], deadline_met=not late,
+            provisional=schedule["provisional"],
+        )
+
+
+def _preview(room, context, rates, calendar, choices, current):
+    priced = _price(room, context, rates, calendar, choices, current)
+    if not priced:
+        return None
+    cost, schedule = priced
     previous = {line.get("offer_id"): line for line in room["quote"]["lines"]}
     materials = {line["offer_id"]: line for line in cost["lines"] if line.get("offer_id")}
     changes = []

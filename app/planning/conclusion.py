@@ -131,7 +131,7 @@ def plan_conclusion(bundle, *, semantic_checked):
     return result
 
 
-def studio_conclusion(variant, rooms, *, selected):
+def studio_conclusion(variant, rooms, *, selected, affected_deliveries=()):
     audit = variant['audit']
     base = [(r.get('plan') or {}).get('audit_conclusion') for r in rooms]
     needs_details = any(c and c['data'] == 'missing' for c in base)
@@ -167,11 +167,15 @@ def studio_conclusion(variant, rooms, *, selected):
                         if line['kind'] == 'material' and line.get('product_id')}
         for requirement in room['plan']['work_plan']['requirements']:
             delivery = (room.get('delays') or {}).get(requirement['id'])
-            if delivery and delivery > row['deadline'] and requirement['category'] not in replacements:
+            if not delivery or requirement['category'] in replacements:
+                continue
+            if delivery > row['deadline'] or requirement['id'] in affected_deliveries:
                 date_label = date.fromisoformat(delivery).strftime('%d.%m.%Y')
                 material = DELIVERY_NAMES.get(requirement['category'], 'материалов')
                 prefix = '' if len(rooms) == 1 else row['room_name'] + ' · '
-                result['details'].append(f'{prefix}Поставка {material} запланирована на {date_label}, позже дедлайна.')
+                reason = ('позже дедлайна' if delivery > row['deadline'] else
+                          'после неё не хватает времени на оставшиеся работы')
+                result['details'].append(f'{prefix}Поставка {material} запланирована на {date_label}, {reason}.')
                 if len(rooms) == 1:
                     result.setdefault('late_deliveries', {})[requirement['id']] = delivery
     return result

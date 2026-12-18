@@ -104,6 +104,28 @@ def test_measure_conflict_and_existing_value_need_consent(page):
     expect(results).to_be_empty()
 
 
+def test_example_keeps_import_until_confirmed(page):
+    page.locator("#measures").fill("Длина 425 см\nШирина 3 м")
+    page.locator("#extract").click()
+    page.get_by_text("Перенести выбранные размеры").click()
+    length = page.locator('[name="room.length_m"]')
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.locator("#example").click()
+    expect(length).to_have_value("4.25")
+    expect(page.locator("#extracted")).not_to_be_empty()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#example").click()
+    expect(length).to_have_value("5")
+    expect(page.locator("#extracted")).to_be_empty()
+    expect(page.locator("#measures")).to_have_value("")
+
+
+def test_one_pdf_explains_how_to_compare_quotes(page):
+    page.locator("#files").set_input_files(pdf("Quote.pdf", "Painting 1234 RUB", "Total 1234 RUB"))
+    page.locator("#extract").click()
+    expect(page.locator("#extracted")).to_contain_text("Чтобы сравнить сметы")
+
+
 def test_pdf_comparison_and_ambiguous_prices_remain_separate(page):
     page.locator("#files").set_input_files(
         [

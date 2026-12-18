@@ -82,6 +82,7 @@
               ><label>Закончить до<input name="deadline" type="date" /></label>
               <label
                 >Основание<select name="room.surface_condition">
+                  <option value="">Не указано</option>
                   <option value="unknown">Не знаю</option>
                   <option value="prepared">Готово</option>
                   <option value="needs_preparation">Нужна подготовка</option>
@@ -90,15 +91,16 @@
             </div>
           </details>
           <details class="wide" id="import">
-            <summary>Добавить обмер или смету</summary>
+            <summary>Перенести обмер или сравнить 2–3 сметы</summary>
             <p>
               Один обмер или 2–3 сметы в PDF с текстом до 10 страниц и 750 КБ
               каждый. Данные разбираются на сервере без передачи PDF в модель.
               Удалите персональные данные.
             </p>
-            <input id="files" type="file" accept="application/pdf" multiple aria-label="Документы PDF" />
+            <input id="files" type="file" accept="application/pdf" multiple aria-label="Обмер или сметы в PDF" />
             <textarea
               id="measures"
+              maxlength="48000"
               aria-label="Текст обмера"
               placeholder="Или вставьте обмер текстом"
             ></textarea>

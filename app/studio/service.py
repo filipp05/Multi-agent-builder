@@ -19,12 +19,12 @@ from app.execution import Event, forecast, record_event
 from app.pipeline import ACTIVE, ERRORS
 from app.planning.conclusion import plan_conclusion
 from app.studio.apartment import portfolio
-from app.studio.baskets import compare_baskets
+from app.studio.baskets import compare_baskets, price_concepts
 from app.studio.catalog import product_list, shopping, sofa_fit
 from app.studio.finder import ProductFinder
 from app.studio.furniture import SOFAS, attach_sofa, sofa_id
 from app.studio.quote import quote
-from app.studio.reporting import compact_plan, compare, timeline_entry
+from app.studio.reporting import changed_fields, compact_plan, compare, timeline_entry
 from app.studio.schema import Change, Finish, NewRoom, scene_from
 from app.studio.store import Store, digest
 
@@ -350,6 +350,8 @@ class Studio:
             result["limits"] = " ".join(filter(None, (message, fit["message"])))
 
         result.update(quote=None, delays={}, alternatives=[], timeline=[], comparison=None)
+        if raw and plan and plan["preview"] and (raw["products"] or raw["wallpaper"]):
+            plan["preview"] = list(price_concepts(result, current["bundle"]))
         if plan and plan["total_minor"] is not None and raw:
             result["delays"], result["alternatives"] = self.store.deliveries(rid, plan["run"])
             if (plan["concept"] == "accent") == (finish["layout"] == "diagonal"):
@@ -362,6 +364,15 @@ class Studio:
             compact_plan(plan)
         result["timeline"] = self.store.comparisons(rid)
         result["comparison"] = compare(result)
+        if result["comparison"]:
+            history = result["timeline"]
+            for entry, older in zip(history, history[1:]):
+                entry["changed"] = changed_fields(older, entry)
+            result["product_names"] = {
+                sku: PRODUCTS[sku]["name"]
+                for entry in [result["comparison"]["current"], *history]
+                for sku in entry.get("products", []) if sku in PRODUCTS
+            }
         return result
 
     def product_preview(self, owner, rid, version, target):
@@ -469,7 +480,12 @@ class Studio:
             for v in states
         ]
         for card, room in zip(rooms, states):
-            card["total_minor"] = room["quote"]["grand_total_minor"] if room.get("quote") else None
+            cost = room.get("quote") or {}
+            card.update(
+                total_minor=cost.get("grand_total_minor"),
+                repair_minor=cost.get("total_minor"),
+                furniture_minor=cost.get("furniture_minor"),
+            )
         summary = portfolio(states[::-1]) if states else None
         selected = summary["selected"] if summary else {}
         return dict(

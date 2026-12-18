@@ -449,7 +449,7 @@
         const known = (n) => Number.isSafeInteger(n) && n >= 0;
         const number = (n) =>
           n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
-        const rub = (n) => (known(n) ? number(n / 100) + " ₽" : "Уточняется");
+        const { rub, unit } = window.StudioReport;
         function node(tag, value, cls) {
           const el = document.createElement(tag);
           if (value != null) el.textContent = String(value);
@@ -488,7 +488,11 @@
           window.parent.postMessage({ jsonrpc: "2.0", ...data }, origin);
         }
         function requestInChat(text) {
-          if (chatRequest) return "Подтвердите отправку в чате.";
+          if (chatRequest) return false;
+          const otherActions = document.querySelectorAll(
+            "#requestPlan:enabled, #estimate .rr-inputs button:enabled",
+          );
+          for (const action of otherActions) action.disabled = true;
           return new Promise(resolve => {
             const id = nextId++;
             const timer = setTimeout(() => chatRequest.finish(false), 120000);
@@ -497,9 +501,8 @@
               finish(accepted) {
                 clearTimeout(timer);
                 chatRequest = null;
-                resolve(accepted
-                  ? "Запрос отправлен. Дождитесь новой карточки в чате."
-                  : "Отправка не подтверждена. Напишите прорабу в чате.");
+                for (const action of otherActions) action.disabled = false;
+                resolve(accepted);
               },
             };
             send({
@@ -508,17 +511,31 @@
             });
           });
         }
+        function messageStatus(accepted) {
+          return accepted
+            ? "Запрос отправлен. Дождитесь новой карточки в чате."
+            : "Отправка не подтверждена. Проверьте сообщения в чате.";
+        }
         async function sendDelivery(v, { target, text }) {
           if (current !== v) return "Откройте актуальную карточку комнаты.";
-          if (deliveryResponse) return deliveryResponse;
-          if (chatRequest) return "Подтвердите отправку в чате.";
-          const response = await requestInChat(
+          if (chatRequest) return "Дождитесь ответа на предыдущий запрос.";
+          if (deliveryResponse) {
+            if (deliveryResponse.target === target && deliveryResponse.text === text)
+              return messageStatus(deliveryResponse.accepted);
+            if (deliveryResponse.accepted)
+              return "Предыдущая дата отправлена. Дождитесь новой карточки.";
+          }
+          put("requestStatus", "Подтвердите в чате изменение даты поставки.");
+          const accepted = await requestInChat(
             "Измени зарегистрированную дату поставки для комнаты " +
             v.id + " (версия " + v.version + "), позиция " + target + ", на " + text +
             ". Используй delay с correct_delivery=true. Пересчитай график и покажи актуальную карточку комнаты. " +
             "Если версия комнаты изменилась, сначала покажи её актуальную карточку.");
-          if (current === v) deliveryResponse = response;
-          return response;
+          if (current === v) {
+            deliveryResponse = { target, text, accepted };
+            put("requestStatus", "");
+          }
+          return messageStatus(accepted);
         }
         function snapshot(v) {
           const flat = v.view === "apartment";
@@ -530,10 +547,13 @@
           button.onclick = async () => {
             if (chatRequest || button.disabled) return;
             button.disabled = true;
-            put("requestStatus", "Подтвердите отправку в чате.");
+            put("requestStatus", "Подтвердите в чате запрос актуального плана.");
             const response = await requestInChat("Покажи актуальный план " +
               (flat ? "квартиры" : "комнаты " + v.id) + " без изменений и пересчёта.");
-            if (current === v) put("requestStatus", response);
+            if (current === v) {
+              button.disabled = response;
+              put("requestStatus", messageStatus(response));
+            }
           };
         }
         function notifySize() {
@@ -573,18 +593,24 @@
           $("summary").append(item);
         }
         const sellerUrls = new Map(/*SELLER_URLS*/);
-        const purchaseUnits = new Map([
-          ["упаковка", "уп."], ["банка", "бан."], ["рулон", "рул."], ["пачка", "пач."],
-        ]);
+        // Chat cards stay offline. Only show a selectable URL from the known catalogue.
+        function seller(item, id, url) {
+          if (!url || sellerUrls.get(id) !== url) return;
+          const link = node("details", null, "seller");
+          link.append(
+            node("summary", "Адрес товара у продавца"),
+            node("code", url),
+            node("p", "Скопируйте адрес или попросите ссылку у прораба.", "quiet"),
+          );
+          item.append(link);
+        }
         function shopping(v) {
           const goods = $("goods");
           goods.replaceChildren();
-          const fromQuote = Array.isArray(v.quote?.lines);
-          const items = fromQuote
-            ? v.quote.lines
-              .filter(row => row.kind === "material" || row.kind === "furniture")
-              .map(row => ({ ...row, id: row.product_id, shop: row.source, total_minor: row.amount_minor }))
-            : list(v.shopping?.items);
+          $("purchases").open = false;
+          $("purchases").hidden = Boolean(v.quote);
+          if (v.quote) return;
+          const items = list(v.shopping?.items);
           if (!items.length) {
             goods.append(
               node(
@@ -602,9 +628,8 @@
               node("span", row.name),
               node("strong", rub(row.total_minor)),
             );
-            const unit = purchaseUnits.get(row.unit) ?? row.unit;
             const count = known(row.quantity)
-              ? [row.quantity, unit].filter(Boolean).join(" ")
+              ? [row.quantity, unit(row.unit)].filter(Boolean).join(" ")
               : "Количество уточняется";
             const unitPrice = known(row.price_minor) ? rub(row.price_minor) + " за ед." : null;
             item.append(
@@ -620,28 +645,12 @@
               const date = String(row.checked_on).split("-").reverse().join(".");
               item.append(node("p", "Цена на " + date + " · Наличие не проверено", "quiet"));
             }
-            // Chat cards stay offline. Show a selectable URL only for a known catalogue entry.
-            if (row.url && sellerUrls.get(row.id) === row.url) {
-              const seller = node("details", null, "seller");
-              seller.append(
-                node("summary", "Адрес товара у продавца"),
-                node("code", row.url),
-                node("p", "Скопируйте адрес или попросите ссылку у прораба.", "quiet"),
-              );
-              item.append(seller);
-            }
+            seller(item, row.id, row.url);
             goods.append(item);
           }
-          const total = fromQuote
-            ? items.every(row => known(row.total_minor))
-              ? items.reduce((sum, row) => sum + row.total_minor, 0)
-              : null
-            : v.shopping.subtotal_minor;
-          const title = fromQuote ? "Материалы и товары" : "Товары из каталога";
-          goods.append(node("h2", title + " · " + rub(total)));
-          if (!fromQuote)
-            for (const note of list(v.shopping.warnings))
-              goods.append(node("p", note, "note"));
+          goods.append(node("h2", "Товары из каталога · " + rub(v.shopping.subtotal_minor)));
+          for (const note of list(v.shopping.warnings))
+            goods.append(node("p", note, "note"));
         }
         function report(v) {
           const panel = $("planStatus"),
@@ -807,7 +816,13 @@
           $("swatches").hidden = !visual;
           $("visualTab").setAttribute("aria-pressed", String(visual));
           $("planTab").setAttribute("aria-pressed", String(!visual));
-          if (name === "goods") $("purchases").open = true;
+          if (name === "goods") {
+            if (!$("purchases").hidden) $("purchases").open = true;
+            else if ($("materials")) {
+              $("materials").closest("details").open = true;
+              $("materials").focus();
+            }
+          }
           const other = current.comparison_scene;
           const preview = name === "space" && alternate && !$("compare").hidden;
           const scene = preview ? other.scene : current.scene;
@@ -826,7 +841,8 @@
                       ? "Примерка · " + rub(other.product.price_minor) +
                         (other.product.checked_on ? " на " + other.product.checked_on : "") +
                         ". Смета не изменилась. Проверяем габариты, форма и цвет условны."
-                      : "Сравнение на текущих размерах. План и смета не изменились."
+                      : "Сравнение с вариантом №" + other.revision +
+                        " на текущих размерах. План и смета не изменились."
                     : "Поверните схему мышью или пальцем. Предметы и оттенки условны.",
                 ].join(" · ")
               : "",
@@ -880,7 +896,7 @@
           );
           const other = v.comparison_scene;
           $("compare").hidden = !(s && other?.scene && known(other.revision));
-          put("alternate", other?.product ? "Примерка" : other ? "Другой вид" : "");
+          put("alternate", other?.product ? "Примерка" : other ? "Вариант №" + other.revision : "");
           $("summary").hidden = Boolean(v.quote);
           $("summary").replaceChildren();
           if (!v.quote) {
@@ -896,9 +912,10 @@
             $("revisions").append(
               node(
                 "section",
-                rev.note +
+                "№" + rev.revision + " · " + rev.note +
                   (rev.detail ? " · " + rev.detail : "") +
-                  (rev.revision === v.active_revision ? " · выбран" : ""),
+                  (rev.revision === v.active_revision ? " · выбран" : "") +
+                  (!other?.product && other?.revision === rev.revision ? " · для сравнения" : ""),
               ),
             );
           $("room").replaceChildren();
@@ -919,9 +936,7 @@
                   "Для этой версии иллюстрации пока нет. Попросите прораба показать интерьер.",
           );
           const editDelivery = canMessage ? data => sendDelivery(v, data) : undefined;
-          const purchases = $("purchases");
-          purchases.open = false;
-          window.StudioReport.room($("estimate"), v, { editDelivery, purchases });
+          window.StudioReport.room($("estimate"), v, { editDelivery, seller });
           shopping(v);
           report(v);
           if (other?.product && s) return panel("space", true);

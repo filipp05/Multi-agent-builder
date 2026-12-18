@@ -59,7 +59,7 @@ def act(c, s, action, target="", text="", expect=None, token=None):
     return wait(c, r)
 
 
-def create(c, name):
+def create(c, name, *, calculate=True):
     f = {
         "room.length_m": "5",
         "room.width_m": "4",
@@ -83,12 +83,41 @@ def create(c, name):
             ),
         ),
     )
+    if not calculate:
+        return s
     return act(c, act(c, act(c, s, "confirm"), "design"), "choose", "calm")
 
 
 @pytest.fixture(autouse=True)
 def local(monkeypatch):
     monkeypatch.delenv("RENOVATION_MCP_SECRET", raising=False)
+
+
+def test_incomplete_finish_does_not_show_a_paint_estimate(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        room = create(c, "Зал", calculate=False)
+        room = act(c, act(c, room, "product", "paper-leaves"), "product", "paper-leaves")
+        room = act(c, act(c, room, "confirm"), "design")
+        assert len(room["plan"]["preview"]) == 2
+        for preview in room["plan"]["preview"]:
+            assert preview["status"] == "incomplete"
+            assert preview["total_minor"] is None
+            assert preview["finish_at"] is None
+
+
+@pytest.mark.parametrize("concept,extra", [("calm", None), ("accent", "paper-leaves"), ("calm", "sofa-arklow")])
+def test_concept_quote_matches_selected_finish(tmp_path, concept, extra):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        room = act(c, create(c, "Зал", calculate=False), "product", "oak-natural")
+        if extra:
+            room = act(c, room, "product", extra)
+        room = act(c, act(c, room, "confirm"), "design")
+        preview = next(p for p in room["plan"]["preview"] if p["concept_id"] == concept)
+        final = act(c, room, "choose", concept)
+        assert preview["with_finish"]
+        assert preview["total_minor"] == final["quote"]["grand_total_minor"]
+        assert preview["budget_gap_minor"] == final["quote"]["total_minor"] - room["budget_minor"]
+        assert preview["finish_at"] == final["schedule_view"]["finish_at"]
 
 
 def test_short_sale_lot_cannot_produce_a_complete_apartment_total(tmp_path):
@@ -101,6 +130,8 @@ def test_short_sale_lot_cannot_produce_a_complete_apartment_total(tmp_path):
         assert result["total_minor"] is None
         assert result["missing"] == result["portfolio"]["selected"]["missing"]
         assert set(result["missing"]) == {"Спальня", "Зал"}
+        assert "На квартиру нужно 4" in result["portfolio"]["selected"]["shortages"][0]
+        assert all(r["repair_minor"] == r["total_minor"] for r in result["rooms"])
         act(c, second, "paint")
         updated = c.get(API).json()
         assert not updated["missing"]
@@ -321,6 +352,35 @@ def test_delay_survives_concept_restore_retry_and_restart(tmp_path):
         assert reloaded["comparison"] == restored["comparison"]
         assert reloaded["delays"] == {"floor-req": "2027-02-19"}
         assert c.get(API).json()["portfolio"]["selected"]["schedule"] == restored["schedule_view"]
+
+
+@pytest.mark.parametrize("target,day,material", [
+    ("prep-req", "2027-02-12", "комплекта подготовки"),
+    ("paint-req", "2027-02-15", "краски"),
+])
+def test_delivery_can_delay_dependent_work_before_deadline(tmp_path, target, day, material):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        original = create(c, "Зал")
+        early = act(c, original, "delay", "floor-req", "2027-02-04")
+        room = act(c, early, "delay", target, day)
+        assert room["schedule_view"]["finish_at"].startswith("2027-02-16")
+        result = room["studio_conclusion"]
+        assert result["late_deliveries"] == {target: day}
+        assert any(material in text and "не хватает времени" in text for text in result["details"])
+        options = basket_options(c, room)
+        assert any(option["changed_requirements"] == [target] and option["delay_days"] == 0
+                   for option in options["alternatives"])
+        assert options["save_blocked"]
+
+
+def test_two_deliveries_can_each_require_a_replacement(tmp_path):
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        room = act(c, create(c, "Зал"), "delay", "prep-req", "2027-02-12")
+        room = act(c, room, "delay", "paint-req", "2027-02-15")
+        assert room["studio_conclusion"]["late_deliveries"] == room["delays"]
+        best = basket_options(c, room)["baskets"][0]
+        assert set(best["changed_requirements"]) == set(room["delays"])
+        assert best["delay_days"] == 0
 
 
 def test_chat_can_correct_a_recorded_delivery_to_an_earlier_date(tmp_path):

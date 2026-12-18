@@ -346,6 +346,10 @@ textarea {
   margin-top: 8px;
   width: 100%;
 }
+#chat select:has(option:only-child) {
+  appearance: none;
+  pointer-events: none;
+}
 #chat select {
   width: auto;
   border: none;

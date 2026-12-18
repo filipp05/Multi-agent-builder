@@ -1,13 +1,6 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-const money = (n) =>
-  n == null
-    ? "Уточняется"
-    : new Intl.NumberFormat("ru-RU", {
-        style: "currency",
-        currency: "RUB",
-        maximumFractionDigits: 2,
-      }).format(n / 100);
+const money = window.StudioReport.rub;
 const date = (x) =>
   x
     ? new Date(x).toLocaleString("ru-RU", {
@@ -418,16 +411,22 @@ function confirmSummary(root, r) {
   const values = Object.fromEntries(r.review.map(row => [row.field, row]));
   const show = key => values[key]?.display_value;
   if (!r.scope) line(root, "Работы", "Подготовка, окраска стен и ламинат");
+  if (show("region")) line(root, "Город", show("region"));
   const size = ["length", "width", "height"].map(k => show("room." + k + "_m"));
   if (size.every(Boolean)) line(root, "Размеры", size.join(" × "));
+  if (show("room.openings_m2")) line(root, "Проёмы", show("room.openings_m2"));
+  if (show("room.surface_condition")) line(root, "Основание", show("room.surface_condition"));
   line(root, "Бюджет", show("budget_minor"));
   line(root, "Сроки", show("start_date") + " — " + show("deadline"));
   const days = values["calendar.work_weekdays"];
   const hours = values["calendar.hours_per_day"];
-  if (days && hours) {
+  const start = values["calendar.day_start_hour"];
+  if (days && hours && start) {
+    const weekdays = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+    const shift = String(start.value).padStart(2, "0") + ":00";
     const proposed = r.review.some(x => x.field.startsWith("calendar.") && x.proposed);
     line(root, proposed ? "Предлагаемый график" : "График бригады",
-      days.display_value.split(" — ")[0] + " · " + hours.value + " ч/день");
+      days.value.map(d => weekdays[d]).join(", ") + " · с " + shift + " мск · " + hours.value + " ч/день");
   }
   for (const warning of r.warnings || []) note(root, warning, "warn");
   for (const row of r.review)
@@ -483,6 +482,9 @@ function controls(r, previous) {
       const common = p.options[0]?.description;
       const sameDescription = p.options.every(o => o.description === common);
       if (sameDescription) note(panel, common);
+      if (p.preview.some(x => x.with_finish))
+        note(panel, "С учётом выбранных товаров." +
+          (p.preview.some(x => x.furniture_minor) ? " Лимит ремонта не включает мебель." : ""));
       for (const option of p.options) {
         if (chosen && p.concept === option.id) continue;
         const preview = p.preview.find((x) => x.concept_id === option.id);
@@ -495,8 +497,11 @@ function controls(r, previous) {
             (option.id === "calm" ? "Прямая укладка" : "Диагональная укладка"),
         );
         if (!sameDescription) note(row, option.description);
-        if (preview?.total_minor) {
-          line(row, money(preview.total_minor), date(preview.finish_at));
+        if (preview?.status === "incomplete")
+          note(row, "Недостаточно данных для полной сметы с этой отделкой.", "warn");
+        if (preview?.total_minor != null) {
+          line(row, money(preview.total_minor),
+            (preview.provisional ? "Прогноз · " : "") + date(preview.finish_at));
           if (preview.budget_gap_minor)
             note(
               row,
@@ -530,7 +535,8 @@ function controls(r, previous) {
   // Keep the intended recipient of a draft when a background render finishes.
   const keepMode =
     previous?.id === r.id &&
-    (previous.status === r.status || $("message").value.trim());
+    ((previous.status === r.status && (previous.plan?.status === "choosing") === choosing) ||
+      $("message").value.trim());
   const priorMode = mode.value;
   mode.replaceChildren();
   const choice = (v, t) => {
@@ -542,7 +548,7 @@ function controls(r, previous) {
     r.questions[0]?.field_path !== "correction"
   )
     choice("answer", "Ответить на вопрос");
-  if (r.scene && !confirming) choice("style", "Изменить интерьер");
+  if (r.scene && !confirming && !choosing) choice("style", "Изменить интерьер");
   $("send").classList.toggle("primary", !confirming);
   choice("edit", "Изменить требования");
   if (
@@ -559,34 +565,37 @@ function controls(r, previous) {
           : "Сделай стены светлее, оставь пол";
   };
   mode.onchange();
-  $("chat").hidden = active(r) || choosing;
+  const chat = $("chat");
+  chat.hidden = active(r) || choosing;
+  if (choosing && !active(r)) {
+    const edit = button(root, "", () => {
+      showEditor(chat.hidden);
+      if (!chat.hidden) $("message").focus();
+    });
+    edit.setAttribute("aria-controls", "chat");
+    function showEditor(open) {
+      chat.hidden = !open;
+      edit.textContent = open ? "Свернуть форму" : "Изменить требования";
+      edit.setAttribute("aria-expanded", String(open));
+    }
+    showEditor(Boolean(keepMode && priorMode === "edit" && $("message").value.trim()));
+  }
+}
+function renderSteps(root, plan) {
+  add(root, "h2", "Ход расчёта");
+  const stages = add(root, "div", "", "row");
+  const names = ["Бриф", "Дизайнер", "Выбор", "Технолог", "Снабжение", "Смета", "Календарь", "Контроль"];
+  names.forEach((name, i) => {
+    const done = plan.steps[i];
+    add(stages, "span", (done ? "✓ " : "") + name, done ? "pill" : "pill wait");
+  });
 }
 function report(r) {
   const root = $("results");
   root.replaceChildren();
   const p = r.plan;
   if (!p) return;
-  const progress = p.total_minor == null ? root : box(root, "Технические подробности");
-  add(progress, "h2", "Ход расчёта");
-  const stages = add(progress, "div", "", "row");
-  [
-    "Бриф",
-    "Дизайнер",
-    "Выбор",
-    "Технолог",
-    "Снабжение",
-    "Смета",
-    "Календарь",
-    "Контроль",
-  ].forEach((name, i) =>
-    add(
-      stages,
-      "span",
-      (p.steps[i] ? "✓ " : "") + name,
-      p.steps[i] ? "pill" : "pill wait",
-    ),
-  );
-  if (p.total_minor == null) return;
+  if (p.total_minor == null) return renderSteps(root, p);
   const exportActions = r.quote ? add(box(root, "Экспорт"), "div", "", "row") : null;
   if (exportActions) window.StudioDocs.actions(exportActions, r);
   const details = add(root, "div");
@@ -603,7 +612,7 @@ function report(r) {
     },
   });
 
-  const base = box(root, "Сравнить с исходным");
+  const base = box(root, "Базовая смета под окраску · №" + p.revision);
   const grid = add(base, "div", "", "grid");
   const a = add(grid, "div", "", "card pad");
   add(a, "h3", "Расчёт под окраску · учебные цены");
@@ -649,7 +658,8 @@ function report(r) {
       }[p.audit],
   );
   for (const x of p.findings) note(c, x.message);
-  root.append(progress);
+  const progress = box(root, "Технические подробности");
+  renderSteps(progress, p);
   button(progress, "Скачать сводку JSON", () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
@@ -694,7 +704,7 @@ async function previewCatalogProduct(r, p, card, trigger) {
     if (data.repair_minor != null && r.budget_minor != null && data.repair_minor > r.budget_minor)
       note(content, "Бюджет ремонта будет превышен на " + money(data.repair_minor - r.budget_minor), "warn");
     const item = data.item;
-    const quantity = item.quantity == null ? "" : " · " + item.quantity + " " + item.unit;
+    const quantity = item.quantity == null ? "" : " · " + item.quantity + " " + window.StudioReport.unit(item.unit);
     line(content, "Товар" + quantity, money(item.total_minor));
     note(content, "Наличие не подтверждено. Уточните у продавца цену и дату доставки.");
     if (data.total_minor != null) note(content, "В новый итог включена условная доставка из базовой сметы.");
@@ -818,7 +828,7 @@ function basketStatus(data) {
   if (active(data)) {
     banner.textContent = "Пересчитываем смету и график. Затем проверим новый план.";
   } else if (data.quote?.grand_total_minor != null) {
-    add(banner, "strong", "Новая смета сохранена");
+    add(banner, "strong", "Новая смета сохранена · №" + plan.revision);
     add(banner, "div", money(previous.total_minor) + " → " +
       money(data.quote.grand_total_minor) + " · Окончание работ " + date(data.schedule_view?.finish_at));
     if (plan.audit !== "passed")
@@ -875,10 +885,16 @@ $("new").onclick = () => {
   location.hash = "new";
   $("create").reset();
   $("dimensions").open = $("import").open = false;
-  $("extracted").replaceChildren();
 };
 $("example").onclick = () => {
-  const f = $("create").elements;
+  const form = $("create");
+  const f = form.elements;
+  const filled = Array.from(f).some(input =>
+    input instanceof HTMLSelectElement ? input.selectedIndex > 0 : Boolean(input.value?.trim()));
+  if (filled && !confirm("Заменить введённые данные примером? Обмер и выбранные файлы тоже будут очищены."))
+    return;
+  form.reset();
+  $("import").open = false;
   for (const [k, v] of Object.entries({
     name: "Гостиная",
     brief:
@@ -901,6 +917,12 @@ $("create").addEventListener("invalid", (event) => {
   const section = event.target.closest("details");
   if (section) section.open = true;
 }, true);
+function nextRoomName(type) {
+  const names = new Set((flat?.rooms || []).map(room => room.name.trim().toLocaleLowerCase("ru")));
+  let name = type;
+  for (let n = 2; names.has(name.toLocaleLowerCase("ru")); n++) name = type + " " + n;
+  return name;
+}
 $("create").onsubmit = async (e) => {
   e.preventDefault();
   if (busy) return;
@@ -913,7 +935,7 @@ $("create").onsubmit = async (e) => {
   btn.disabled = true;
   try {
     const r = await request("/rooms", {
-      name: name.trim() || e.target.elements.kind.selectedOptions[0].textContent,
+      name: name.trim() || nextRoomName(e.target.elements.kind.selectedOptions[0].textContent),
       kind,
       action_id: uid(),
       brief: { text: brief, fields },
