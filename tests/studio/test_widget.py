@@ -122,11 +122,11 @@ def test_chat_compares_the_saved_room_without_network_or_write_tools(host, tmp_p
     panel.get_by_role("button", name="Посмотреть вариант 1").click()
     expect(panel.locator(".rr-basket-preview")).to_contain_text("Предварительная смета")
     expect(panel.get_by_role("button", name="Сохранить новую смету")).to_have_count(0)
-    frame.get_by_text("Комната", exact=True).click()
+    frame.get_by_role("button", name="Визуализация", exact=True).click()
     frame.get_by_role("button", name="Вариант №1").click()
     expect(frame.locator("#caption")).to_contain_text("Сравнение")
     frame.get_by_role("button", name="Текущий вид").click()
-    expect(frame.locator("#summary")).to_be_visible()
+    expect(frame.locator("#planView")).to_be_hidden()
     page.evaluate("show", VIEW)
     expect(frame.locator(".rr-picker")).to_have_count(0)
 
@@ -177,7 +177,7 @@ def test_chat_shopping_lists_materials_from_the_current_estimate(host, tmp_path,
     expect(goods.get_by_role("heading")).to_have_text("Материалы и товары · Уточняется")
 
 
-def test_chat_audit_tabs_follow_the_delayed_delivery(host, tmp_path, monkeypatch):
+def test_chat_plan_links_audit_to_replacements_and_calendar(host, tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     from test_linked import Model, act, create
 
@@ -198,20 +198,22 @@ def test_chat_audit_tabs_follow_the_delayed_delivery(host, tmp_path, monkeypatch
     title = "По графику ремонт опоздает на 1 день"
     page, frame = host
     page.evaluate("show", card)
-    expect(frame.locator("#summary")).to_contain_text(title)
-    for tab, panel_id in (("План", "#estimate"), ("Проверка", "#path")):
-        frame.get_by_role("button", name=tab, exact=True).click()
-        panel = frame.locator(panel_id)
-        expect(panel.get_by_text(title, exact=True)).to_be_visible()
-        expect(panel).to_contain_text("Окончание по графику — 16.02.2027 в 17:00.")
-        expect(panel).to_contain_text("Дедлайн — 15.02.2027. Опоздание — 1 день.")
-        expect(panel).to_contain_text("Поставка ламината запланирована на 16.02.2027, позже дедлайна.")
-        expect(panel).not_to_contain_text(original_conclusion["title"])
-        expect(panel).not_to_contain_text("Расчётный график укладывается в срок")
-        expect(panel.get_by_text("Найти замену", exact=True)).to_be_visible()
-        expect(panel.get_by_text("Изменить дату поставки", exact=True)).to_be_visible()
+    frame.get_by_role("button", name="План", exact=True).click()
+    check = frame.locator("#estimate")
+    expect(frame.get_by_text(title, exact=True)).to_have_count(1)
+    expect(check.get_by_text(title, exact=True)).to_be_visible()
+    expect(check).to_contain_text("Окончание по графику — 16.02.2027 в 17:00.")
+    expect(check).to_contain_text("Дедлайн — 15.02.2027. Опоздание — 1 день.")
+    expect(check).not_to_contain_text(original_conclusion["title"])
+    expect(check).not_to_contain_text("Расчётный график укладывается в срок")
+    expect(check).not_to_contain_text("Прогноз для исходной сметы")
+    expect(frame.locator("#path")).to_be_hidden()
+    frame.get_by_text("Технические подробности", exact=True).click()
+    expect(frame.locator("#path .step")).to_have_count(8)
+    expect(check.get_by_text("Ламинат · доставка", exact=True)).to_be_visible()
+    expect(check.get_by_text("16 февраля 2027 г.", exact=True)).to_be_visible()
+    expect(check.locator(".rr-picker")).to_have_count(1)
 
-    check = frame.locator("#path")
     check.get_by_text("Найти замену", exact=True).click()
     options = check.locator(".rr-picker")
     cards = options.locator(".rr-basket")
@@ -239,7 +241,7 @@ def test_chat_audit_tabs_follow_the_delayed_delivery(host, tmp_path, monkeypatch
     page.evaluate("frame.srcdoc=frame.srcdoc")
     page.wait_for_function("messages.filter(m=>m.method==='ui/notifications/initialized').length===2")
     page.evaluate("show", card)
-    frame.get_by_role("button", name="Проверка", exact=True).click()
+    frame.get_by_role("button", name="План", exact=True).click()
     check.get_by_text("Изменить дату поставки", exact=True).click()
     field.fill("2027-02-12")
     check.get_by_role("button", name="Отправить в чат").click()
@@ -261,15 +263,17 @@ def test_room_in_chat_and_readonly_image(host):
     }
     page.evaluate("show", view)
     expect(f.locator("canvas")).to_be_visible()
+    expect(f.locator("#summary")).to_be_hidden()
+    f.get_by_role("button", name="План", exact=True).click()
     expect(f.locator("#summary")).to_contain_text("590 ₽")
-    expect(f.locator("#summary")).to_contain_text("Нужно пересмотреть бюджет")
+    expect(f.locator("#planStatus")).to_contain_text("Нужно пересмотреть бюджет")
     f.get_by_text("Покупки", exact=True).click()
     expect(f.locator("#goods")).to_contain_text("Паркет")
     expect(f.locator("#goods")).to_contain_text("Проверьте наличие")
-    f.get_by_text("Проверка", exact=True).click()
-    expect(f.locator("#path")).to_contain_text("Расчётная смета превышает бюджет.")
-    expect(f.locator("#path")).to_contain_text("Нет оттенка краски")
-    f.get_by_text("Интерьер", exact=True).click()
+    expect(f.locator("#planStatus")).to_contain_text("Расчётная смета превышает бюджет.")
+    expect(f.locator("#planStatus")).to_contain_text("Нет оттенка краски")
+    f.get_by_role("button", name="Визуализация", exact=True).click()
+    f.get_by_text("Иллюстрация", exact=True).click()
     page.wait_for_function("messages.some(m=>m.method==='resources/read')")
     request = page.evaluate("messages.find(m=>m.method==='resources/read')")
     assert request["params"]["uri"] == f"studio://images/{VIEW['id']}/{VIEW['render']['id']}.png"
@@ -281,8 +285,8 @@ def test_room_in_chat_and_readonly_image(host):
         request,
     )
     expect(f.locator("#image")).to_be_visible()
-    f.get_by_text("Комната", exact=True).click()
-    f.get_by_text("Интерьер", exact=True).click()
+    f.get_by_text("3D", exact=True).click()
+    f.get_by_text("Иллюстрация", exact=True).click()
     assert page.evaluate("messages.filter(m=>m.method==='resources/read').length") == 1
     page.evaluate("send({id:'stop',method:'ui/resource-teardown'})")
     page.wait_for_function("messages.some(m=>m.id==='stop'&&m.result)")
@@ -307,15 +311,16 @@ def test_missing_geometry_limits_and_safe_history(host):
         },
     )
     expect(f.locator("#title")).to_have_text(unsafe)
-    expect(f.locator("#path")).to_contain_text("Какая высота стен?")
+    expect(f.locator("#planStatus")).to_contain_text("Какая высота стен?")
     expect(f.locator("#summary")).to_contain_text("Уточняется")
-    expect(f.locator("#scope")).to_contain_text("Смета устарела")
+    expect(f.locator("#estimate")).to_contain_text("Смета устарела")
+    f.get_by_role("button", name="Визуализация", exact=True).click()
     f.get_by_text("История оформления").click()
     expect(f.locator("#history")).to_contain_text(unsafe)
     expect(f.locator("#history")).to_contain_text("Обои · Диагональная укладка")
     assert f.locator("#title img,#history img,canvas").count() == 0
     assert f.locator("body").evaluate("b=>b.scrollWidth <= 320")
-    f.get_by_text("Интерьер", exact=True).click()
+    f.get_by_text("Иллюстрация", exact=True).click()
     expect(f.locator("#renderState")).to_contain_text("иллюстрации пока нет")
     assert not page.evaluate("messages.some(m=>m.method==='resources/read')")
     page.evaluate("send({method:'ui/notifications/tool-result',params:{isError:true}})")
@@ -325,7 +330,7 @@ def test_missing_geometry_limits_and_safe_history(host):
 def test_late_image_does_not_replace_current_revision(host):
     page, f = host
     page.evaluate("show", VIEW)
-    f.get_by_text("Интерьер", exact=True).click()
+    f.get_by_text("Иллюстрация", exact=True).click()
     page.wait_for_function("messages.some(m=>m.method==='resources/read')")
     page.evaluate("show", {**VIEW, "name": "Версия 2", "render": {"state": "pending"}})
     expect(f.locator("#title")).to_have_text("Версия 2")
@@ -334,7 +339,7 @@ def test_late_image_does_not_replace_current_revision(host):
         const blob=document.createElement('canvas').toDataURL().split(',')[1];
         send({id:req.id,result:{contents:[{uri:req.params.uri,mimeType:'image/png',blob}]}});
     }""")
-    f.get_by_text("Интерьер", exact=True).click()
+    f.get_by_text("Иллюстрация", exact=True).click()
     expect(f.locator("#renderState")).to_contain_text("готовится")
     expect(f.locator("#image")).to_be_hidden()
 
@@ -342,12 +347,12 @@ def test_late_image_does_not_replace_current_revision(host):
 def test_no_external_or_mismatched_images(host):
     page, f = host
     page.evaluate("show", {**VIEW, "render": {"state": "ready", "id": "../other/secret"}})
-    f.get_by_text("Интерьер", exact=True).click()
+    f.get_by_text("Иллюстрация", exact=True).click()
     expect(f.locator("#renderState")).to_contain_text("недоступна")
     assert not page.evaluate("messages.some(m=>m.method==='resources/read')")
     page.evaluate("show", VIEW)
     expect(f.locator("canvas")).to_be_visible()
-    f.get_by_text("Интерьер", exact=True).click()
+    f.get_by_text("Иллюстрация", exact=True).click()
     page.wait_for_function("messages.some(m=>m.method==='resources/read')")
     page.evaluate("""()=>{
         const req=messages.find(m=>m.method==='resources/read');
@@ -421,8 +426,9 @@ def test_compare_room_keeps_one_viewer_and_camera_without_changing_the_plan(host
     expect(frame.locator("#caption")).to_contain_text("Окраска")
     expect(room).to_have_count(1)
     alt.click()
+    frame.get_by_role("button", name="План", exact=True).click()
     frame.get_by_text("Покупки", exact=True).click()
-    expect(frame.get_by_title("Стена · #7f8054")).to_be_visible()
+    expect(frame.get_by_title("Стена · #7f8054")).to_be_hidden()
     expect(frame.locator("#summary")).to_contain_text("590 ₽")
     expect(frame.locator("#goods")).to_contain_text("Паркет")
     page.evaluate("show", {**VIEW, "id": "d" * 32})
@@ -434,18 +440,21 @@ def test_compare_room_keeps_one_viewer_and_camera_without_changing_the_plan(host
 def test_mobile_tabs_fit_without_breaking_words(host):
     page, frame = host
     page.evaluate("show", VIEW)
-    buttons = frame.locator("nav button")
-    expect(buttons).to_have_count(5)
+    primary = frame.get_by_role("navigation", name="Разделы комнаты").get_by_role("button")
+    secondary = frame.get_by_role("navigation", name="Вид визуализации").get_by_role("button")
+    expect(primary).to_have_text(["Визуализация", "План"])
+    expect(secondary).to_have_text(["3D", "Иллюстрация"])
     for width in (390, 320):
         page.set_viewport_size({"width": width, "height": 900})
-        rows = buttons.evaluate_all("""buttons => buttons.map(button => {
-            const range = document.createRange();
-            range.selectNodeContents(button);
-            const rect = button.getBoundingClientRect();
-            return [rect.top, rect.right, range.getClientRects().length];
-        })""")
-        assert all(right <= width and lines == 1 for _, right, lines in rows)
-        assert len({top for top, _, _ in rows}) <= (1 if width == 390 else 2)
+        for buttons in (primary, secondary):
+            rows = buttons.evaluate_all("""buttons => buttons.map(button => {
+                const range = document.createRange();
+                range.selectNodeContents(button);
+                const rect = button.getBoundingClientRect();
+                return [rect.top, rect.right, range.getClientRects().length];
+            })""")
+            assert all(right <= width and lines == 1 for _, right, lines in rows)
+            assert len({top for top, _, _ in rows}) == 1
 
 
 def test_compare_room_in_svg_fallback(host):
@@ -518,6 +527,7 @@ def test_product_source_is_selectable_and_never_opens_untrusted_urls(host):
     good = {**product, "quantity": 2, "total_minor": product["price_minor"] * 2}
     forged = {**good, "url": "https://invalid.test/", "name": "Чужая ссылка"}
     page.evaluate("show", {**VIEW, "shopping": {"items": [good, forged]}})
+    f.get_by_role("button", name="План", exact=True).click()
     f.get_by_text("Покупки", exact=True).click()
     expect(f.locator("#goods")).to_contain_text("Цена на 16.12.2026 · Наличие не проверено")
     f.get_by_text("Адрес товара у продавца", exact=True).click()
@@ -567,7 +577,7 @@ def test_sofa_measurements_follow_preview_on_mobile_and_both_themes(host):
     frame.get_by_role("button", name="Текущий вид").click()
     expect(info).to_have_css("background-color", "rgb(36, 61, 53)")
     expect(info).to_contain_text(fit["message"])
-    frame.get_by_text("Покупки", exact=True).click()
+    frame.get_by_role("button", name="План", exact=True).click()
     expect(info).to_be_hidden()
     page.evaluate("show", VIEW)
     expect(frame.locator("#space")).to_be_visible()
@@ -586,12 +596,10 @@ def test_requested_panel_and_preview_before_selection(host, tmp_path, monkeypatc
             result = client.portal.call(call, client.app.state.studio, "local","show_room",{"room_id":room["id"], **extra})
             page.evaluate("show",result["structuredContent"])
             expect(frame.locator("#space")).to_be_visible()
-            if "panel" in extra:
-                expect(frame.locator("#currentTotals")).to_be_visible()
-            else:
-                expect(frame.locator("#currentTotals")).to_be_hidden()
+            expect(frame.locator("#planView")).to_be_hidden()
+            if "preview_product_id" in extra:
                 expect(frame.locator("#sofaFit")).to_contain_text("Арклоу")
                 expect(frame.locator("#caption")).to_contain_text("Смета не изменилась")
                 frame.locator("#selected").click()
-                expect(frame.locator("#currentTotals")).to_be_visible()
+                expect(frame.locator("#planView")).to_be_hidden()
                 expect(frame.locator("#sofaFit")).to_be_hidden()

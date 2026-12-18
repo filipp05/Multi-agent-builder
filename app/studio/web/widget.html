@@ -373,41 +373,47 @@
           <div id="swatches"></div>
         </header>
         <small id="source"></small>
-        <nav aria-label="Вид комнаты">
-          <button data-panel="space">Комната</button>
-          <button data-panel="illustration">Интерьер</button>
-          <button data-panel="estimate">План</button>
-          <button data-panel="goods">Покупки</button>
-          <button data-panel="path">Проверка</button>
+        <nav aria-label="Разделы комнаты">
+          <button id="visualTab">Визуализация</button>
+          <button id="planTab">План</button>
         </nav>
-        <div id="space">
-          <div id="compare" role="group" aria-label="Сравнить оформление" hidden>
-            <button id="alternate"></button>
-            <button id="selected">Текущий вид</button>
+        <section id="visualization">
+          <nav aria-label="Вид визуализации">
+            <button data-view="space">3D</button>
+            <button data-view="illustration">Иллюстрация</button>
+          </nav>
+          <div id="space">
+            <div id="compare" role="group" aria-label="Сравнить оформление" hidden>
+              <button id="alternate"></button>
+              <button id="selected">Текущий вид</button>
+            </div>
+            <div id="room"></div>
+            <div id="sofaFit" role="status" hidden></div>
           </div>
-          <div id="room"></div>
-          <div id="sofaFit" role="status" hidden></div>
-        </div>
-        <div id="illustration" hidden>
-          <img
-            id="image"
-            alt="Визуализация интерьера по текущей версии"
-            hidden
-          />
-          <p id="renderState" class="message" role="status"></p>
-        </div>
-        <div id="estimate" hidden></div>
-        <div id="goods" hidden></div>
-        <div id="path" hidden></div>
-        <div id="caption" aria-live="polite"></div>
-        <div id="currentTotals">
-          <div id="summary"></div>
+          <div id="illustration" hidden>
+            <img id="image" alt="Визуализация интерьера по текущей версии" hidden />
+            <p id="renderState" class="message" role="status"></p>
+          </div>
+          <div id="caption" aria-live="polite"></div>
+          <details id="history">
+            <summary>История оформления</summary>
+            <div id="revisions"></div>
+          </details>
+        </section>
+        <section id="planView" hidden>
+          <div id="summary" hidden></div>
           <p id="scope" hidden></p>
-        </div>
-        <details id="history">
-          <summary>История оформления</summary>
-          <div id="revisions"></div>
-        </details>
+          <div id="planStatus"></div>
+          <div id="estimate"></div>
+          <details id="purchases">
+            <summary>Покупки</summary>
+            <div id="goods"></div>
+          </details>
+          <details id="technical" hidden>
+            <summary>Технические подробности</summary>
+            <div id="path"></div>
+          </details>
+        </section>
         <p id="footer">
           Здесь показана версия из сообщения. Чтобы изменить комнату, напишите
           прорабу в чат.
@@ -458,6 +464,7 @@
           origin = "*",
           nextId = 1,
           current,
+          visualView = "space",
           viewer,
           request,
           resourceTimer,
@@ -509,6 +516,7 @@
           viewer?.dispose();
           viewer = null;
           current = null;
+          visualView = "space";
           request = null;
           deliveryRequest?.finish(false);
           deliveryResponse = null;
@@ -602,25 +610,20 @@
             for (const note of list(v.shopping.warnings))
               goods.append(node("p", note, "note"));
         }
-        function report(v, editDelivery) {
-          const panel = $("path"),
+        function report(v) {
+          const panel = $("planStatus"),
             plan = v.plan;
-          panel.replaceChildren(node("h2", v.label || "Требования"));
+          panel.replaceChildren();
+          if (!v.quote && v.label) panel.append(node("h2", v.label));
           for (const q of list(v.questions))
             panel.append(node("p", q.message, "note"));
           if (v.error?.message)
             panel.append(node("p", v.error.message, "note"));
-          if (!plan) {
-            panel.append(
-              node(
-                "p",
-                "Когда расчёт будет готов, здесь появятся этапы и выводы контролёра.",
-              ),
-            );
-            return;
-          }
+          const steps = list(plan?.steps);
+          $("technical").hidden = !steps.length;
+          $("technical").open = Boolean(plan?.progress_message);
           const path = node("div", null, "line");
-          for (const [i, key] of list(plan.steps).entries()) {
+          for (const [i, key] of steps.entries()) {
             const step = node("span", null, "step");
             step.append(
               node("b", i + 1),
@@ -630,7 +633,9 @@
             );
             path.append(step);
           }
-          panel.append(path);
+          $("path").replaceChildren(path);
+          if (!plan) return;
+          if (plan.progress_message) panel.append(node("p", plan.progress_message, "message"));
           if (plan.error)
             panel.append(
               node(
@@ -639,14 +644,7 @@
                 "note",
               ),
             );
-          if (v.studio_audit) {
-            const review = node("div", null, "rr-report");
-            panel.append(review);
-            window.StudioReport.roomAudit(review, v, {
-              editDelivery, deliveryLabel: "Отправить в чат",
-            });
-            return;
-          }
+          if (v.studio_audit || (!plan.audit && !plan.audit_conclusion)) return;
           panel.append(
             node(
               "h2",
@@ -769,12 +767,19 @@
           wrap.append(title, node("div", [status, fit.message].filter(Boolean).join(" ")));
         }
         function panel(name, alternate = false) {
+          const visual = name === "space" || name === "illustration";
+          if (visual) visualView = name;
+          $("visualization").hidden = !visual;
+          $("planView").hidden = visual;
+          $("swatches").hidden = !visual;
+          $("visualTab").setAttribute("aria-pressed", String(visual));
+          $("planTab").setAttribute("aria-pressed", String(!visual));
+          if (name === "goods") $("purchases").open = true;
           const other = current.comparison_scene;
           const preview = name === "space" && alternate && !$("compare").hidden;
           const scene = preview ? other.scene : current.scene;
           $("alternate").setAttribute("aria-pressed", String(preview));
           $("selected").setAttribute("aria-pressed", String(!preview));
-          $("currentTotals").hidden = preview;
           swatches(scene);
           const descriptions = {
             space: scene
@@ -789,24 +794,18 @@
                         (other.product.checked_on ? " на " + other.product.checked_on : "") +
                         ". Смета не изменилась. Проверяем габариты, форма и цвет условны."
                       : "Сравнение на текущих размерах. План и смета не изменились."
-                    : scene.sofa_fit
-                      ? "Поверните схему мышью или пальцем. Форма и оттенки условны."
-                      : "Поверните схему мышью или пальцем. Предметы и оттенки условны.",
+                    : "Поверните схему мышью или пальцем. Предметы и оттенки условны.",
                 ].join(" · ")
               : "",
             illustration:
               "Иллюстрация создана нейросетью. Размеры и точный цвет проверьте по материалам.",
-            estimate:
-              "Сценарий с выбранными товарами. Проверьте стоимость и сроки перед заказом.",
-            goods: current.quote ? "Работы, доставка и резерв указаны на вкладке «План»." : "",
-            path: "Этапы с сохранёнными документами. Итог ограничен условиями расчёта.",
           };
-          for (const btn of document.querySelectorAll("[data-panel]")) {
-            const active = btn.dataset.panel === name;
-            $(btn.dataset.panel).hidden = !active;
+          for (const btn of document.querySelectorAll("[data-view]")) {
+            const active = btn.dataset.view === visualView;
+            $(btn.dataset.view).hidden = !active;
             btn.setAttribute("aria-pressed", String(active));
           }
-          put("caption", descriptions[name]);
+          put("caption", descriptions[visualView]);
           if (name === "space" && scene) {
             viewer ??= window.mountRoom($("room"), current.scene, other?.scene);
             viewer.compare(preview);
@@ -847,29 +846,13 @@
           const other = v.comparison_scene;
           $("compare").hidden = !(s && other?.scene && known(other.revision));
           put("alternate", other?.product ? "Примерка" : other ? "Вариант №" + other.revision : "");
+          $("summary").hidden = Boolean(v.quote);
           $("summary").replaceChildren();
-          const total = v.quote ? v.quote.grand_total_minor : v.total_minor;
-          const furniture = v.quote?.furniture_minor > 0;
-          money(furniture ? "Всего с мебелью" : v.quote ? "Предварительно" : "Учебная смета", rub(total));
-          money(furniture ? "Бюджет ремонта" : "Бюджет", rub(v.budget_minor));
-          const repair = v.quote ? v.quote.total_minor : total;
-          if (known(repair) && known(v.budget_minor)) {
-            const delta = v.budget_minor - repair;
-            money(
-              (delta < 0 ? "Не хватает" : "Остаток") + (furniture ? " на ремонт" : ""),
-              rub(Math.abs(delta)),
-              delta < 0 ? "warn" : "good",
-            );
+          if (!v.quote) {
+            money("Учебная смета", rub(v.total_minor));
+            money("Бюджет ремонта", rub(v.budget_minor));
           }
-          const issues = [
-            v.scope,
-            v.limits,
-            !v.studio_conclusion && !v.plan?.audit_conclusion && v.plan?.audit && v.plan.audit !== "passed"
-              ? "Есть замечания контролёра. Откройте «Проверка»."
-              : null,
-          ].filter(Boolean);
-          const conclusion = v.studio_conclusion || v.plan?.audit_conclusion;
-          if (conclusion) money("Итог аудита", conclusion.title);
+          const issues = [v.scope, v.quote && v.limits].filter(Boolean);
           put("scope", issues.join(" "));
           $("scope").hidden = !issues.length;
           $("revisions").replaceChildren();
@@ -901,9 +884,11 @@
                   "Для этой версии иллюстрации пока нет. Попросите прораба показать интерьер.",
           );
           const editDelivery = canMessage ? data => sendDelivery(v, data) : undefined;
-          window.StudioReport.room($("estimate"), v, { editDelivery });
+          const purchases = $("purchases");
+          purchases.open = false;
+          window.StudioReport.room($("estimate"), v, { editDelivery, purchases });
           shopping(v);
-          report(v, editDelivery);
+          report(v);
           if (other?.product && s) return panel("space", true);
           if (["space", "illustration", "estimate", "goods", "path"].includes(v.panel))
             return panel(!s && v.panel === "space" ? "path" : v.panel);
@@ -919,9 +904,11 @@
         }
         $("alternate").onclick = () => current && panel("space", true);
         $("selected").onclick = () => current && panel("space");
-        for (const btn of document.querySelectorAll("[data-panel]"))
+        $("visualTab").onclick = () => current && panel(visualView);
+        $("planTab").onclick = () => current && panel("estimate");
+        for (const btn of document.querySelectorAll("[data-view]"))
           btn.onclick = () => {
-            if (current) panel(btn.dataset.panel);
+            if (current) panel(btn.dataset.view);
           };
         const timeout = setTimeout(
           () =>
