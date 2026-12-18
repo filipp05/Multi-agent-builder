@@ -20,6 +20,13 @@ from app.studio.schema import Change, NewRoom
 router = APIRouter()
 URI = "ui://renovation/room.html"
 MIME = "text/html;profile=mcp-app"
+ROOM_WAIT_POLLS = 48
+PLAN_PROGRESS = {
+    "designing": "Готовлю варианты оформления.",
+    "planning": "Составляю план работ.",
+    "procurement": "Подбираю материалы и рассчитываю смету.",
+    "audit": "Проверяю смету и график.",
+}
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
 ID = {"type": "string", "pattern": "^[0-9a-f]{32}$"}
 TEXT = {"type": "string", "maxLength": 3000}
@@ -71,7 +78,7 @@ TOOLS = [
     ),
     tool(
         "room_status",
-        "Тихо проверить готовность, id и version без карточки. Используй для ожидания и перед правками, если версия неизвестна.",
+        "Тихо проверить готовность, id и version без карточки. Используй для ожидания и перед правками, если версия неизвестна. При активном расчёте передай plan.progress_message.",
         {"room_id": ID},
         ["room_id"],
         readonly=True,
@@ -113,6 +120,7 @@ TOOLS = [
     tool(
         "show_room",
         "Открывает карточку. Вызови один раз в конце после всех правок для показа 3D, фото или плана. Для ожидания используй room_status. "
+        "Если есть plan.progress_message, расчёт ещё идёт. Итоговые суммы и даты появятся после завершения. "
         "Для текущего варианта используй studio_conclusion. Для исходного плана используй plan.audit_conclusion. "
         "Сообщай бюджет, срок и замечания по отдельности. Для 3D panel=space, для фото illustration, для примерки дивана передай preview_product_id из поиска. Смета не изменится.",
         {
@@ -144,7 +152,8 @@ TOOLS = [
         "delay по подтверждённой задержке для конкретной комнаты принимает target=floor-req (ламинат), "
         "paint-req (краска) или prep-req (подготовка) и text=новая дата ГГГГ-ММ-ДД. "
         "Для обоев сначала рассчитай базу окраски и ламината, затем product с id обоев. paint возвращает окраску. "
-        "Для текущего варианта используй quote.grand_total_minor и schedule_view, при null запроси данные. "
+        "Если есть plan.progress_message, расчёт ещё идёт. Дождись результата через room_status. "
+        "Когда расчёт готов, используй quote.grand_total_minor и schedule_view. "
         "Пользовательский итог проверки бери из studio_conclusion или plan.audit_conclusion. "
         "Для смены бюджета и сроков снова требуется confirm. retry повторяет бриф, cancel прерывает расчёт.",
         {
@@ -183,7 +192,7 @@ def pack(data):
 
 async def wait_room(studio, owner, data):
     # Bound one turn. A completion after timeout is read by room_status, not a second paid job.
-    for _ in range(48):
+    for _ in range(ROOM_WAIT_POLLS):
         active = (
             data["status"] in {"running", "queued"} or (data["plan"] or {}).get("status") in ACTIVE
         )
@@ -272,6 +281,14 @@ async def call(studio, owner, name, args):
         result["plan"] = {
             k: v for k, v in plan.items() if k not in ("work_plan", "schedule", "brief")
         }
+        if plan["status"] in ACTIVE:
+            current_plan = result["plan"]
+            current_plan["progress_message"] = (
+                f"{PLAN_PROGRESS[plan['status']]} Расчёт ещё идёт. "
+                "Итоговая смета и график появятся после завершения."
+            )
+            # Draft artifacts can be replaced during audit. Only publish final amounts to chat.
+            current_plan.pop("estimate", None)
         if "timeline" in result:
             result["timeline"] = result["timeline"][:3]
     return pack(result)

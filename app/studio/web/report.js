@@ -303,7 +303,7 @@
     const q = v.quote;
     root.replaceChildren();
     el(root, "b", "Предварительная смета");
-    note(root, "Во время примерки текущая смета остаётся прежней.");
+    note(root, "Это предварительный расчёт для выбранных замен.");
     for (const item of option.changes) {
       line(root, item.name, rub(item.amount_minor), offerLabel(item) + " · было " + rub(item.previous_minor));
     }
@@ -320,10 +320,8 @@
   function basketCards(root, v, data, saveBasket) {
     root.replaceChildren();
     if (data.message) return note(root, data.message, true);
-    el(root, "b", "Сейчас " + rub(v.quote.grand_total_minor) + " · " + date(v.schedule_view?.finish_at));
-    note(root, "Учебные цены с работой, доставкой и резервом. Проверено " +
-      data.checked + " из " + data.combinations + " сочетаний." +
-      (data.incomplete ? " Пропущено из-за неполных данных — " + data.incomplete + "." : ""));
+    el(root, "b", "Текущая смета · " + rub(v.quote.grand_total_minor) +
+      " · окончание " + date(v.schedule_view?.finish_at));
     if (data.pinned.length)
       note(root, "Сохраняем ваш выбор · " + data.pinned.join(", ") +
         ". Доставка из магазинов и даты требуют уточнения.");
@@ -332,6 +330,8 @@
     if (data.baskets[0].total_minor >= v.quote.grand_total_minor)
       note(root, "Среди проверенных вариантов нет более дешёвого.");
     if (saveBasket && data.save_blocked) note(root, data.save_blocked, true);
+    note(root, "В карточках показаны только заменяемые товары. Сумма за весь ремонт включает материалы, работы, доставку и резерв" +
+      (v.quote.furniture_minor ? ", а также выбранную мебель" : "") + ". Цены учебные.");
     const controls = el(root, "div", "", "inputs");
     const cards = el(root, "div", "", "basket-grid");
     const preview = el(root, "div", "", "basket-preview");
@@ -355,7 +355,7 @@
           ? "Позже срока на " + option.delay_days + " дн."
           : option.provisional ? "Прогноз" : "В срок";
         note(card, timing + " · " + date(option.finish_at), option.delay_days > 0);
-        const pick = el(card, "button", "Примерить вариант " + (index + 1));
+        const pick = el(card, "button", "Посмотреть вариант " + (index + 1));
         pick.type = "button";
         pick.dataset.title = pick.textContent;
         pick.setAttribute("aria-pressed", "false");
@@ -363,7 +363,7 @@
           const chosen = pick.getAttribute("aria-pressed") !== "true";
           for (const b of cards.querySelectorAll("button")) {
             b.setAttribute("aria-pressed", String(b === pick && chosen));
-            b.textContent = b === pick && chosen ? "Закрыть примерку" : b.dataset.title;
+            b.textContent = b === pick && chosen ? "Закрыть просмотр" : b.dataset.title;
           }
           preview.replaceChildren();
           if (chosen) {
@@ -400,7 +400,10 @@
         };
       }
     }
-    for (const [key, title] of [["baskets", "Корзины"], ["alternatives", "По материалам"]]) {
+    for (const [key, title] of [
+      ["baskets", "Варианты корзины · " + data.baskets.length],
+      ["alternatives", "Замена одного товара"],
+    ]) {
       if (!data[key].length) continue;
       const b = el(controls, "button", title);
       b.type = "button";
@@ -408,6 +411,9 @@
       b.onclick = () => show(key);
     }
     show("baskets");
+    const coverage = fold(root, "Какие варианты проверены");
+    note(coverage, "Проверено " + data.checked + " из " + data.combinations + " сочетаний." +
+      (data.incomplete ? " Пропущено из-за неполных данных — " + data.incomplete + "." : ""));
   }
   function basketPicker(p, v, load, saveBasket) {
     if (v.quote.partial || (!load && !v.basket_options)) return;
@@ -462,24 +468,12 @@
     if (q.furniture_minor)
       line(p, "Мебель сверх сметы ремонта", rub(q.furniture_minor));
     audit(p, v.studio_audit, v.studio_conclusion, v.plan?.findings);
-    for (const review of v.plan?.feedback || []) {
-      const log = fold(p, "Исправления исходного плана · корзина " + review.basket);
-      note(log, review.message);
-      for (const step of review.attempts) {
-        note(log, step.role + " · " + step.codes.join(", "));
-        for (const message of step.messages || []) note(log, message);
-        if (step.after) line(log, rub(step.before.total_minor) + " → " + rub(step.after.total_minor),
-          date(step.before.finish_at) + " → " + date(step.after.finish_at));
-      }
-    }
     if (!v.studio_audit && v.plan?.audit !== "passed")
       note(
         p,
         "Есть замечания к исходной смете. Проверьте их перед заказом.",
         true,
       );
-    compare(p, v);
-    basketPicker(p, v, loadBaskets, saveBasket);
     const d = fold(p, "Смета · " + q.lines.length + " поз.", true);
     if (q.wallpaper_m2)
       note(
@@ -515,6 +509,18 @@
     line(d, "Ремонт с резервом", rub(q.total_minor));
     if (q.delta_minor) line(d, "К исходному плану", change(q.delta_minor));
     for (const w of q.warnings) note(d, w);
+    basketPicker(p, v, loadBaskets, saveBasket);
+    compare(p, v);
+    for (const review of v.plan?.feedback || []) {
+      const log = fold(p, "Исправления исходного плана · корзина " + review.basket);
+      note(log, review.message);
+      for (const step of review.attempts) {
+        note(log, step.role + " · " + step.codes.join(", "));
+        for (const message of step.messages || []) note(log, message);
+        if (step.after) line(log, rub(step.before.total_minor) + " → " + rub(step.after.total_minor),
+          date(step.before.finish_at) + " → " + date(step.after.finish_at));
+      }
+    }
     calendar(p, v.schedule_view);
     delay(p, v, act);
     exportText(p, title);
