@@ -580,7 +580,7 @@
     if (!q) {
       audit(p, v.studio_audit, v.studio_conclusion, v.plan?.findings);
       if (v.limits) note(p, v.limits, true);
-      else preview(p, v);
+      if (!v.limits || v.plan?.preview?.length) preview(p, v);
       return;
     }
     const title = v.name + " · " + versionLabel(v);

@@ -133,6 +133,32 @@ def test_chat_compares_the_saved_room_without_network_or_write_tools(host, tmp_p
     expect(frame.locator(".rr-picker")).to_have_count(0)
 
 
+def test_chat_shows_both_wallpaper_options_alongside_finish_notice(host, tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from test_linked import Model, act, create
+
+    from app.main import create_app
+    from app.studio.connector import call
+
+    monkeypatch.delenv("RENOVATION_MCP_SECRET", raising=False)
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        room = act(c, create(c, "Зал", calculate=False), "product", "paper-leaves")
+        room = act(c, act(c, room, "confirm"), "design")
+        card = c.portal.call(call, c.app.state.studio, "local", "show_room",
+                             {"room_id": room["id"], "panel": "estimate"})["structuredContent"]
+    assert card["limits"] and len(card["plan"]["preview"]) == 2
+    page, frame = host
+    page.evaluate("show", card)
+    report = frame.locator("#estimate")
+    expect(report).to_contain_text(card["limits"])
+    expect(report.locator(".rr-compare")).to_have_count(2)
+    for option in card["plan"]["options"]:
+        row = report.locator(".rr-compare").filter(has_text=option["name"])
+        expect(row).to_be_visible()
+        expect(row).to_contain_text("₽")
+        expect(row).not_to_contain_text("Уточняется")
+
+
 def test_chat_shopping_lists_materials_from_the_current_estimate(host, tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     from test_linked import Model, act, create
