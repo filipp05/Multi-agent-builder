@@ -326,7 +326,7 @@
       ...(q.warnings || []),
       ...(room.plan?.findings || []).map((x) => "Исходный план · " + x.message),
     ];
-    if (conclusion) notices.unshift(conclusion.title);
+    if (conclusion) notices.unshift(conclusion.title, ...(conclusion.details || []));
     else if (room.plan?.audit !== "passed")
       notices.unshift("Аудит исходного плана не подтверждён. Перед заказом уточните ограничения.");
     if (q.partial) notices.unshift("Часть сумм или сроков ещё не рассчитана.");

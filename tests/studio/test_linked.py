@@ -481,3 +481,41 @@ def test_same_products_on_original_and_neutral_walls_show_the_style(tmp_path):
             assert len(matches) == 2
             assert "Исходный интерьер" in matches[0]["detail"]
             assert "Нейтральный" in matches[1]["detail"]
+
+
+def test_quick_choice_ignores_finished_task_but_respects_running_job(tmp_path):
+    """An asyncio done callback can run one tick after the state becomes visible."""
+    from concurrent.futures import Future
+
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        s = create(c, "Гостиная")
+        tasks = c.app.state.pipeline.tasks
+        pending = Future()
+        tasks["previous"] = pending
+        try:
+            act(c, s, "choose", "accent", expect=(409,))
+            pending.set_result(None)
+            selected = act(c, s, "choose", "accent")
+            assert selected["plan"]["concept"] == "accent"
+        finally:
+            tasks.pop("previous", None)
+
+
+def test_provisional_late_delivery_is_visible_in_chat_without_promising_a_date(tmp_path):
+    import asyncio
+
+    from app.studio.connector import call
+
+    with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
+        paper = act(c, create(c, "Гостиная"), "product", "paper-leaves")
+        assert "прогнозу" not in " ".join(paper["studio_conclusion"]["details"])
+        late = act(c, paper, "delay", "floor-req", "2027-02-19")
+        result = asyncio.run(call(c.app.state.studio, "local", "show_room", {"room_id": late["id"]}))
+        card = result["structuredContent"]
+        assert card["schedule_view"]["deadline_status"] == "unknown"
+        assert card["studio_conclusion"] == late["studio_conclusion"]
+        assert card["studio_conclusion"]["status"] == "revise"
+        assert "бюджет" in card["studio_conclusion"]["title"]
+        assert "срок" in card["studio_conclusion"]["title"]
+        assert "по прогнозу" in " ".join(card["studio_conclusion"]["details"]).lower()
+        assert "4 дн." in " ".join(card["studio_conclusion"]["details"])

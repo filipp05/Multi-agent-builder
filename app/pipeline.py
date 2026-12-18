@@ -71,6 +71,10 @@ class Pipeline:
         self.repo,self.model,self.store=repo,model,Store(path)
         self.tasks={};self.gate=asyncio.Lock()
         self.store.recover()
+    def _busy(self):
+        # The result can be visible one event-loop tick before the done callback.
+        return any(not task.done() for task in self.tasks.values())
+
     def current(self,pid):
         state=self.store.get(pid)
         if state:
@@ -103,7 +107,7 @@ class Pipeline:
             if limit:
                 raise Conflict(limit)
             # One complete pipeline at a time. No unbounded queue of expensive runs.
-            if self.tasks: raise Conflict('Другой расчёт ещё выполняется. Дождитесь завершения.')
+            if self._busy(): raise Conflict('Другой расчёт ещё выполняется. Дождитесь завершения.')
             previous=self.store.get(pid)
             revision=max(brief['revision'], previous['revision']+1 if previous else 1)
             identity={'schema_version':'0.1.0','project_id':pid,'run_id':str(uuid4()),'revision':revision}
@@ -158,7 +162,7 @@ class Pipeline:
             if prior:
                 return prior
             previous = self.store.get(pid)
-            if (self.tasks or not previous or previous['run_id'] != expected_run or
+            if (self._busy() or not previous or previous['run_id'] != expected_run or
                     previous['status'] not in {'completed', 'constraints_unresolved'}):
                 raise Conflict('Обновите план и выберите корзину заново.')
             self.fresh(previous)
@@ -213,7 +217,7 @@ class Pipeline:
     async def stage_tradeoff(self, service, pid, meta, run_id, option_id):
         async with self.gate:
             current = self.store.get(pid)
-            if self.tasks or not current or current['run_id'] != run_id:
+            if self._busy() or not current or current['run_id'] != run_id:
                 raise Conflict('Расчёт обновился. Получите актуальный план.')
             option = self.tradeoff_option(current, option_id)
             resolution = {
