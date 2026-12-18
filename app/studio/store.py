@@ -225,14 +225,12 @@ class Store:
         with self.db() as db:
             db.execute("UPDATE renders SET state=?,error=? WHERE id=?", (status, message, key))
 
-    def deliveries(self, rid, run):
+    def deliveries(self, rid):
         with self.db() as db:
             row = db.execute("SELECT * FROM deliveries WHERE room=?", (rid,)).fetchone()
         if not row:
-            return {}, []
-        return json.loads(row["dates"]), json.loads(row["options"]) if run == row[
-            "forecast_run"
-        ] else []
+            return {}, None, []
+        return json.loads(row["dates"]), row["forecast_run"], json.loads(row["options"])
 
     def comparisons(self, rid):
         with self.db() as db:

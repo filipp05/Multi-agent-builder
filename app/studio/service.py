@@ -19,7 +19,7 @@ from app.execution import Event, forecast, record_event
 from app.pipeline import ACTIVE, ERRORS
 from app.planning.conclusion import plan_conclusion
 from app.studio.apartment import portfolio
-from app.studio.baskets import compare_baskets, price_concepts
+from app.studio.baskets import compare_baskets, matching_delays, price_concepts
 from app.studio.catalog import product_list, shopping, sofa_fit
 from app.studio.finder import ProductFinder
 from app.studio.furniture import SOFAS, attach_sofa, sofa_id
@@ -350,10 +350,26 @@ class Studio:
             result["limits"] = " ".join(filter(None, (message, fit["message"])))
 
         result.update(quote=None, delays={}, alternatives=[], timeline=[], comparison=None)
-        if raw and plan and plan["preview"] and (raw["products"] or raw["wallpaper"]):
-            plan["preview"] = list(price_concepts(result, current["bundle"]))
+        if raw and plan and (plan["preview"] or plan["total_minor"] is not None):
+            dates, source_run, alternatives = self.store.deliveries(rid)
+            purchases = plan["purchases"]
+            if source_run == plan["run"]:
+                result["alternatives"] = alternatives
+            elif dates:
+                source = self.state.pipeline.store.get(pid, source_run) if source_run else None
+                orders = documents(source["bundle"]).get("procurement", {}) if source else {}
+                purchases = orders.get("purchases", [])
+            original = {p["requirement_id"]: p["offer_id"] for p in purchases}
+            if dates.keys() - original.keys():
+                result["limits"] = "Уточните даты поставок. Не удалось сверить прежний заказ."
+            if plan["preview"] and (dates or raw["products"] or raw["wallpaper"]):
+                plan["preview"] = list(price_concepts({**result, "delays": dates}, current["bundle"], original))
+                if dates.keys() - original.keys():
+                    for option in plan["preview"]:
+                        option.update(provisional=True, deadline_met=None, finish_at=None)
+            current_offers = {p["requirement_id"]: p["offer_id"] for p in plan["purchases"]}
+            result["delays"] = matching_delays(dates, current_offers, original)
         if plan and plan["total_minor"] is not None and raw:
-            result["delays"], result["alternatives"] = self.store.deliveries(rid, plan["run"])
             if (plan["concept"] == "accent") == (finish["layout"] == "diagonal"):
                 result["quote"] = quote(raw, plan)
             variant = portfolio([result])["selected"]

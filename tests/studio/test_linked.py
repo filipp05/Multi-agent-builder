@@ -93,6 +93,33 @@ def local(monkeypatch):
     monkeypatch.delenv("RENOVATION_MCP_SECRET", raising=False)
 
 
+@pytest.mark.parametrize("with_sofa", [False, True])
+def test_repeat_concept_includes_existing_order_delivery(tmp_path, with_sofa):
+    from test_studio_browser import StudioModel
+
+    with TestClient(create_app(data_dir=tmp_path, model=StudioModel())) as c:
+        room = create(c, "Зал")
+        room = act(c, room, "delay", "floor-req", "2027-02-19")
+        if with_sofa:
+            room = act(c, room, "product", "sofa-arklow")
+        room = act(c, room, "edit", text="Бюджет теперь 80 000 рублей")
+        room = act(c, act(c, room, "confirm"), "design")
+        preview = next(o for o in room["plan"]["preview"] if o["concept_id"] == "calm")
+        assert preview["deadline_met"] is False
+        assert preview["finish_at"].startswith("2027-02-19")
+        final = act(c, room, "choose", "calm")
+        assert final["schedule_view"]["finish_at"] == preview["finish_at"]
+        assert final["quote"]["grand_total_minor"] == preview["total_minor"]
+
+
+def test_new_supplier_does_not_inherit_the_old_delivery():
+    from app.studio.baskets import matching_delays
+
+    dates = {"floor": "2027-02-19", "paint": "2027-02-15"}
+    assert matching_delays(dates, {"floor": "new", "paint": "same"},
+                           {"floor": "old", "paint": "same"}) == {"paint": "2027-02-15"}
+
+
 def test_incomplete_finish_does_not_show_a_paint_estimate(tmp_path):
     with TestClient(create_app(data_dir=tmp_path, model=Model())) as c:
         room = create(c, "Зал", calculate=False)

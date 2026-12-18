@@ -14,6 +14,11 @@ from app.studio.quote import quote
 from app.studio.store import digest
 
 
+def matching_delays(dates, choices, original):
+    """Delivery changes belong to an ordered offer, not just its material category."""
+    return {k: day for k, day in dates.items() if k in original and original[k] == choices.get(k)}
+
+
 def _price(room, context, rates, calendar, choices, current):
     procurement, estimate = comparison.priced_documents(context, rates, choices)
     if estimate["total_minor"] is None:
@@ -36,9 +41,7 @@ def _price(room, context, rates, calendar, choices, current):
     cost = quote(room["scene"], plan)
     if cost["partial"]:
         return None
-    delays = {
-        key: day for key, day in room["delays"].items() if choices.get(key) == current.get(key)
-    }
+    delays = matching_delays(room["delays"], choices, current)
     preview = {**room, "plan": plan, "quote": cost, "delays": delays}
     schedule = portfolio([preview])["selected"]["schedule"]
     if not schedule["finish_at"]:
@@ -47,7 +50,7 @@ def _price(room, context, rates, calendar, choices, current):
     return cost, schedule
 
 
-def _concept_price(room, bundle, option, rates):
+def _concept_price(room, bundle, option, rates, original):
     concept = option["concept_id"]
     branch = with_concept(bundle, concept)
     *_, context = service.contexts_from(branch, rates)
@@ -61,19 +64,21 @@ def _concept_price(room, bundle, option, rates):
             "work_plan": documents(branch)["work_plan"],
         },
     }
-    return _price(candidate, context, rates, calendar, option["choices"], {})
+    return _price(candidate, context, rates, calendar, option["choices"], original)
 
 
-def price_concepts(room, bundle):
+def price_concepts(room, bundle, original):
     """Apply the current finish to the audited baskets without changing the saved plan."""
     rates = load("rates.json")
     for option in room["plan"]["preview"]:
         if not option.get("choices"):
             yield option
             continue
-        item = dict(concept_id=option["concept_id"], choices=option["choices"], with_finish=True)
+        scene = room["scene"]
+        item = dict(concept_id=option["concept_id"], choices=option["choices"],
+                    with_finish=bool(scene["products"] or scene["wallpaper"]))
         try:
-            priced = _concept_price(room, bundle, option, rates)
+            priced = _concept_price(room, bundle, option, rates, original)
         except (ValueError, KeyError, ArithmeticError, ValidationError):
             # A saved choice may refer to a catalogue entry which is no longer available.
             priced = None

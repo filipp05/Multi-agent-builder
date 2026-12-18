@@ -508,7 +508,7 @@ function controls(r, previous) {
               "Сверх лимита " + money(preview.budget_gap_minor),
               "warn",
             );
-          if (!preview.deadline_met) note(row, "Позже срока", "warn");
+          if (preview.deadline_met === false) note(row, "Позже срока", "warn");
         }
         if (p.concept !== option.id || (p.total_minor && !r.quote))
           button(
