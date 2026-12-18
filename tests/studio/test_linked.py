@@ -271,7 +271,11 @@ def test_delay_survives_concept_restore_retry_and_restart(tmp_path):
         act(c, delayed, "delay", "floor-req", "2027-02-18", expect=(400, 422))
         assert delayed["alternatives"] and delayed["comparison"]["delta_minor"] == 0
         assert delayed["schedule_view"]["rooms"][0]["delay_days"] == 4
-        assert delayed["studio_conclusion"]["title"] == "Нужно пересмотреть срок"
+        conclusion = delayed["studio_conclusion"]
+        assert conclusion["title"] == "По графику ремонт опоздает на 4 дня"
+        assert "Окончание по графику — 19.02.2027 в 17:00. Дедлайн — 15.02.2027. Опоздание — 4 дня." in conclusion["details"]
+        assert "Поставка ламината запланирована на 19.02.2027, позже дедлайна." in conclusion["details"]
+        assert delayed["plan"]["brief"]["deadline"] == s["plan"]["brief"]["deadline"] == "2027-02-15"
         accent = act(c, delayed, "choose", "accent")
         assert accent["scene"]["wall"] != s["scene"]["wall"]
         assert accent["schedule_view"]["finish_at"].startswith("2027-02-22")
@@ -515,7 +519,8 @@ def test_provisional_late_delivery_is_visible_in_chat_without_promising_a_date(t
         assert card["schedule_view"]["deadline_status"] == "unknown"
         assert card["studio_conclusion"] == late["studio_conclusion"]
         assert card["studio_conclusion"]["status"] == "revise"
-        assert "бюджет" in card["studio_conclusion"]["title"]
-        assert "срок" in card["studio_conclusion"]["title"]
+        assert card["studio_conclusion"]["title"] == (
+            "Бюджет превышен. По предварительному графику ремонт опоздает на 4 дня"
+        )
         assert "по прогнозу" in " ".join(card["studio_conclusion"]["details"]).lower()
-        assert "4 дн." in " ".join(card["studio_conclusion"]["details"])
+        assert "Опоздание — 4 дня." in " ".join(card["studio_conclusion"]["details"])

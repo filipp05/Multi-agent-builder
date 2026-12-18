@@ -106,6 +106,9 @@ def test_original_floor_delay_is_preserved_but_does_not_apply_to_retail_floor():
     comparison = portfolio([selected])
     assert comparison["base"]["schedule"]["finish_at"].startswith("2026-12-10")
     assert comparison["selected"]["schedule"] == before
+    note = "Поставка ламината запланирована на 10.12.2026, позже дедлайна."
+    assert note in comparison["base"]["audit_conclusion"]["details"]
+    assert note not in comparison["selected"]["audit_conclusion"]["details"]
     assert before["provisional"] and before["deadline_status"] == "unknown"
     assert selected["delays"] == {"floor-req": "2026-12-10"}
     selected["delays"]["paint-req"] = "2026-11-05"
@@ -268,6 +271,28 @@ def test_studio_audit_keeps_base_and_selected_separate():
     assert [f["code"] for f in audit["findings"]] == ["PROVISIONAL"]
     state["plan"]["audit"] = "failed"
     assert portfolio([state])["selected"]["audit"]["status"] == "failed"
+
+
+def test_studio_shows_retry_or_specific_base_reason():
+    from app.planning.conclusion import conclude
+
+    state = room("Спальня")
+    plan = state["plan"]
+    plan["audit"] = "incomplete"
+    initial = portfolio([state])["selected"]["audit_conclusion"]
+    assert initial["status"] == "recheck"
+    assert "Повторите расчёт плана, чтобы получить итог проверки." in initial["details"]
+
+    reason = "Уточните, можно ли мыть выбранную краску."
+    plan["audit_conclusion"] = conclude(
+        {"status": "incomplete", "findings": [
+            {"code": "LLM_DATA_INCOMPLETE", "message": reason, "severity": "warning"}
+        ]}, "satisfied", "satisfied",
+    )
+    selected = portfolio([state])["selected"]["audit_conclusion"]
+    assert selected["status"] == "missing"
+    assert reason in selected["details"]
+    assert not selected["recheck_required"]
 
 
 @pytest.mark.parametrize("fault,code", [

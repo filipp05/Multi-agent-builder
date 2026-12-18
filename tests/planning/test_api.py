@@ -44,6 +44,23 @@ def test_program_only_path_is_honest_and_does_not_call_model():
     validate_bundle(data['bundle'])
 
 
+def test_saved_audit_without_reason_asks_for_recheck_instead_of_data():
+    from app.planning.conclusion import plan_conclusion
+
+    data = bundle()
+    payload(data, 'audit').update(status='incomplete', findings=[])
+    result = plan_conclusion(data, semantic_checked=True)
+    assert result['status'] == 'recheck'
+    assert result['title'] == 'Расчёт готов. Нужна повторная проверка'
+    assert result['missing_reasons'] == []
+    assert 'Расчётная смета укладывается в бюджет.' in result['details']
+    assert 'Расчётный график укладывается в срок.' in result['details']
+    assert 'Повторите расчёт плана, чтобы получить итог проверки.' in result['details']
+    assert plan_conclusion(data, semantic_checked=False)['status'] == 'checks_only'
+    payload(data, 'audit')['status'] = 'passed'
+    assert plan_conclusion(data, semantic_checked=True)['status'] == 'passed'
+
+
 def test_model_path_returns_a_complete_bundle_and_two_separate_contexts():
     model = FakeModel()
     response = client(model).post('/karina/api/run', json={'bundle': bundle(), 'use_model': True, 'calendar_wishes': 'Объясните срок'})
@@ -56,6 +73,8 @@ def test_model_path_returns_a_complete_bundle_and_two_separate_contexts():
     controller = model.requests[1].data
     assert {a['kind'] for a in controller['artifacts']} == {'brief', 'design_options', 'design_selection', 'work_plan', 'procurement', 'estimate', 'schedule'}
     assert 'planner' not in controller and 'audit' not in controller
+    assert {f['code'] for f in controller['program_findings']} == {
+        'UNVERIFIED_FINISH', 'UNDISCLOSED_PREPARATION_KIT'}
 
 
 def test_budget_or_deadline_conflict_cannot_become_completed():
@@ -68,8 +87,9 @@ def test_budget_or_deadline_conflict_cannot_become_completed():
     assert result['view']['deadline_status'] == 'violated'
     conclusion = result['view']['audit_conclusion']
     assert conclusion['status'] == 'revise'
+    assert conclusion['title'] == 'Бюджет превышен. По графику ремонт опоздает на 2 дня'
     assert 'Расчётная смета превышает бюджет.' in conclusion['details']
-    assert 'Расчётный график выходит за согласованный срок.' in conclusion['details']
+    assert 'Дедлайн — 26.10.2026. Опоздание — 2 дня.' in conclusion['details'][1]
     assert {'BUDGET_EXCEEDED', 'DEADLINE_EXCEEDED'} <= {f['code'] for f in result['view']['findings']}
 
 
@@ -105,6 +125,8 @@ def test_semantic_insufficiency_is_incomplete_and_valid_findings_are_retained():
     assert result['view']['audit_status'] == 'incomplete' and result['view']['status'] == 'constraints_unresolved'
     assert 'LLM_DATA_INCOMPLETE' in {f['code'] for f in result['view']['findings']}
     assert result['view']['audit_conclusion']['status'] == 'missing'
+    assert 'Нужно уточнить условие пользователя.' in result['view']['audit_conclusion']['details']
+    assert 'В выполненных расчётных проверках блокирующих ошибок не найдено.' in result['view']['audit_conclusion']['details']
 
     model.findings[0]['code'] = 'CATALOG_ADVISORY'
     model.findings[0]['message'] = 'Уточните декор ламината перед закупкой.'

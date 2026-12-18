@@ -385,4 +385,4 @@ def _inspect_schedule(report, brief, tasks, reqs, buys, deliveries, offers, slot
         if schedule['deadline_status'] != deadline_status:
             report.add('DEADLINE_STATUS', 'Статус срока не соответствует проверенному графику. Исправьте статус.', 'schedule')
         if finish.date().isoformat() > brief['deadline']:
-            report.add('DEADLINE_EXCEEDED', 'Расчётное окончание позже желаемого срока. Согласуйте дату или допустимое изменение плана.', 'schedule', owner='filipp', warning=True)
+            report.add('DEADLINE_EXCEEDED', 'Расчётное окончание позже согласованного срока.', 'schedule', owner='filipp', warning=True)
